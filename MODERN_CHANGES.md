@@ -17,17 +17,18 @@ request is summarised under [Open pull requests](#open-pull-requests).
 
 1. [Roadmap at a glance](#roadmap-at-a-glance)
 2. [Building](#building)
-3. [Platforms and 64-bit](#platforms-and-64-bit)
-4. [Display](#display)
-5. [High-resolution UI](#high-resolution-ui)
-6. [Software renderer](#software-renderer)
-7. [Cinematics](#cinematics)
-8. [Sound](#sound)
-9. [Input and modern defaults](#input-and-modern-defaults)
-10. [New and changed cvars](#new-and-changed-cvars)
-11. [Open pull requests](#open-pull-requests)
-12. [Known limitations](#known-limitations)
-13. [History](#history)
+3. [Base version: 3.21](#base-version-321)
+4. [Platforms and 64-bit](#platforms-and-64-bit)
+5. [Display](#display)
+6. [High-resolution UI](#high-resolution-ui)
+7. [Software renderer](#software-renderer)
+8. [Cinematics](#cinematics)
+9. [Sound](#sound)
+10. [Input and modern defaults](#input-and-modern-defaults)
+11. [New and changed cvars](#new-and-changed-cvars)
+12. [Open pull requests](#open-pull-requests)
+13. [Known limitations](#known-limitations)
+14. [History](#history)
 
 ## Roadmap at a glance
 
@@ -37,12 +38,11 @@ changes an item's state. In short:
 
 * **Done:** crash, sound and menu fixes; sharp UI scaling; widescreen and
   borderless display; modern defaults; SDL3 platform layer with 64-bit
-  macOS/Linux and CI; HD and AI-upscaled cinematics.
+  macOS/Linux and CI; HD and AI-upscaled cinematics; sound output device
+  selection and Enter on the quit screen.
 * **In progress:** true-colour, multithreaded software renderer with a
   built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
-  sound output device selection and Enter on the quit screen
-  ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)); Vulkan
-  renderer ([PR #10](https://github.com/isnotnullable/quake2-modern/pull/10));
+  Vulkan renderer ([PR #10](https://github.com/isnotnullable/quake2-modern/pull/10));
   full settings menus.
 * **Planned, in order:** rendering first: finish the Vulkan renderer, water
   reflections in every renderer, a SIMD pass on the software renderer. Then
@@ -82,6 +82,39 @@ Notes:
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
   and a universal macOS binary on every push.
+
+## Base version: 3.21
+
+id's GitHub repository holds the 3.19 source, although id's later GPL
+release (December 2001) was 3.21. This tree started from 3.19 and now carries
+every portable 3.20 and 3.21 change from that release:
+
+* No more spawning or teleporting while looking at the floor or ceiling.
+* Function keys work during demos (F12 screenshots, a fast-forward bind).
+* Oversized network packets are skipped with a warning instead of
+  disconnecting, and network errors name the address.
+* Flowing translucent water works in the software renderer (no more
+  "D_SCAlloc: bad cache width 16384"), and in GL.
+* Colour shells blend as they did before 3.19.
+* Linked models above index 127 draw correctly (the "extreme lag" on servers
+  with old-style VWep).
+* Players joining during an intermission are moved to the intermission view;
+  a joining player can no longer be left invisible.
+* Railgun shots pass through gibs.
+* `needpass` server variable for server browsers; `logfile 3` appends.
+* GL uses `GL_ARB_multitexture` (SGIS is kept as a fallback).
+* Player skins only reload when they actually change.
+* `allow_download` is on by default, as in 3.21.
+* The CTF game source gets the same fixes.
+
+Left out: 3.21's Linux X11/GLX/svgalib code (replaced by SDL), and its
+invert-mouse menu change, which toggled `m_pitch` instead of reading the box.
+The C mixer volume fix in 3.21 is the one already made here in v8.
+
+The version is shown in the console corner as `v3.21 modern r<N> <hash>`: id's
+base version, then this build's git commit count and hash. The `version` cvar
+(seen by server browsers) keeps id's fields first and ends with the same build
+id.
 
 ## Platforms and 64-bit
 
@@ -182,6 +215,10 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
 * **Underwater warp** overflowed its tables above 1280 px wide. The view is now
   warped at full resolution, with wave period and amplitude scaled to the screen
   height, so it looks like the original but sharp.
+* **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
+  with "Bad modeltype": explosions, beams and lasers still on screen kept
+  model pointers from the renderer that had just been unloaded. They are now
+  cleared when the new renderer loads the map.
 
 ### Performance pass
 
@@ -258,6 +295,13 @@ re-created after `vid_restart`.
   gives 44.1 kHz (id's code fell back to 11), and `s_khz 48` is accepted. The
   default is still 11.
 * `s_debug 1` prints the mixer state once a second.
+* **Output device:** Options > "sound device" picks the output device. It
+  takes the place of id's "sound compatibility" option, which only switched
+  DirectSound modes. "default" follows the system's default device, including
+  when it changes. In the console, `s_devices` lists the devices and
+  `s_device "<name>"` picks one (then `snd_restart`). If the chosen device is
+  unplugged, sound restarts on the default; a saved name that is not present
+  falls back to the default with a console note.
 * The game still goes quiet in the background, as before.
 
 ## Input and modern defaults
@@ -268,6 +312,7 @@ re-created after `vid_restart`.
   under Esc on any keyboard layout.
 * The mouse uses raw relative motion (no OS pointer acceleration). Mouse
   buttons 4 and 5 can be bound (`MOUSE4`, `MOUSE5`).
+* Enter confirms the quit screen, like Y.
 * CD audio is not supported (the commands are accepted and ignored).
   Joysticks and controllers are not read yet (see the roadmap).
 
@@ -304,8 +349,9 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
+| `s_device` | "" | sound output device name; "" = system default |
 
-Commands: `moderndefaults` (apply the modern defaults again).
+Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices).
 
 ## Open pull requests
 
@@ -363,16 +409,6 @@ These are not on `main` yet. Each pull request updates this file and
   writes `swprof.txt`; `+set sw_profile_auto N` starts one when a map loads.
 * Fixes the thin strips at the screen edges with UI scaling in every renderer.
 
-### PR #4: sound output device and quit screen
-
-[PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)
-
-* Options > "sound device" picks the output device (replaces the old
-  "sound compatibility" option). "default" follows the system default.
-* `s_devices` lists devices, `s_device "<name>"` picks one, then `snd_restart`.
-  An unplugged or missing device falls back to the default.
-* Enter confirms the quit screen, like Y.
-
 ## Known limitations
 
 * Windows builds are 32-bit only (for mod compatibility).
@@ -392,6 +428,8 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #4 | sound output device selection; Enter confirms quit |
+| PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 
 Commit history is on GitHub. Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to

@@ -106,6 +106,15 @@ target_include_directories(xiph PUBLIC
   PRIVATE third_party/vorbis/lib)
 
 # ---------------------------------------------------------------- quake2
+# Build id (git commit count and hash) for the version string, refreshed on
+# every build.
+set(Q2_GEN ${CMAKE_BINARY_DIR}/generated)
+add_custom_target(buildinfo
+  COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${Q2_GEN}/q2_buildinfo.h
+          -P ${CMAKE_SOURCE_DIR}/cmake/buildinfo.cmake
+  BYPRODUCTS ${Q2_GEN}/q2_buildinfo.h
+  COMMENT "Updating build id")
+
 add_executable(quake2 WIN32
   client/cl_cin.c client/cl_ogv.c client/cl_ents.c client/cl_fx.c client/cl_input.c
   client/cl_inv.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
@@ -131,6 +140,8 @@ else()
   target_link_libraries(quake2 m)
 endif()
 target_link_libraries(quake2 xiph SDL3::SDL3-shared)
+add_dependencies(quake2 buildinfo)
+target_include_directories(quake2 PRIVATE ${Q2_GEN})
 
 # ------------------------------------------------------------- ref_soft
 add_library(ref_soft MODULE

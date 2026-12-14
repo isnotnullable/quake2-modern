@@ -5,7 +5,7 @@ src=open(sys.argv[1]).read()
 i=src.find('#ifdef _WIN32', src.index('QGL_Shutdown'))
 body=src if i<0 else src[:i]
 decls=re.findall(r'^extern\s+(.*?\(\s*APIENTRY\s*\*\s*(qgl\w+)\s*\).*?);\s*$', body, re.M)
-ext={'qglLockArraysEXT','qglUnlockArraysEXT','qglMTexCoord2fSGIS','qglSelectTextureSGIS','qglPointParameterfEXT','qglPointParameterfvEXT','qglColorTableEXT'}
+ext={'qglLockArraysEXT','qglUnlockArraysEXT','qglMTexCoord2fSGIS','qglSelectTextureSGIS','qglActiveTextureARB','qglClientActiveTextureARB','qglPointParameterfEXT','qglPointParameterfvEXT','qglColorTableEXT'}
 out=[]
 out.append('''/*
 Copyright (C) 1997-2001 Id Software, Inc.
