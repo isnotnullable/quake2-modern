@@ -306,9 +306,11 @@ The chosen layout is printed to the console (`cpu topology:`,
 
 What runs in parallel, each thread taking bands of screen rows: world
 surface spans and z, surface cache texel fills, opaque models (replayed per
-triangle in the original order, so the z-buffer sees the same writes), and
-the present. Still serial: edge sorting, triangle setup, particles,
-translucent surfaces. The topology comes from GetSystemCpuSetInformation
+triangle in the original order, so the z-buffer sees the same writes),
+true-colour particles (they don't write z, so each band draws its rows of
+every dot in order), and the present. Still serial: edge sorting, triangle
+setup, 8-bit particles, translucent surfaces, the 2D interface (whose scaled
+blits copy repeated rows instead of redrawing them). The topology comes from GetSystemCpuSetInformation
 (cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
 from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 -1` times the top-ranked physical cores once (about 0.1 s) and pins the main
@@ -435,6 +437,7 @@ All are saved to `config.cfg` unless noted.
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
+| `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -492,7 +495,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #15
+  Software renderer: true-colour particles are drawn on the render threads
+  with a lookup table for the soft edge instead of a square root per pixel;
+  scaled 2D pictures and stretched pictures copy repeated rows. New
+  `test_label` cvar labels automated test runs on screen.
+  - `e2c05ac` isnotnullable (Opus 5.5): client: test_label cvar draws a label for automated test runs
+  - `6ba5ff6` isnotnullable (Opus 5.5): Docs: v22 fps, threaded particles, PR #14 hash
+  - `fd91dc2` isnotnullable (Opus 5.5): ref_soft: thread true-colour particles, faster scaled 2D blits
+- **`0e1976a`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
   Software renderer, true colour: particles and translucent models no longer
   write depth, so their transparent edges can't hide sprites behind them.
   The end-of-view pass for screen tints only runs while a tint is on screen.
