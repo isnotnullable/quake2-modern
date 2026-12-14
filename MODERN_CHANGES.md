@@ -395,7 +395,7 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
-| PR #5 | id's 3.20 and 3.21 fixes; version string with build id |
+| PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 
 Commit history is on GitHub. Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
