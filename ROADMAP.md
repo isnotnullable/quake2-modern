@@ -38,6 +38,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
 | Full settings menus | not started | Next |
+| Software true colour: glass shows what's behind it like GL (base1 window panel is too opaque) | not started | Found in the README side-by-side shots |
 
 ## Software renderer performance
 
@@ -55,6 +56,7 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | v18 | less per-band overhead, main thread on the fastest core | 59.2 | 99.5 |
 | v20 | SDL3 present (GPU scaling instead of GDI), GL-parity fixes | 66.1 | 123.1 |
 | v22 | translucent edges no longer hide sprites ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)) | 61.4 | 120.3 |
+| v24 | true-colour particles on the render threads, faster HUD blits ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15)) | 68.7 | 123.2 |
 
 | CPU setup (v17) | Filter on | Filter off |
 |---|---|---|

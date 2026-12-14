@@ -301,7 +301,7 @@ straight into its streaming texture, across the render threads.
 
 The software renderer uses every CPU core. At 2560x1440 on a Threadripper
 2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
-single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 96 and 46 fps. Full numbers and charts, by build and by core count:
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
@@ -490,6 +490,7 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -520,6 +521,8 @@ replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 * Windows builds are 32-bit only (for mod compatibility).
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
+* Software renderer, true colour: some glass (the window panel at the start of
+  base1) is more opaque than in GL, so what's behind it doesn't show through.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
@@ -565,12 +568,21 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+  New `test_background` launch option so automated test runs don't take
+  focus, cover the screen or grab the mouse while the PC is in use. Docs:
+  v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
+  side by side in software, OpenGL and Vulkan.
+  - `db724a2` isnotnullable (Opus 5.5): README: the same frame in software, OpenGL and Vulkan
+  - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
+  - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
+  - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
+- **`b4d7774`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
   invents content, the space sky, the explosion skin and warp liquids keep
   the original.
-  - `pending` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
+  - `abf66f7` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
 - **`1d6f89b`** · 2026-12-14 22:48 · isnotnullable (Opus 5.5) · merge of PR #21
   AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
   background and the original's text, digits and outlines are drawn with
