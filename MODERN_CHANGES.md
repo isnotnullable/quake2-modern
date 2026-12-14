@@ -301,7 +301,7 @@ straight into its streaming texture, across the render threads.
 
 The software renderer uses every CPU core. At 2560x1440 on a Threadripper
 2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
-single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 96 and 46 fps. Full numbers and charts, by build and by core count:
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
@@ -555,7 +555,8 @@ they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
   New `test_background` launch option so automated test runs don't take
-  focus, cover the screen or grab the mouse while the PC is in use.
+  focus, cover the screen or grab the mouse while the PC is in use. Docs:
+  v24 fps (68.7 with the filter on, 123.2 off).
   - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
 - **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
