@@ -290,6 +290,11 @@ void IN_PumpEvents( void )
 			VID_WindowMoved( ev.window.data1, ev.window.data2 );
 			break;
 
+		case SDL_EVENT_AUDIO_DEVICE_REMOVED:
+			if ( !ev.adevice.recording )
+				SNDDMA_DeviceRemoved( ev.adevice.which );
+			break;
+
 		case SDL_EVENT_WINDOW_EXPOSED:
 			SCR_DirtyScreen();	// force entire screen to update next frame
 			break;

@@ -292,3 +292,13 @@ and a universal macOS binary on every push. The macOS build is untested on
 real hardware. The Linux build was run-tested in a virtual display with the
 software and OpenGL renderers (Mesa), including a map, transparent surfaces,
 a cinematic and sound output.
+
+## Sound output device
+
+* Options > "sound device" picks the output device. It takes the place of
+  id's "sound compatibility" option, which only switched DirectSound modes.
+  "default" follows the system's default device, including when it changes.
+* Console: `s_devices` lists the devices; `s_device "<name>"` picks one
+  (archived in config.cfg, "" = default), then `snd_restart`.
+* If the chosen device is unplugged, sound restarts on the default; a saved
+  name that is not present falls back to the default with a console note.

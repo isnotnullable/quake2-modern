@@ -45,6 +45,7 @@ void		IN_NewWindow( void );
 void		IN_PumpEvents( void );
 
 // cd audio, sound
+void		SNDDMA_DeviceRemoved( SDL_AudioDeviceID which );
 void		CDAudio_Activate( qboolean active );
 
 #endif
