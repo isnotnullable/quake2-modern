@@ -30,7 +30,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL on a software Vulkan driver with the real game data; next, testing on the owner's GTX 1080 Ti |
+| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL on six maps on a software Vulkan driver with the real game data, Windows builds pass CI; next, testing on the owner's GTX 1080 Ti |
 | Full settings menus | not started | After the rendering work |
 
 ## Software renderer performance
