@@ -521,8 +521,6 @@ replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 * Windows builds are 32-bit only (for mod compatibility).
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
-* Software renderer, true colour: some glass (the window panel at the start of
-  base1) is more opaque than in GL, so what's behind it doesn't show through.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
@@ -568,7 +566,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+  Software renderer, true colour: glass is drawn at the texture's own
+  brightness like GL instead of lit by its lightmap, so its pattern and
+  what's behind it show through (base1's window panel).
+  - `da71c65` isnotnullable (Opus 5.5): ref_soft: true-colour glass is unlit, like GL
+- **`8084a84`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
   New `test_background` launch option so automated test runs don't take
   focus, cover the screen or grab the mouse while the PC is in use. Docs:
   v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame

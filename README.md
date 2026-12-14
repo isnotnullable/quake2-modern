@@ -31,8 +31,10 @@ Vulkan. Click an image for the full size.
 |---|---|---|
 | [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
 
-Known difference: the software renderer draws the glass panel on the right
-more opaque than GL and Vulkan, so the emblem behind it doesn't show through.
+These shots were taken before
+[PR #23](https://github.com/isnotnullable/quake2-modern/pull/23): in them the
+software renderer still lights the glass panel on the right, so its emblem
+doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
 Vulkan is still in review ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 
 ## No support

@@ -38,7 +38,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
 | Full settings menus | not started | Next |
-| Software true colour: glass shows what's behind it like GL (base1 window panel is too opaque) | not started | Found in the README side-by-side shots |
+| Software true colour: glass shows what's behind it like GL (base1 window panel was too opaque) | [PR #23](https://github.com/isnotnullable/quake2-modern/pull/23) | Fix in review |
 
 ## Software renderer performance
 
