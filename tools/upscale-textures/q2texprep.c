@@ -360,14 +360,15 @@ static void WorkName (char *out, int size, const char *name)
 enum { K_WALL, K_SKIN, K_SPRITE, K_SKY, K_PIC };
 
 /*
-Menu, HUD and console pics that keep the original: AI upscaling misspells
-or smears their text (the quit screen's credits, help and inventory
-screens, menu banners and items, HUD digits, the console font), erases
-backtile's texture, gains nothing on the pixel crosshairs, or invents
-detail and fake text on a few icons.  Checked one by one against the
-original at 4x on the owner's PC.  A trailing '*' matches any ending.
+Menu, HUD and console pics that are mostly text or pixel-exact shapes. AI
+upscaling alone misspells or smears their text (the quit screen's credits
+came out "Quako", "Doslgn"), breaks the HUD digits and the console font,
+and invents detail on a few icons; checked one by one at 4x on the owner's
+PC.  These still get the AI background, but every high-contrast pixel of
+the original (text, digits, outlines) is drawn with the text-safe Scale4x
+instead (see HybridPic).  A trailing '*' matches any ending.
 */
-static const char *keep_original_pics[] =
+static const char *text_pics[] =
 {
 	"quit", "help", "inventory", "conchars", "loading", "pause", "areyousure",
 	"num_*", "anum_*", "m_banner_*",
@@ -377,8 +378,8 @@ static const char *keep_original_pics[] =
 	NULL
 };
 
-// "pics/quit.pcx" -> true if it is in keep_original_pics
-static int KeepOriginalPic (const char *name)
+// "pics/quit.pcx" -> true if it is in text_pics
+static int TextPic (const char *name)
 {
 	char		base[64];
 	const char	*dot;
@@ -393,9 +394,9 @@ static int KeepOriginalPic (const char *name)
 		return 0;
 	memcpy (base, name, len);
 	base[len] = 0;
-	for (i = 0 ; keep_original_pics[i] ; i++)
+	for (i = 0 ; text_pics[i] ; i++)
 	{
-		const char	*p = keep_original_pics[i];
+		const char	*p = text_pics[i];
 		int			plen = (int)strlen (p);
 
 		if (p[plen-1] == '*' ? !strncmp (base, p, plen-1) : !strcmp (base, p))
@@ -510,14 +511,6 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		int		pad, pw, ph, x, y, hasalpha = 0;
 		byte	*rgba, *padded;
 
-		if (kind == K_PIC && KeepOriginalPic (entries[i].name))
-		{
-			// drop a result an older version of this tool made
-			OutputPath (path, sizeof(path), outdir, entries[i].name);
-			if (FileExists (path) && !remove (path))
-				printf ("%s: removed, the original reads better\n", path);
-			continue;
-		}
 		if (kind < 0)
 			continue;
 		OutputPath (path, sizeof(path), outdir, entries[i].name);
@@ -587,6 +580,149 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		fclose (manifest);
 	}
 	return 0;
+}
+
+
+/* ------------------------------------------------- text-safe hybrid */
+
+// Scale2x (EPX): doubles a picture keeping every original pixel's colour
+// exactly, rounding off diagonal stair steps.  RGBA compared as a whole.
+static byte *Scale2x (const byte *in, int w, int h)
+{
+	const unsigned	*src = (const unsigned *)in;
+	unsigned		*out = malloc (w*2 * h*2 * 4);
+	int				x, y;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			unsigned	p = src[y*w + x];
+			unsigned	A = src[(y > 0 ? y-1 : y)*w + x];
+			unsigned	B = src[y*w + (x < w-1 ? x+1 : x)];
+			unsigned	C = src[y*w + (x > 0 ? x-1 : x)];
+			unsigned	D = src[(y < h-1 ? y+1 : y)*w + x];
+			unsigned	*o = out + (y*2)*(w*2) + x*2;
+
+			o[0] = (C == A && C != D && A != B) ? A : p;
+			o[1] = (A == B && A != C && B != D) ? B : p;
+			o[w*2] = (D == C && D != B && C != A) ? C : p;
+			o[w*2+1] = (B == D && B != A && D != C) ? D : p;
+		}
+	return (byte *)out;
+}
+
+static byte *Scale4x (const byte *in, int w, int h)
+{
+	byte	*x2 = Scale2x (in, w, h);
+	byte	*x4 = Scale2x (x2, w*2, h*2);
+
+	free (x2);
+	return x4;
+}
+
+static int Luma (const byte *p)
+{
+	return (p[0]*77 + p[1]*150 + p[2]*29) >> 8;
+}
+
+#define HYBRID_ERR		32	// AI block average this far from the original: AI changed it
+#define HYBRID_EDGE		48	// luma step that counts as text or an outline in text pics
+
+/*
+Menu and HUD pics: the AI upscale (final, w*4 x h*4 RGBA) keeps its
+painted background, but where it no longer matches the original -- its
+4x4 block averages differ from the original pixel -- and, in text pics,
+on every high-contrast pixel of the original, the text-safe Scale4x of
+the original is used, blended over a pixel.  The result's glyphs are the
+original's exactly.  Alpha always comes from Scale4x, which rounds the
+cut-out's stair steps.  Returns the share of pixels taken from Scale4x.
+*/
+static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
+{
+	byte	*s4 = Scale4x (orig, w, h);
+	byte	*mask = calloc (w * h, 1), *grown = calloc (w * h, 1);
+	int		W = w*SCALE, H = h*SCALE, x, y, c, n = 0;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			const byte	*o = orig + (y*w + x)*4;
+			int			sum[3] = {0, 0, 0}, xx, yy, err = 0;
+
+			if (!o[3])
+				continue;
+			for (yy = 0 ; yy < SCALE ; yy++)
+				for (xx = 0 ; xx < SCALE ; xx++)
+					for (c = 0 ; c < 3 ; c++)
+						sum[c] += final[((y*SCALE + yy)*W + x*SCALE + xx)*4 + c];
+			for (c = 0 ; c < 3 ; c++)
+			{
+				int	d = sum[c] / (SCALE*SCALE) - o[c];
+				if (d < 0) d = -d;
+				if (d > err) err = d;
+			}
+			if (err > HYBRID_ERR)
+				mask[y*w + x] = 1;
+			if (textpic)
+				for (yy = -1 ; yy <= 1 ; yy++)
+					for (xx = -1 ; xx <= 1 ; xx++)
+					{
+						int	nx = x + xx, ny = y + yy, d;
+						const byte *q;
+
+						if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+							continue;
+						q = orig + (ny*w + nx)*4;
+						d = Luma (o) - Luma (q);
+						if (!q[3] || d > HYBRID_EDGE || d < -HYBRID_EDGE)
+							mask[y*w + x] = 1;
+					}
+		}
+	// one pixel of margin around each masked pixel
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			int	xx, yy;
+
+			for (yy = -1 ; yy <= 1 && !grown[y*w + x] ; yy++)
+				for (xx = -1 ; xx <= 1 ; xx++)
+				{
+					int nx = x + xx, ny = y + yy;
+					if (nx >= 0 && ny >= 0 && nx < w && ny < h && mask[ny*w + nx])
+					{
+						grown[y*w + x] = 1;
+						break;
+					}
+				}
+		}
+
+	for (y = 0 ; y < H ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			// mask weight, bilinear between original pixel centres
+			double	fx = (x + 0.5) / SCALE - 0.5, fy = (y + 0.5) / SCALE - 0.5, a, ax, ay;
+			int		x0, y0, x1, y1;
+			byte	*d = final + (y*W + x)*4;
+			const byte *s = s4 + (y*W + x)*4;
+
+			if (fx < 0) fx = 0;
+			if (fy < 0) fy = 0;
+			x0 = (int)fx; y0 = (int)fy;
+			x1 = x0 + 1 < w ? x0 + 1 : w - 1;
+			y1 = y0 + 1 < h ? y0 + 1 : h - 1;
+			ax = fx - x0; ay = fy - y0;
+			a = (grown[y0*w + x0] * (1 - ax) + grown[y0*w + x1] * ax) * (1 - ay)
+			  + (grown[y1*w + x0] * (1 - ax) + grown[y1*w + x1] * ax) * ay;
+			if (a > 0.5)
+				n++;
+			for (c = 0 ; c < 3 ; c++)
+				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
+			d[3] = s[3];
+		}
+	free (s4);
+	free (mask);
+	free (grown);
+	return (double)n / (W * H);
 }
 
 /* -------------------------------------------------------------- finish */
@@ -712,6 +848,15 @@ static int Finish (const char *workdir, const char *outdir)
 				// cut-outs stay as crisp as the original's
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
+
+		if (k == K_PIC)
+		{
+			int		textpic = TextPic (name);
+			double	share = HybridPic (final, orig, w, h, textpic);
+
+			if (textpic || share > 0.02)
+				printf ("%s: %.0f%% text-safe%s\n", name, share * 100, textpic ? " (text pic)" : "");
+		}
 
 		OutputPath (path, sizeof(path), outdir, name);
 		MakeDirs (path);

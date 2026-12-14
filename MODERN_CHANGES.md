@@ -381,9 +381,9 @@ Two options in the OpenGL video menu, both off ("original") by default:
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites.
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
-  except those where the AI smeared or misspelt text or lost detail (quit,
-  help and inventory screens, menu banners and items, HUD digits, console
-  font, crosshairs, a few icons), which keep the original. On
+  hybrid: the AI paints the background, but text, digits and outlines, and
+  anything the AI changed, are drawn from the original with the pixel-exact
+  Scale4x, so letters are never misspelt or smeared. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
   1.5 inpainting) around the original, so it isn't stretched; with the option
@@ -555,12 +555,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #19
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #21
+  AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
+  background and the original's text, digits and outlines are drawn with
+  the pixel-exact Scale4x, so nothing falls back to the plain original.
+  - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: text-safe hybrid instead of falling back
+- **`80d8528`** · 2026-12-14 22:44 · isnotnullable (Opus 5.5) · merge of PR #19
   AI menu and HUD art: pics whose text the AI misspelt or smeared (quit
   screen credits, help, inventory, menu banners and items, HUD digits,
   console font) or whose detail it lost keep the original; the upscale
   script handles Windows PowerShell 5.1's stderr handling.
-  - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
+  - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
 - **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops
