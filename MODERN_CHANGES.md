@@ -528,12 +528,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #pending
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #17
   CI: the macOS build uploads its files again (retry when GitHub's artifact
   service times out), runs for `main` and on demand only, and a newer push
   cancels the older run of the same branch, so the macOS queue no longer
   clogs. Actions updated to checkout v6 and upload-artifact v7.
-  - `pending` isnotnullable (Opus 5.5): CI: retry the macOS upload; macOS on main only; cancel superseded runs
+  - `c123ec4` isnotnullable (Opus 5.5): CI: retry the macOS upload; macOS on main only; cancel superseded runs
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #17 number and commit hash
 - **`702a7b0`** · 2026-12-14 22:12 · isnotnullable (Opus 5.5) · merge of PR #16
   Docs refresh: every .md checked against `main`. Changelog completed (every
   commit listed, times on every entry); roadmap, README feature list, open
