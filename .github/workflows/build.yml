@@ -1,0 +1,109 @@
+# Builds Quake 2 for Windows and macOS on every push and pull request.
+# The zips under each run's Artifacts are ready to drop next to a baseq2
+# folder that holds the game's pak files (not included).
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  SDL_VERSION: 3.4.22
+
+jobs:
+  windows-msvc:
+    name: Windows (32-bit, Visual Studio)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get SDL3
+        shell: pwsh
+        run: |
+          $url = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VERSION/SDL3-devel-$env:SDL_VERSION-VC.zip"
+          Invoke-WebRequest $url -OutFile sdl3.zip
+          Expand-Archive sdl3.zip -DestinationPath deps
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -A Win32 "-DSDL3_DIR=$PWD/deps/SDL3-$env:SDL_VERSION/cmake"
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quake2-windows-x86-msvc
+          path: build/release/
+
+  windows-mingw:
+    name: Windows (32-bit, MinGW cross build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build
+
+      - name: Get SDL3
+        run: |
+          curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-devel-${SDL_VERSION}-mingw.tar.gz"
+          mkdir deps && tar xzf sdl3.tar.gz -C deps
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
+          -DSDL3_DIR=$PWD/deps/SDL3-${SDL_VERSION}/i686-w64-mingw32/lib/cmake/SDL3
+
+      - name: Build
+        run: cmake --build build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quake2-windows-x86-mingw
+          path: build/release/
+
+  macos:
+    name: macOS (universal, untested)
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      # SDL is built from source so that it is universal (Apple Silicon and
+      # Intel) and is found next to the executable (@rpath), not in Homebrew
+      - name: Build SDL3
+        run: |
+          curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-${SDL_VERSION}.tar.gz"
+          tar xzf sdl3.tar.gz
+          cmake -S SDL3-${SDL_VERSION} -B sdl-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
+            -DCMAKE_INSTALL_PREFIX=$PWD/deps
+          cmake --build sdl-build -j 4
+          cmake --install sdl-build
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_PREFIX_PATH=$PWD/deps
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      - name: Package
+        run: |
+          cd build/release
+          ls -la . baseq2
+          file quake2 ref_soft.dylib ref_gl.dylib baseq2/game.dylib
+          otool -L quake2 ref_gl.dylib
+          tar czf ../../quake2-macos-universal.tar.gz .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quake2-macos-universal
+          path: quake2-macos-universal.tar.gz

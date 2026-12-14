@@ -33,6 +33,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include <assert.h>
 #include <stddef.h>
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -227,6 +228,9 @@ void Com_PageInMemory (byte *buffer, int size);
 
 // portable case insensitive compare
 int Q_stricmp (char *s1, char *s2);
+#ifndef _WIN32
+char *strlwr (char *s);		// sdl/q_shunix.c
+#endif
 int Q_strcasecmp (char *s1, char *s2);
 int Q_strncasecmp (char *s1, char *s2, int n);
 

@@ -36,6 +36,10 @@ add_definitions(-DC_ONLY)
 if(WIN32)
   add_definitions(-D_CRT_SECURE_NO_WARNINGS -DWIN32 -D_WINDOWS)
 endif()
+if(APPLE)
+  # OpenGL still works on macOS (legacy 2.1 profile) but is marked deprecated
+  add_definitions(-DGL_SILENCE_DEPRECATION)
+endif()
 
 if(MSVC)
   add_compile_options(/W1)
