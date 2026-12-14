@@ -18,9 +18,9 @@ keeps the original look, feel and gameplay:
 
 Documentation:
 
-* [MODERN_CHANGES.md](MODERN_CHANGES.md): every change, build instructions and
-  a cvar reference
-* [ROADMAP.md](ROADMAP.md): what's done, in progress and planned, kept current
+* [MODERN_CHANGES.md](MODERN_CHANGES.md): the one living document: scope rule,
+  what's done, in progress and planned, every change, build instructions, a
+  cvar reference and a per-commit changelog
 
 ## Renderers side by side
 
