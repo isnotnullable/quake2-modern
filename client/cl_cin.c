@@ -48,10 +48,12 @@ typedef struct
 
 	// HD / AI-upscaled cinematics (Ogg Theora, see cl_ogv.c)
 	ogv_t	*ogv;
-	byte	*rgba;			// current frame, width*height R,G,B,A
+	byte	*rgba;			// shown picture, width*height R,G,B,A
+	byte	*rgba_next;		// the next decoded picture, up from frame next
 	int		rgba_serial;	// bumped whenever rgba changes
 	double	fps;
-	int		frames;			// frames decoded and shown so far
+	long	shown;			// frame number of rgba
+	long	next;			// frame number of rgba_next, -1 at the end
 	float	aspect;
 	int		a_rate, a_channels;
 	int		a_pushed;		// source audio frames handed to the mixer
@@ -176,6 +178,11 @@ void SCR_StopCinematic (void)
 	{
 		Z_Free (cin.rgba);
 		cin.rgba = NULL;
+	}
+	if (cin.rgba_next)
+	{
+		Z_Free (cin.rgba_next);
+		cin.rgba_next = NULL;
 	}
 	if (cin.pic)
 	{
@@ -506,6 +513,23 @@ byte *SCR_ReadNextFrame (void)
 
 
 /*
+==================
+SCR_InitCinematics
+
+Registers the cinematic settings at startup, so they are written to
+config.cfg even in a session where no cinematic plays.
+==================
+*/
+void SCR_InitCinematics (void)
+{
+	Cvar_Get ("cin_keepaspect", "1", CVAR_ARCHIVE);
+	Cvar_Get ("cin_smooth", "1", CVAR_ARCHIVE);
+	Cvar_Get ("cin_blend", "1", CVAR_ARCHIVE);
+	Cvar_Get ("cin_mode", "0", CVAR_ARCHIVE);
+	Cvar_Get ("cin_hdpath", "", CVAR_ARCHIVE);
+}
+
+/*
 =================================================================
 
 HD AND AI-UPSCALED CINEMATICS
@@ -602,11 +626,12 @@ static void CIN_PushAudio (const short *in, int n)
 static void SCR_RunOgvCinematic (void)
 {
 	static short	buf[1024*2];
-	int		elapsed, target, decoded;
+	int		elapsed, caught_up;
+	long	now;
 
 	if (cls.key_dest != key_game)
 	{	// pause if menu or console is up
-		cl.cinematictime = cls.realtime - (int)((cin.frames - 1) * 1000.0 / cin.fps);
+		cl.cinematictime = cls.realtime - (int)(cin.shown * 1000.0 / cin.fps);
 		return;
 	}
 
@@ -630,34 +655,33 @@ static void SCR_RunOgvCinematic (void)
 		}
 	}
 
-	// video: frame k (counting from 0) is shown from k/fps seconds on
-	target = (int)(elapsed * cin.fps / 1000.0) + 1;
-	decoded = 0;
-	while (cin.frames < target)
+	// video: frame k is shown from k/fps seconds on; the decoder runs one
+	// picture ahead so that frames the encoder left out keep the last one up
+	now = (long)(elapsed * cin.fps / 1000.0);
+	caught_up = 0;
+	while (cin.next >= 0 && cin.next <= now)
 	{
-		// only the last frame of a catch-up is converted to RGB
-		qboolean show = (cin.frames + 1 >= target) || decoded >= 7;
+		byte *t = cin.rgba;
 
-		if (!OGV_NextFrame (cin.ogv, show ? cin.rgba : NULL))
-		{
-			SCR_StopCinematic ();
-			SCR_FinishCinematic ();
-			cl.cinematictime = 1;	// hack to get the black screen behind loading
-			SCR_BeginLoadingPlaque ();
-			cl.cinematictime = 0;
-			return;
+		cin.rgba = cin.rgba_next;
+		cin.rgba_next = t;
+		cin.shown = cin.next;
+		cin.rgba_serial++;
+		cin.next = OGV_NextFrame (cin.ogv, cin.rgba_next);
+		if (++caught_up >= 8 && cin.next >= 0 && cin.next <= now)
+		{	// can't keep up: let the clock slip instead of the picture
+			cl.cinematictime = cls.realtime - (int)(cin.shown * 1000.0 / cin.fps);
+			break;
 		}
-		cin.frames++;
-		decoded++;
-		if (show)
-		{
-			cin.rgba_serial++;
-			if (cin.frames < target)
-			{	// can't keep up: let the clock slip instead of the picture
-				cl.cinematictime = cls.realtime - (int)((cin.frames - 1) * 1000.0 / cin.fps);
-				break;
-			}
-		}
+	}
+
+	if (cin.next < 0 && now > cin.shown)
+	{	// the last picture has had its frame: done
+		SCR_StopCinematic ();
+		SCR_FinishCinematic ();
+		cl.cinematictime = 1;	// hack to get the black screen behind loading
+		SCR_BeginLoadingPlaque ();
+		cl.cinematictime = 0;
 	}
 }
 
@@ -710,6 +734,7 @@ static qboolean SCR_PlayOgvCinematic (char *arg)
 	cin.width = OGV_Width (cin.ogv);
 	cin.height = OGV_Height (cin.ogv);
 	cin.rgba = Z_Malloc (cin.width * cin.height * 4);
+	cin.rgba_next = Z_Malloc (cin.width * cin.height * 4);
 	cin.a_rate = OGV_AudioRate (cin.ogv);
 	cin.a_channels = OGV_AudioChannels (cin.ogv);
 	if (cin.a_channels < 1 || cin.a_channels > 2)
@@ -718,13 +743,14 @@ static qboolean SCR_PlayOgvCinematic (char *arg)
 	cin.rs_pos = 0;
 	cin.rs_last[0] = cin.rs_last[1] = 0;
 
-	if (!OGV_NextFrame (cin.ogv, cin.rgba))
+	if (OGV_NextFrame (cin.ogv, cin.rgba) < 0)
 	{
 		SCR_StopCinematic ();
 		return false;
 	}
-	cin.frames = 1;
+	cin.shown = 0;		// the first picture is up from the start
 	cin.rgba_serial = 1;
+	cin.next = OGV_NextFrame (cin.ogv, cin.rgba_next);
 
 	SCR_EndLoadingPlaque ();
 	cls.state = ca_active;

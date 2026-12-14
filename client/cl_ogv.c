@@ -48,6 +48,8 @@ struct ogv_s
 	vorbis_dsp_state vd;
 	vorbis_block	vb;
 	int				has_vorbis;		// 1 = headers seen, 2 = decoder ready
+
+	long			last_frame;		// number of the last decoded video frame
 };
 
 static int OGV_Buffer (ogv_t *v)
@@ -157,6 +159,7 @@ ogv_t *OGV_Open (FILE *f, int len)
 	}
 	v->f = f;
 	v->remaining = len;
+	v->last_frame = -1;
 	ogg_sync_init (&v->oy);
 	th_info_init (&v->ti);
 	th_comment_init (&v->tc);
@@ -355,25 +358,32 @@ static void OGV_Convert (ogv_t *v, th_ycbcr_buffer yuv, unsigned char *rgba)
 	}
 }
 
-int OGV_NextFrame (ogv_t *v, unsigned char *rgba)
+long OGV_NextFrame (ogv_t *v, unsigned char *rgba)
 {
 	ogg_packet		op;
-	ogg_int64_t		gp;
+	ogg_int64_t		gp = -1;
 	th_ycbcr_buffer	yuv;
 	int				r;
+	long			frame;
 
 	for (;;)
 	{
 		if (!OGV_NextPacket (v, &v->to, &op))
-			return 0;
+			return -1;
 		r = th_decode_packetin (v->td, &op, &gp);
 		if (r == 0 || r == TH_DUPFRAME)
 			break;
 		// anything else (a stray header, a bad packet) is skipped
 	}
+	frame = gp >= 0 ? (long)th_granule_frame (v->td, gp) : -1;
+	if (frame < 0)
+		frame = v->last_frame + 1;
+	if (frame <= v->last_frame)
+		frame = v->last_frame + 1;
+	v->last_frame = frame;
 	if (rgba && th_decode_ycbcr_out (v->td, yuv) == 0)
 		OGV_Convert (v, yuv, rgba);
-	return 1;
+	return frame;
 }
 
 int OGV_ReadAudio (ogv_t *v, short *out, int maxframes)

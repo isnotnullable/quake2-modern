@@ -9,11 +9,11 @@
 #   2. RIFE (rife-ncnn-vulkan) doubles the frame rate to 28 fps
 #   3. Real-ESRGAN (realesrgan-ncnn-vulkan, realesr-animevideov3) upscales
 #      every frame 4x to 1280x960
-#   4. ffmpeg encodes Ogg Theora video + Vorbis audio: <output>/<name>.ogv
+#   4. ogvenc (Xiph's encoder) writes Ogg Theora + Vorbis: <output>/<name>.ogv
 # Copy the results to baseq2/video/ai/.  They are derived from id Software's
 # videos: keep them on your own machine, never commit or share them.
 #
-# Needs ffmpeg (with libtheora and libvorbis) and the two ncnn-vulkan tools
+# Needs ffmpeg, ogvenc (build it from ogvenc/) and the two ncnn-vulkan tools
 # (github.com/xinntao/Real-ESRGAN releases, github.com/nihui/rife-ncnn-vulkan
 # releases).  Set REALESRGAN and RIFE to their executables if they are not on
 # PATH.  Any Vulkan device works; a GPU is ~100x faster than a CPU.
@@ -22,6 +22,7 @@ set -euo pipefail
 SRC=${1:?cin dir}; OUT=${2:?output dir}; shift 2
 REALESRGAN=${REALESRGAN:-realesrgan-ncnn-vulkan}
 RIFE=${RIFE:-rife-ncnn-vulkan}
+OGVENC=${OGVENC:-ogvenc}     # built from ogvenc/ next to this script
 MODEL=${MODEL:-realesr-animevideov3}
 RIFE_MODEL=${RIFE_MODEL:-rife-v4.6}
 INTERP=${INTERP:-1}          # 0 = keep 14 fps
@@ -40,7 +41,8 @@ for n in "${names[@]}"; do
 	echo "== $n"
 	if [ ! -f "$w/audio.wav" ]; then
 		ffmpeg -v error -y -i "$SRC/$n.cin" -an "$w/src/%06d.png" || true   # trailing junk in some .cin: ignore
-		ffmpeg -v error -y -i "$SRC/$n.cin" -vn -c:a pcm_s16le "$w/audio.wav" || true
+		ffmpeg -v error -y -i "$SRC/$n.cin" -vn -map_metadata -1 -fflags +bitexact -flags:a +bitexact \
+			-c:a pcm_s16le "$w/audio.wav" || true
 	fi
 	frames=$(ls "$w/src" | wc -l)
 	fps=14; in="$w/src"
@@ -62,8 +64,9 @@ for n in "${names[@]}"; do
 		echo "$n: upscaling did not finish" >&2; exit 1
 	fi
 	pattern=%08d.png; [ "$INTERP" = 1 ] || pattern=%06d.png
-	ffmpeg -v error -y -framerate $fps -i "$w/up/$pattern" -i "$w/audio.wav" \
-		-c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -shortest "$OUT/$n.ogv.tmp.ogv"
+	# ffmpeg's own Theora encoder drops frames: use Xiph's (see ogvenc/)
+	ffmpeg -v error -framerate $fps -i "$w/up/$pattern" -pix_fmt yuv420p -f yuv4mpegpipe - |
+		"$OGVENC" -v "$QUALITY" -a 6 -k 64 -o "$OUT/$n.ogv.tmp.ogv" "$w/audio.wav" -
 	mv "$OUT/$n.ogv.tmp.ogv" "$OUT/$n.ogv"
 	echo "$n: $OUT/$n.ogv"
 done
