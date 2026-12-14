@@ -50,7 +50,29 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | 8 cores, 16 threads (one die) | 49.2 | 93.5 |
 | 32 cores, 64 threads (auto) | 52.9 | 86.2 |
 
-A sweep from 1 to 32 cores at 1440p and 1080p is being measured, together with the v18 fixes. The chart is drawn by `scripts/fps_bars.py` from `docs/fps-history.json`.
+### By core count (v17)
+
+![Software renderer fps by thread count, 1440p and 1080p](docs/fps-by-threads.svg)
+
+One render thread per physical core, pinned (`sw_threadaffinity 4`); raw numbers in [docs/fps-sweep-v17.csv](docs/fps-sweep-v17.csv).
+
+| Threads | 1440p filter on | 1440p filter off | 1080p filter on | 1080p filter off |
+|---|---|---|---|---|
+| 1 | 13.6 | 52.3 | 21.9 | 81.0 |
+| 2 | 17.9 | 50.7 | 31.5 | 78.5 |
+| 4 | 29.5 | 80.8 | 50.9 | 116.4 |
+| 6 | 35.9 | 86.3 | 56.4 | 104.7 |
+| 8 | 43.9 | 77.5 | 66.6 | 107.3 |
+| 12 | 47.1 | 84.6 | 70.4 | 117.9 |
+| 16 | 50.3 | 85.7 | 73.8 | 113.2 |
+| 24 | 52.7 | 83.7 | 74.2 | 113.3 |
+| 32 | 52.8 | 84.1 | 74.4 | 111.2 |
+
+- With the filter on, speed keeps rising up to about 16 to 24 cores, so an 8-core CPU gets about 80% of the 32-core result.
+- With the filter off, 4 to 6 cores are enough. Past that, the single-threaded part of the frame (edge sorting, model setup, the game) is the limit.
+- Unpinned with SMT (`sw_threadaffinity 1`, 32 threads on 64 logical CPUs) was a little faster: 54.1 and 91.1 fps at 1440p.
+
+The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, which removes per-band overhead and pins the main thread to the fastest core.
 
 ## Planned, in this order
 
