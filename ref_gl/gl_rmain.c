@@ -1058,9 +1058,11 @@ qboolean R_SetMode (void)
 	rserr_t err;
 	qboolean fullscreen;
 
-	// borderless fullscreen (2) needs no display mode change, so only
-	// exclusive fullscreen (1) is refused for drivers that can't CDS
-	if ( vid_fullscreen->modified && !gl_config.allow_cds && vid_fullscreen->value != 2 )
+	// windowed (0) and borderless fullscreen (2) need no display mode
+	// change, so only exclusive fullscreen (1) is refused for drivers that
+	// can't CDS.  (Checking only for 2 turned windowed into exclusive
+	// fullscreen at startup, before allow_cds is known.)
+	if ( vid_fullscreen->modified && !gl_config.allow_cds && vid_fullscreen->value == 1 )
 	{
 		ri.Con_Printf( PRINT_ALL, "R_SetMode() - CDS not allowed with this driver\n" );
 		ri.Cvar_SetValue( "vid_fullscreen", !vid_fullscreen->value );
@@ -1121,7 +1123,7 @@ int R_Init( void *hinstance, void *hWnd )
 		r_turbsin[j] *= 0.5;
 	}
 
-	ri.Con_Printf (PRINT_ALL, "ref_gl version: "REF_VERSION"\n");
+	ri.Con_Printf (PRINT_ALL, REF_NAME " version: "REF_VERSION"\n");
 
 	Draw_GetPalette ();
 
@@ -1302,7 +1304,14 @@ int R_Init( void *hinstance, void *hWnd )
 
 	if ( strstr( gl_config.extensions_string, "GL_ARB_multitexture" ) )
 	{
+#ifdef REF_VK
+		// ref_vk always draws lightmaps with two texture units: the
+		// one-unit path relies on re-uploading one scratch texture between
+		// draws, which a Vulkan frame can't do
+		if ( 1 )
+#else
 		if ( gl_ext_multitexture->value )
+#endif
 		{
 			ri.Con_Printf( PRINT_ALL, "...using GL_ARB_multitexture\n" );
 			qglMTexCoord2fSGIS = ( void * ) GLimp_GetProcAddress( "glMultiTexCoord2fARB" );

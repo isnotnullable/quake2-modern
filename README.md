@@ -8,10 +8,11 @@ keeps the original look, feel and gameplay:
 * A faster, crash-fixed software renderer, with an optional true-colour,
   GL-like look, multithreading across every CPU core and a built-in profiler
 * id's final 3.21 fixes on top of the 3.19 source id published on GitHub
+* A Vulkan renderer (Vulkan 1.1, GTX 10-series and newer) that looks the same as OpenGL
 * Sound fixes, including the long-standing missing sound effects, and a
   sound output device choice
 * Classic, HD remaster or AI-upscaled cinematics
-* Optional AI-upscaled textures (OpenGL), off by default
+* Optional AI-upscaled textures (OpenGL and Vulkan), off by default
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 
@@ -35,7 +36,6 @@ These shots were taken before
 [PR #23](https://github.com/isnotnullable/quake2-modern/pull/23): in them the
 software renderer still lights the glass panel on the right, so its emblem
 doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
-Vulkan is still in review ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 
 ## No support
 

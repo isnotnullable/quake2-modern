@@ -36,7 +36,14 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "qgl.h"
 
+#ifdef REF_VK
+// ref_vk: this scene code on the Vulkan back end in ref_vk/
+#define	REF_NAME	"ref_vk"
+#define	REF_VERSION	"Vulkan 0.01"
+#else
+#define	REF_NAME	"ref_gl"
 #define	REF_VERSION	"GL 0.01"
+#endif
 
 // up / down
 #define	PITCH	0

@@ -162,14 +162,31 @@ add_library(ref_gl MODULE
   sdl/glimp_sdl.c sdl/qgl_sdl.c ${PLATFORM_SH} ${SHARED})
 target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})
 
+# --------------------------------------------------------------- ref_vk
+# Vulkan renderer: ref_gl's scene code built again with REF_VK, on the
+# Vulkan back end in ref_vk/ (see ref_vk/vk_local.h).  Vulkan is loaded at
+# run time through SDL, so only the headers in third_party/vulkan are needed.
+add_library(ref_vk MODULE
+  ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
+  ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
+  ref_gl/gl_warp.c ref_shared/r_upscaled.c
+  ref_vk/vk_backend.c ref_vk/qgl_vk.c
+  sdl/vkimp_sdl.c ${PLATFORM_SH} ${SHARED})
+target_compile_definitions(ref_vk PRIVATE REF_VK)
+target_include_directories(ref_vk PRIVATE third_party/vulkan/include)
+target_link_libraries(ref_vk SDL3::SDL3-shared ${DLL_LINK})
+
 if(WIN32)
   target_sources(ref_soft PRIVATE ref_soft/ref_soft.def)
   target_sources(ref_gl PRIVATE ref_gl/ref_gl.def)
+  target_sources(ref_vk PRIVATE ref_gl/ref_gl.def)
   target_link_libraries(ref_soft winmm)
   target_link_libraries(ref_gl winmm)
+  target_link_libraries(ref_vk winmm)
 else()
   target_link_libraries(ref_soft m)
   target_link_libraries(ref_gl m)
+  target_link_libraries(ref_vk m)
 endif()
 
 # ------------------------------------------------- texture upscale helper
@@ -202,7 +219,7 @@ endif()
 
 if(APPLE)
   # SDL_LoadObject looks for ref_*.dylib / game.dylib
-  set_target_properties(ref_soft ref_gl game PROPERTIES SUFFIX ".dylib")
+  set_target_properties(ref_soft ref_gl ref_vk game PROPERTIES SUFFIX ".dylib")
 endif()
 
 # ---------------------------------------------- SDL3 next to the executable
