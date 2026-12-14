@@ -2,12 +2,7 @@
 # Inpaints the side strips of the widescreen console background canvas made
 # by `q2texprep wide-prep`. Based on dgl-templates/sd/sd1-5-inpainting.dgl
 # from stable-diffusion.cpp (MIT licence, Copyright (c) 2023 leejet),
-# changed to work at the canvas size instead of 512x512, and safe on slower
-# GPUs under Windows: one UNet step at 1024x576 is a single GPU submit that
-# ran past Windows' 2-second driver timeout (TDR, "device lost") on a
-# GTX 1080 Ti, so sampling runs on the CPU (a few minutes on a many-core
-# CPU, once per install), the text encoder too, and the VAE runs on the GPU
-# in 256x256-pixel tiles.
+# changed to work at the canvas size instead of 512x512.
 
 var {
     weights = "sd-v1-5-inpainting.ckpt"
@@ -41,8 +36,8 @@ fn slice_sigmas_by_strength(sigmas, strength) {
 }
 
 fn main() {
-    unet = load_unet(weights, backend = "cpu")
-    text = load_text_encoder(weights, backend = "cpu")
+    unet = load_unet(weights)
+    text = load_text_encoder(weights)
     vae = load_vae(weights)
     source = tensor::interpolate(image::load(input_path), size = [width, height], axes = [1, 2])
     gray = tensor::grayscale(image::load(mask_path), axis = 0)
@@ -51,8 +46,8 @@ fn main() {
     pixels = image::to_f32(source)
     masked = tensor::lerp(pixels, 0.5, image::to_f32(region))
     encode_rng = make_rng("cuda", seed = seed)
-    base = vae_to_unet_latents(vae, vae_encode(vae, pixels, rng = encode_rng, tiling = tiling(tile_size_w = 32, tile_size_h = 32)))
-    cond_image = vae_to_unet_latents(vae, vae_encode(vae, masked, rng = encode_rng, tiling = tiling(tile_size_w = 32, tile_size_h = 32)))
+    base = vae_to_unet_latents(vae, vae_encode(vae, pixels, rng = encode_rng))
+    cond_image = vae_to_unet_latents(vae, vae_encode(vae, masked, rng = encode_rng))
     region_latent = latent_mask(region, like = base)
     condition = tensor::concat([region_latent, cond_image], axis = 2)
     denoise_mask = tensor::max_pool2d(region_latent, kernel = [3, 3], padding_before = [1, 1])
@@ -63,7 +58,7 @@ fn main() {
     sigmas = slice_sigmas_by_strength(make_sigmas(guided, latent = base, scheduler = scheduler, steps = steps), strength = strength)
     start = add_noise(guided, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
     latent = sample(start, sigmas, predict = guided, base = base, denoise_mask = denoise_mask, rng = rng)
-    image = vae_decode(vae, unet_to_vae_latents(vae, latent), tiling = tiling(tile_size_w = 32, tile_size_h = 32))
+    image = vae_decode(vae, unet_to_vae_latents(vae, latent))
     saved_path = image::save(output_path, image)
     return {output_path = saved_path}
 }

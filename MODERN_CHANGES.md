@@ -67,7 +67,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
@@ -80,9 +80,8 @@ Ground rules for everything below:
 | Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal and newer) | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL pixel for pixel on base1, more maps and the GTX 1080 Ti still to test |
 | Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
 | AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
+| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
-| 16:9 console background: back to the GPU-sampled version (CPU sampling in PR #24 came out too dark, with a seam) | [PR #25](https://github.com/isnotnullable/quake2-modern/pull/25) | In review |
 
 ### Open pull requests
 
@@ -96,13 +95,6 @@ falls back to OpenGL. It runs the OpenGL renderer's own scene code on a Vulkan
 back end, so it looks the same and has the same features and `gl_*` settings.
 New cvars: `vk_validation`, `vk_device`. Still to test: more maps, cinematics,
 and a GTX 1080 Ti at 1440p.
-
-#### PR #25: console background back to GPU sampling
-
-PR #24 sampled the 16:9 console background's AI-painted sides on the CPU to
-avoid a Windows GPU driver timeout, but the result was almost black at the
-sides with a hard seam. This puts the outpaint back to the PR #6 version that
-produced the kept background, and documents the timeout risk.
 
 #### PR #8: uncapped frame rate
 
@@ -726,6 +718,7 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 | PR #20 | `test_background` for automated test runs; README renderer comparison |
 | PR #23 | software true colour: glass unlit, like GL |
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
+| PR #25 | 16:9 console background step back to GPU sampling |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -748,7 +741,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 23:37 · isnotnullable (Opus 5.5) · merge of PR #26
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #25
+  The 16:9 console background step is back to sampling on the GPU: on the
+  CPU it ran without errors but painted the sides almost black-maroon with a
+  hard seam, worse than the GPU result.
+  - `834eaf3` isnotnullable (Opus 5.5): Console outpaint: back to GPU sampling
+  - `3fab390` isnotnullable (Opus 5.5): Merge main into the PR #25 branch; docs for its merge
+  - `pending` isnotnullable (Opus 5.5): Merge main (ROADMAP.md folded in) into the PR #25 branch
+- **`c03bc6f`** · 2026-12-14 23:37 · isnotnullable (Opus 5.5) · merge of PR #26
   Docs: ROADMAP.md folded into this file, so there's one living document
   (scope rule, status, plan and backlog, then the topics and changelog);
   ROADMAP.md deleted and every link to it fixed.
@@ -775,7 +775,7 @@ they were re-authored in UTC with the same content.)
   The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
   legible with AI menu and HUD art on; the 16:9 console background step runs
   Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
-  single long GPU steps tripped Windows' driver timeout.
+  single long GPU steps tripped Windows' driver timeout (undone in PR #25).
   - `12b2179` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
   - `e191fcc` isnotnullable (Opus 5.5): Changelog: PR #24 number
   - `008b0f8` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
