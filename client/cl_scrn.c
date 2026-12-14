@@ -408,6 +408,7 @@ SCR_Init
 void SCR_Init (void)
 {
 	scr_viewsize = Cvar_Get ("viewsize", "100", CVAR_ARCHIVE);
+	SCR_InitCinematics ();
 	scr_conspeed = Cvar_Get ("scr_conspeed", "3", 0);
 	scr_showturtle = Cvar_Get ("scr_showturtle", "0", 0);
 	scr_showpause = Cvar_Get ("scr_showpause", "1", 0);
@@ -1379,6 +1380,12 @@ static void UI_DrawCinematic (int x, int y, int w, int h, int cols, int rows, by
 	re_real.DrawCinematic (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, cols, rows, data, next, frac);
 }
 
+static void UI_DrawCinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawCinematicRGBA (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, cols, rows, rgba, serial);
+}
+
 static void UI_RenderFrame (refdef_t *fd)
 {
 	refdef_t	real = *fd;
@@ -1411,6 +1418,8 @@ void SCR_WrapRefresh (void)
 	re.DrawStretchRaw = UI_DrawStretchRaw;
 	if (re_real.DrawCinematic)
 		re.DrawCinematic = UI_DrawCinematic;
+	if (re_real.DrawCinematicRGBA)
+		re.DrawCinematicRGBA = UI_DrawCinematicRGBA;
 	re.RenderFrame = UI_RenderFrame;
 	// DrawGetPicSize stays unscaled: sizes are in virtual pixels
 }

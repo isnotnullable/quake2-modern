@@ -192,6 +192,12 @@ typedef struct
 	void	(*DrawCharScaled) (int x, int y, int num, int scale);
 	void	(*DrawPicScaled) (int x, int y, int scale, char *name);
 
+	// True-colour cinematic frame (HD and AI-upscaled videos): rgba holds
+	// cols*rows pixels as bytes R,G,B,A, scaled with bilinear filtering into
+	// the w*h rectangle.  serial changes whenever the picture does, so the
+	// refresh only has to upload a new frame once.
+	void	(*DrawCinematicRGBA) (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial);
+
 } refexport_t;
 
 //

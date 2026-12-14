@@ -80,6 +80,7 @@ static identitypalette_t s_ipal;
 static void DIB_SaveSystemColors( void );
 static void DIB_RestoreSystemColors( void );
 static qboolean DIB_CinematicHook( int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac );
+static qboolean DIB_CinematicRGBAHook( int x, int y, int w, int h, int cols, int rows, const byte *rgba );
 static void DIB_FreePresent( void );
 
 static struct
@@ -89,6 +90,7 @@ static struct
 	int			cols, rows;
 	byte		*data, *next;
 	float		frac;
+	const byte	*rgba;				// true-colour frame (R,G,B,A) instead of data
 } cin_ov;
 
 /*
@@ -211,6 +213,7 @@ qboolean DIB_Init( unsigned char **ppbuffer, int *ppitch )
 		*ppitch		= vid.width;
 
 		sw_cinematic_hook = DIB_CinematicHook;
+		sw_cinematic_rgba_hook = DIB_CinematicRGBAHook;
 	}
 	else
 	{
@@ -416,6 +419,7 @@ void DIB_Shutdown( void )
 	}
 
 	sw_cinematic_hook = NULL;
+	sw_cinematic_rgba_hook = NULL;
 	cin_ov.active = false;
 	DIB_FreePresent();
 
@@ -493,6 +497,26 @@ static qboolean DIB_CinematicHook( int x, int y, int w, int h, int cols, int row
 	cin_ov.data = data;
 	cin_ov.next = next;
 	cin_ov.frac = frac;
+	cin_ov.rgba = NULL;
+	return true;
+}
+
+static qboolean DIB_CinematicRGBAHook( int x, int y, int w, int h, int cols, int rows, const byte *rgba )
+{
+	if ( sww_state.dibbits != 32 || !rgba || cols <= 0 || rows <= 0 || w <= 0 || h <= 0 )
+		return false;
+
+	cin_ov.active = true;
+	cin_ov.x = x;
+	cin_ov.y = y;
+	cin_ov.w = w;
+	cin_ov.h = h;
+	cin_ov.cols = cols;
+	cin_ov.rows = rows;
+	cin_ov.data = NULL;
+	cin_ov.next = NULL;
+	cin_ov.frac = 0;
+	cin_ov.rgba = rgba;
 	return true;
 }
 
@@ -589,7 +613,14 @@ static qboolean DIB_PresentCinematic( int cw, int ch, const RECT *dest )
 		if ( !cin_src )
 			return false;
 	}
-	if ( cin_ov.next && f > 0 )
+	if ( cin_ov.rgba )
+	{
+		const byte *p = cin_ov.rgba;
+
+		for ( i = 0; i < n; i++, p += 4 )
+			cin_src[i] = ( p[0] << 16 ) | ( p[1] << 8 ) | p[2];
+	}
+	else if ( cin_ov.next && f > 0 )
 	{
 		for ( i = 0; i < n; i++ )
 		{
