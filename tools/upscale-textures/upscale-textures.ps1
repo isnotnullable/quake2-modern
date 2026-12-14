@@ -115,19 +115,19 @@ if ($Pics -and -not $NoWide -and (Test-Path $conback) -and -not (Test-Path $wide
 		$sd = Get-ChildItem -Path $sdDir -Recurse -Include "sd-cli.exe" | Select-Object -First 1
 		if (-not $sd) { throw "sd-cli.exe not found in $($asset.name)" }
 	}
-	$model = Join-Path $Bin "sd-v1-5-inpainting.ckpt"
-	if (-not (Test-Path $model)) {
+	$sdModel = Join-Path $Bin "sd-v1-5-inpainting.ckpt"
+	if (-not (Test-Path $sdModel)) {
 		$url = "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-inpainting/resolve/main/sd-v1-5-inpainting.ckpt"
 		Write-Host "Downloading $url (about 4.3 GB)"
-		Invoke-WebRequest -Uri $url -OutFile "$model.part" -UseBasicParsing
-		Move-Item -Force "$model.part" $model
+		Invoke-WebRequest -Uri $url -OutFile "$sdModel.part" -UseBasicParsing
+		Move-Item -Force "$sdModel.part" $sdModel
 	}
 	$canvas = Join-Path $WorkDir "wide-canvas.png"; $mask = Join-Path $WorkDir "wide-mask.png"
 	$filled = Join-Path $WorkDir "wide-filled.png"; $filled4 = Join-Path $WorkDir "wide-filled-4x"
 	& $Prep wide-prep $conback $canvas $mask
 	if ($LASTEXITCODE -ne 0) { throw "q2texprep wide-prep failed" }
 	& $sd.FullName -M dgl --script (Join-Path $PSScriptRoot "outpaint.dgl") `
-		--dgl-arg "weights=$model" --dgl-arg "input_path=$canvas" --dgl-arg "mask_path=$mask" --dgl-arg "output_path=$filled"
+		--dgl-arg "weights=$sdModel" --dgl-arg "input_path=$canvas" --dgl-arg "mask_path=$mask" --dgl-arg "output_path=$filled"
 	if ($LASTEXITCODE -ne 0 -or -not (Test-Path $filled)) { throw "stable-diffusion.cpp failed" }
 	# sharpen the painted strips to match the upscaled original
 	New-Item -ItemType Directory -Force -Path $filled4 | Out-Null

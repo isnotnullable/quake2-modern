@@ -461,7 +461,8 @@ they were re-authored in UTC with the same content.)
   graphics; menu and HUD art), off by default, using replacements made locally
   from the original paks with `tools/upscale-textures`, plus an AI-extended
   16:9 console background.
-  - `pending` isnotnullable (Opus 5.5): Widescreen console background painted by AI (16:9)
+  - `pending` isnotnullable (Opus 5.5): upscale-textures.ps1: don't overwrite -Model with the SD model path
+  - `931ff28` isnotnullable (Opus 5.5): Widescreen console background painted by AI (16:9)
   - `0dc3ba0` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
   - `6ab14c0` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
 - **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
