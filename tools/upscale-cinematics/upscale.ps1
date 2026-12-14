@@ -73,16 +73,24 @@ foreach ($n in $Names) {
 	Write-Host "== $n"
 
 	if (-not (Test-Path $wav)) {
-		# some .cin files have a few bytes of trailing junk: ffmpeg reports it, the frames are fine
+		# some .cin files have a few bytes of trailing junk: ffmpeg reports it, the frames are fine.
+		# Windows PowerShell 5.1 turns native stderr into a terminating error
+		# under "Stop", so relax it around these two calls.
+		$ErrorActionPreference = "Continue"
 		& $Ffmpeg -v error -y -i $cin -an (Join-Path $src "%06d.png") 2>$null
 		# plain RIFF header, no metadata chunks
 		& $Ffmpeg -v error -y -i $cin -vn -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a pcm_s16le $wav 2>$null
+		$ErrorActionPreference = "Stop"
+		if (-not (Test-Path $wav)) { throw "audio extract failed on $n" }
 	}
 	$frames = (Get-ChildItem $src -Filter *.png).Count
+	if ($frames -eq 0) { throw "frame extract failed on $n" }
 	$fps = 14; $in = $src
 	if ($Interp -eq 1) {
 		if ((Get-ChildItem $mid -Filter *.png).Count -lt ($frames * 2)) {
+			$ErrorActionPreference = "Continue"
 			& $Rife -i $src -o $mid -m (Join-Path (Split-Path $Rife) $RifeModel) -n ($frames * 2) -f "%08d.png" @gpuArgs
+			$ErrorActionPreference = "Stop"
 			if ($LASTEXITCODE -ne 0) { throw "rife failed on $n" }
 		}
 		$fps = 28; $in = $mid
@@ -101,7 +109,9 @@ foreach ($n in $Names) {
 		}
 	}
 	if ($pending -gt 0) {
+		$ErrorActionPreference = "Continue"
 		& $RealEsrgan -i $todo -o $up -n $Model -s 4 -f png -m (Join-Path (Split-Path $RealEsrgan) "models") @gpuArgs
+		$ErrorActionPreference = "Stop"
 		if ($LASTEXITCODE -ne 0) { throw "realesrgan failed on $n" }
 		Get-ChildItem $todo | Move-Item -Destination $in
 	}
@@ -110,8 +120,10 @@ foreach ($n in $Names) {
 	$pattern = if ($Interp -eq 1) { "%08d.png" } else { "%06d.png" }
 	# unchanged frames get no packet (the Ogg granule positions carry the
 	# timing), which the game's player handles
+	$ErrorActionPreference = "Continue"
 	& $Ffmpeg -v error -y -framerate $fps -i (Join-Path $up $pattern) -i $wav `
 		-c:v libtheora -q:v $Quality -pix_fmt yuv420p -c:a libvorbis -q:a 6 $tmp
+	$ErrorActionPreference = "Stop"
 	if ($LASTEXITCODE -ne 0) { throw "encode failed on $n" }
 	Move-Item -Force $tmp $out
 	Write-Host ("{0}: {1} ({2:N0} s)" -f $n, $out, $sw.Elapsed.TotalSeconds)
