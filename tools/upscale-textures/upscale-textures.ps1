@@ -33,6 +33,15 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
+# Windows PowerShell 5.1 can turn anything a native tool prints on stderr
+# into a terminating error under "Stop"; run the tools with "Continue" and
+# check $LASTEXITCODE instead
+function Invoke-Native([scriptblock]$Block) {
+	$saved = $ErrorActionPreference
+	$ErrorActionPreference = "Continue"
+	try { & $Block } finally { $ErrorActionPreference = $saved }
+}
+
 $ModDir = Join-Path $GameDir $Mod
 $OutDir = Join-Path $ModDir "upscaled"
 if (-not $WorkDir) { $WorkDir = Join-Path $GameDir "upscale-textures-work\$Mod" }
@@ -66,7 +75,7 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 # 1. unpack the originals (skips any that already have a result)
 $exportArgs = @("export", $ModDir, $WorkDir, $OutDir)
 if ($Pics) { $exportArgs += "--pics" }
-& $Prep @exportArgs
+Invoke-Native { & $Prep @exportArgs }
 if ($LASTEXITCODE -ne 0) { throw "q2texprep export failed" }
 
 # 2. upscale what is not done yet (resume)
@@ -87,13 +96,13 @@ if ($pending -gt 0) {
 	if ($Gpu -ne "auto") { $gpuArgs += @("-g", $Gpu) }
 	if ($Tile -gt 0) { $gpuArgs += @("-t", $Tile) }
 	# model paths are resolved from the current directory unless given with -m
-	& $RealEsrgan -i $todo -o $up -n $Model -s 4 -f png -m (Join-Path (Split-Path $RealEsrgan) "models") @gpuArgs
+	Invoke-Native { & $RealEsrgan -i $todo -o $up -n $Model -s 4 -f png -m (Join-Path (Split-Path $RealEsrgan) "models") @gpuArgs }
 	if ($LASTEXITCODE -ne 0) { throw "realesrgan failed" }
 }
 Remove-Item -Recurse -Force $todo
 
 # 3. crop, put back transparency, write <Mod>\upscaled\...
-& $Prep finish $WorkDir $OutDir
+Invoke-Native { & $Prep finish $WorkDir $OutDir }
 if ($LASTEXITCODE -ne 0) { throw "q2texprep finish failed (rerun to resume)" }
 
 # 4. widescreen console background (with -Pics)
@@ -124,16 +133,16 @@ if ($Pics -and -not $NoWide -and (Test-Path $conback) -and -not (Test-Path $wide
 	}
 	$canvas = Join-Path $WorkDir "wide-canvas.png"; $mask = Join-Path $WorkDir "wide-mask.png"
 	$filled = Join-Path $WorkDir "wide-filled.png"; $filled4 = Join-Path $WorkDir "wide-filled-4x"
-	& $Prep wide-prep $conback $canvas $mask
+	Invoke-Native { & $Prep wide-prep $conback $canvas $mask }
 	if ($LASTEXITCODE -ne 0) { throw "q2texprep wide-prep failed" }
-	& $sd.FullName -M dgl --script (Join-Path $PSScriptRoot "outpaint.dgl") `
-		--dgl-arg "weights=$sdModel" --dgl-arg "input_path=$canvas" --dgl-arg "mask_path=$mask" --dgl-arg "output_path=$filled"
+	Invoke-Native { & $sd.FullName -M dgl --script (Join-Path $PSScriptRoot "outpaint.dgl") `
+		--dgl-arg "weights=$sdModel" --dgl-arg "input_path=$canvas" --dgl-arg "mask_path=$mask" --dgl-arg "output_path=$filled" }
 	if ($LASTEXITCODE -ne 0 -or -not (Test-Path $filled)) { throw "stable-diffusion.cpp failed" }
 	# sharpen the painted strips to match the upscaled original
 	New-Item -ItemType Directory -Force -Path $filled4 | Out-Null
-	& $RealEsrgan -i $filled -o (Join-Path $filled4 "filled.png") -n $Model -s 4 -f png -m (Join-Path (Split-Path $RealEsrgan) "models")
+	Invoke-Native { & $RealEsrgan -i $filled -o (Join-Path $filled4 "filled.png") -n $Model -s 4 -f png -m (Join-Path (Split-Path $RealEsrgan) "models") }
 	if ($LASTEXITCODE -ne 0) { throw "realesrgan failed on the console background" }
-	& $Prep wide-finish (Join-Path $filled4 "filled.png") $conback $wideOut
+	Invoke-Native { & $Prep wide-finish (Join-Path $filled4 "filled.png") $conback $wideOut }
 	if ($LASTEXITCODE -ne 0) { throw "q2texprep wide-finish failed" }
 }
 

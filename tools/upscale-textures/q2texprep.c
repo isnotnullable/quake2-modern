@@ -358,6 +358,51 @@ static void WorkName (char *out, int size, const char *name)
 /* -------------------------------------------------------------- export */
 
 enum { K_WALL, K_SKIN, K_SPRITE, K_SKY, K_PIC };
+
+/*
+Menu, HUD and console pics that keep the original: AI upscaling misspells
+or smears their text (the quit screen's credits, help and inventory
+screens, menu banners and items, HUD digits, the console font), erases
+backtile's texture, gains nothing on the pixel crosshairs, or invents
+detail and fake text on a few icons.  Checked one by one against the
+original at 4x on the owner's PC.  A trailing '*' matches any ending.
+*/
+static const char *keep_original_pics[] =
+{
+	"quit", "help", "inventory", "conchars", "loading", "pause", "areyousure",
+	"num_*", "anum_*", "m_banner_*",
+	"m_main_game*", "m_main_multiplayer*", "m_main_options*", "m_main_video*", "m_main_quit*",
+	"backtile", "tag2", "ch1", "ch2", "ch3",
+	"w_bfg", "w_chaingun", "w_railgun", "i_powerscreen", "i_powershield", "k_powercube",
+	NULL
+};
+
+// "pics/quit.pcx" -> true if it is in keep_original_pics
+static int KeepOriginalPic (const char *name)
+{
+	char		base[64];
+	const char	*dot;
+	int			i, len;
+
+	if (strncmp (name, "pics/", 5))
+		return 0;
+	name += 5;
+	dot = strrchr (name, '.');
+	len = dot ? (int)(dot - name) : (int)strlen (name);
+	if (len >= (int)sizeof(base))
+		return 0;
+	memcpy (base, name, len);
+	base[len] = 0;
+	for (i = 0 ; keep_original_pics[i] ; i++)
+	{
+		const char	*p = keep_original_pics[i];
+		int			plen = (int)strlen (p);
+
+		if (p[plen-1] == '*' ? !strncmp (base, p, plen-1) : !strcmp (base, p))
+			return 1;
+	}
+	return 0;
+}
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
 
 static int Kind (const char *name, int pics)
@@ -465,6 +510,14 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		int		pad, pw, ph, x, y, hasalpha = 0;
 		byte	*rgba, *padded;
 
+		if (kind == K_PIC && KeepOriginalPic (entries[i].name))
+		{
+			// drop a result an older version of this tool made
+			OutputPath (path, sizeof(path), outdir, entries[i].name);
+			if (FileExists (path) && !remove (path))
+				printf ("%s: removed, the original reads better\n", path);
+			continue;
+		}
 		if (kind < 0)
 			continue;
 		OutputPath (path, sizeof(path), outdir, entries[i].name);
