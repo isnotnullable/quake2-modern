@@ -349,12 +349,14 @@ Options > cinematics picks which version plays (`cin_mode`):
   folder), or from `baseq2/video/hd/<name>.ogv`. Nothing is copied or changed.
 * **AI upscaled** (2): `baseq2/video/ai/<name>.ogv`, made only from the
   original `.cin` files with [`tools/upscale-cinematics`](tools/upscale-cinematics)
-  (Real-ESRGAN plus RIFE frame interpolation, encoded with Xiph's encoder).
+  (Real-ESRGAN `realesr-animevideov3` 4x to 1280x960, RIFE 14 to 28 fps,
+  Theora/Vorbis via ffmpeg).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
-the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by frame
-number, are drawn in true colour by both renderers, and their audio is resampled
+the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by the
+frame numbers in their Ogg granule positions (encoders, the remaster's included,
+leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
@@ -460,6 +462,7 @@ None right now.
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #9 | HD/AI cinematics stay in sync with their audio when frames are skipped |
 | PR #4 | sound output device selection; Enter confirms quit |
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 | PR #5 | fix "Bad modeltype" after switching renderer mid-game |
@@ -511,6 +514,10 @@ they were re-authored in UTC with the same content.)
   - `ed5dcbf` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
   - `8b8debb` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
   - `a56af62` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
+- **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
+  Docs: the cinematics section describes the frame timing from PR #9 and the
+  real upscale pipeline (ffmpeg encode), and the history lists PR #9.
+  - `b04be79` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
 - **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
