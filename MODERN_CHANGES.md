@@ -89,7 +89,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Renderer parity: translucent surfaces, particle size, true colour under water; scripted test scenes ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
+None right now.
 
 ## Plan
 
