@@ -5,8 +5,11 @@ keeps the original look, feel and gameplay:
 
 * Borderless and exclusive fullscreen, widescreen modes, Hor+ field of view
 * Pixel-sharp UI scaling at high resolutions
-* A faster, crash-fixed software renderer
-* Sound fixes, including the long-standing missing sound effects
+* A faster, crash-fixed software renderer, with an optional true-colour,
+  GL-like look, multithreading across every CPU core and a built-in profiler
+* id's final 3.21 fixes on top of the 3.19 source id published on GitHub
+* Sound fixes, including the long-standing missing sound effects, and a
+  sound output device choice
 * Classic, HD remaster or AI-upscaled cinematics
 * Optional AI-upscaled textures (OpenGL), off by default
 * WASD and mouselook defaults

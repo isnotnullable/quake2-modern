@@ -39,6 +39,7 @@ extern void	R_ClipAndDrawPoly( float alpha, qboolean isturbulent, qboolean textu
 */
 void R_DrawSprite (void)
 {
+	R_FlushAliasJobs ();
 	vec5_t		*pverts;
 	vec3_t		left, up, right, down;
 	dsprite_t	*s_psprite;
@@ -60,6 +61,8 @@ void R_DrawSprite (void)
 	s_psprframe = &s_psprite->frames[currententity->frame];
 
 	r_polydesc.pixels       = currentmodel->skins[currententity->frame]->pixels[0];
+	r_polydesc.pixels32     = r_tc_frame ? R_TC_SkinPixels (currentmodel->skins[currententity->frame]) : NULL;
+	r_polydesc.keyed        = 1;
 	r_polydesc.pixel_width  = s_psprframe->width;
 	r_polydesc.pixel_height = s_psprframe->height;
 	r_polydesc.dist         = 0;

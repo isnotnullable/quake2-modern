@@ -4,77 +4,99 @@
 <text class="t1" x="24" y="30" font-size="17" font-weight="600">Software renderer fps, 2560 × 1440, timedemo demo1</text>
 <text class="t2" x="24" y="50" font-size="12">Measured on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+). Other CPUs will differ.</text>
 <text class="t1" x="64" y="80" font-size="13" font-weight="600">By build (all threads)</text>
-<line class="grid" x1="64" x2="552.75" y1="326.0" y2="326.0"/>
+<line class="grid" x1="64" x2="632.7272727272727" y1="326.0" y2="326.0"/>
 <text class="t2" x="56" y="330.0" font-size="11" text-anchor="end">0</text>
-<line class="grid" x1="64" x2="552.75" y1="268.5" y2="268.5"/>
-<text class="t2" x="56" y="272.5" font-size="11" text-anchor="end">25</text>
-<line class="grid" x1="64" x2="552.75" y1="211.0" y2="211.0"/>
-<text class="t2" x="56" y="215.0" font-size="11" text-anchor="end">50</text>
-<line class="grid" x1="64" x2="552.75" y1="153.5" y2="153.5"/>
-<text class="t2" x="56" y="157.5" font-size="11" text-anchor="end">75</text>
-<line class="grid" x1="64" x2="552.75" y1="96.0" y2="96.0"/>
-<text class="t2" x="56" y="100.0" font-size="11" text-anchor="end">100</text>
-<path class="s0" d="M85.9,326.0 V236.4 Q85.9,232.4 89.9,232.4 H107.9 Q111.9,232.4 111.9,236.4 V326.0 Z"><title>v8, Texture filter on (sw_texfilter 1): 40.7 fps</title></path>
-<text class="t1" x="98.9" y="227.4" font-size="10" text-anchor="middle">41</text>
-<path class="s1" d="M113.9,326.0 V208.8 Q113.9,204.8 117.9,204.8 H135.9 Q139.9,204.8 139.9,208.8 V326.0 Z"><title>v8, Filter off, classic 8-bit (sw_texfilter 0): 52.7 fps</title></path>
-<text class="t1" x="126.9" y="199.8" font-size="10" text-anchor="middle">53</text>
-<text class="t1" x="112.9" y="343.0" font-size="11" text-anchor="middle">v8</text>
-<text class="t2" x="112.9" y="357.0" font-size="10" text-anchor="middle">1 thread, dither</text>
-<path class="s0" d="M183.6,326.0 V295.3 Q183.6,291.3 187.6,291.3 H205.6 Q209.6,291.3 209.6,295.3 V326.0 Z"><title>v9, Texture filter on (sw_texfilter 1): 15.1 fps</title></path>
-<text class="t1" x="196.6" y="286.3" font-size="10" text-anchor="middle">15</text>
-<path class="s1" d="M211.6,326.0 V208.3 Q211.6,204.3 215.6,204.3 H233.6 Q237.6,204.3 237.6,208.3 V326.0 Z"><title>v9, Filter off, classic 8-bit (sw_texfilter 0): 52.9 fps</title></path>
-<text class="t1" x="224.6" y="199.3" font-size="10" text-anchor="middle">53</text>
-<text class="t1" x="210.6" y="343.0" font-size="11" text-anchor="middle">v9</text>
-<text class="t2" x="210.6" y="357.0" font-size="10" text-anchor="middle">true colour, 1 thread</text>
-<path class="s0" d="M281.4,326.0 V217.1 Q281.4,213.1 285.4,213.1 H303.4 Q307.4,213.1 307.4,217.1 V326.0 Z"><title>v11, Texture filter on (sw_texfilter 1): 49.1 fps</title></path>
-<text class="t1" x="294.4" y="208.1" font-size="10" text-anchor="middle">49</text>
-<path class="s1" d="M309.4,326.0 V151.3 Q309.4,147.3 313.4,147.3 H331.4 Q335.4,147.3 335.4,151.3 V326.0 Z"><title>v11, Filter off, classic 8-bit (sw_texfilter 0): 77.7 fps</title></path>
-<text class="t1" x="322.4" y="142.3" font-size="10" text-anchor="middle">78</text>
-<text class="t1" x="308.4" y="343.0" font-size="11" text-anchor="middle">v11</text>
-<text class="t2" x="308.4" y="357.0" font-size="10" text-anchor="middle">multithreaded</text>
-<path class="s0" d="M379.1,326.0 V196.6 Q379.1,192.6 383.1,192.6 H401.1 Q405.1,192.6 405.1,196.6 V326.0 Z"><title>v15, Texture filter on (sw_texfilter 1): 58.0 fps</title></path>
-<text class="t1" x="392.1" y="187.6" font-size="10" text-anchor="middle">58</text>
-<path class="s1" d="M407.1,326.0 V126.4 Q407.1,122.4 411.1,122.4 H429.1 Q433.1,122.4 433.1,126.4 V326.0 Z"><title>v15, Filter off, classic 8-bit (sw_texfilter 0): 88.5 fps</title></path>
-<text class="t1" x="420.1" y="117.4" font-size="10" text-anchor="middle">88</text>
-<text class="t1" x="406.1" y="343.0" font-size="11" text-anchor="middle">v15</text>
-<text class="t2" x="406.1" y="357.0" font-size="10" text-anchor="middle">+ models MT</text>
-<path class="s0" d="M476.9,326.0 V208.3 Q476.9,204.3 480.9,204.3 H498.9 Q502.9,204.3 502.9,208.3 V326.0 Z"><title>v17, Texture filter on (sw_texfilter 1): 52.9 fps</title></path>
-<text class="t1" x="489.9" y="199.3" font-size="10" text-anchor="middle">53</text>
-<path class="s1" d="M504.9,326.0 V131.7 Q504.9,127.7 508.9,127.7 H526.9 Q530.9,127.7 530.9,131.7 V326.0 Z"><title>v17, Filter off, classic 8-bit (sw_texfilter 0): 86.2 fps</title></path>
-<text class="t1" x="517.9" y="122.7" font-size="10" text-anchor="middle">86</text>
-<text class="t1" x="503.9" y="343.0" font-size="11" text-anchor="middle">v17</text>
-<text class="t2" x="503.9" y="357.0" font-size="10" text-anchor="middle">+ TC sprites/fx</text>
-<line class="axis" x1="64" x2="552.75" y1="326.0" y2="326.0"/>
-<text class="t1" x="622.75" y="80" font-size="13" font-weight="600">By CPU setup (v17)</text>
-<line class="grid" x1="622.75" x2="916.0" y1="326.0" y2="326.0"/>
-<text class="t2" x="614.75" y="330.0" font-size="11" text-anchor="end">0</text>
-<line class="grid" x1="622.75" x2="916.0" y1="268.5" y2="268.5"/>
-<text class="t2" x="614.75" y="272.5" font-size="11" text-anchor="end">25</text>
-<line class="grid" x1="622.75" x2="916.0" y1="211.0" y2="211.0"/>
-<text class="t2" x="614.75" y="215.0" font-size="11" text-anchor="end">50</text>
-<line class="grid" x1="622.75" x2="916.0" y1="153.5" y2="153.5"/>
-<text class="t2" x="614.75" y="157.5" font-size="11" text-anchor="end">75</text>
-<line class="grid" x1="622.75" x2="916.0" y1="96.0" y2="96.0"/>
-<text class="t2" x="614.75" y="100.0" font-size="11" text-anchor="end">100</text>
-<path class="s0" d="M644.6,326.0 V230.4 Q644.6,226.4 648.6,226.4 H666.6 Q670.6,226.4 670.6,230.4 V326.0 Z"><title>8 cores, Texture filter on (sw_texfilter 1): 43.3 fps</title></path>
-<text class="t1" x="657.6" y="221.4" font-size="10" text-anchor="middle">43</text>
-<path class="s1" d="M672.6,326.0 V127.8 Q672.6,123.8 676.6,123.8 H694.6 Q698.6,123.8 698.6,127.8 V326.0 Z"><title>8 cores, Filter off, classic 8-bit (sw_texfilter 0): 87.9 fps</title></path>
-<text class="t1" x="685.6" y="118.8" font-size="10" text-anchor="middle">88</text>
-<text class="t1" x="671.6" y="343.0" font-size="11" text-anchor="middle">8 cores</text>
-<text class="t2" x="671.6" y="357.0" font-size="10" text-anchor="middle">8 threads</text>
-<path class="s0" d="M742.4,326.0 V216.8 Q742.4,212.8 746.4,212.8 H764.4 Q768.4,212.8 768.4,216.8 V326.0 Z"><title>8 cores, Texture filter on (sw_texfilter 1): 49.2 fps</title></path>
-<text class="t1" x="755.4" y="207.8" font-size="10" text-anchor="middle">49</text>
-<path class="s1" d="M770.4,326.0 V114.9 Q770.4,110.9 774.4,110.9 H792.4 Q796.4,110.9 796.4,114.9 V326.0 Z"><title>8 cores, Filter off, classic 8-bit (sw_texfilter 0): 93.5 fps</title></path>
-<text class="t1" x="783.4" y="105.9" font-size="10" text-anchor="middle">94</text>
-<text class="t1" x="769.4" y="343.0" font-size="11" text-anchor="middle">8 cores</text>
-<text class="t2" x="769.4" y="357.0" font-size="10" text-anchor="middle">16 threads</text>
-<path class="s0" d="M840.1,326.0 V208.3 Q840.1,204.3 844.1,204.3 H862.1 Q866.1,204.3 866.1,208.3 V326.0 Z"><title>32 cores, Texture filter on (sw_texfilter 1): 52.9 fps</title></path>
-<text class="t1" x="853.1" y="199.3" font-size="10" text-anchor="middle">53</text>
-<path class="s1" d="M868.1,326.0 V131.7 Q868.1,127.7 872.1,127.7 H890.1 Q894.1,127.7 894.1,131.7 V326.0 Z"><title>32 cores, Filter off, classic 8-bit (sw_texfilter 0): 86.2 fps</title></path>
-<text class="t1" x="881.1" y="122.7" font-size="10" text-anchor="middle">86</text>
-<text class="t1" x="867.1" y="343.0" font-size="11" text-anchor="middle">32 cores</text>
-<text class="t2" x="867.1" y="357.0" font-size="10" text-anchor="middle">64 threads</text>
-<line class="axis" x1="622.75" x2="916.0" y1="326.0" y2="326.0"/>
+<line class="grid" x1="64" x2="632.7272727272727" y1="280.0" y2="280.0"/>
+<text class="t2" x="56" y="284.0" font-size="11" text-anchor="end">25</text>
+<line class="grid" x1="64" x2="632.7272727272727" y1="234.0" y2="234.0"/>
+<text class="t2" x="56" y="238.0" font-size="11" text-anchor="end">50</text>
+<line class="grid" x1="64" x2="632.7272727272727" y1="188.0" y2="188.0"/>
+<text class="t2" x="56" y="192.0" font-size="11" text-anchor="end">75</text>
+<line class="grid" x1="64" x2="632.7272727272727" y1="142.0" y2="142.0"/>
+<text class="t2" x="56" y="146.0" font-size="11" text-anchor="end">100</text>
+<line class="grid" x1="64" x2="632.7272727272727" y1="96.0" y2="96.0"/>
+<text class="t2" x="56" y="100.0" font-size="11" text-anchor="end">125</text>
+<path class="s0" d="M74.0,326.0 V255.1 Q74.0,251.1 78.0,251.1 H94.5 Q98.5,251.1 98.5,255.1 V326.0 Z"><title>v8, Texture filter on (sw_texfilter 1): 40.7 fps</title></path>
+<text class="t1" x="86.3" y="246.1" font-size="10" text-anchor="middle">41</text>
+<path class="s1" d="M100.5,326.0 V233.0 Q100.5,229.0 104.5,229.0 H121.1 Q125.1,229.0 125.1,233.0 V326.0 Z"><title>v8, Filter off, classic 8-bit (sw_texfilter 0): 52.7 fps</title></path>
+<text class="t1" x="112.8" y="224.0" font-size="10" text-anchor="middle">53</text>
+<text class="t1" x="99.5" y="343.0" font-size="11" text-anchor="middle">v8</text>
+<text class="t2" x="99.5" y="357.0" font-size="10" text-anchor="middle">1 thread</text>
+<path class="s0" d="M145.1,326.0 V302.2 Q145.1,298.2 149.1,298.2 H165.6 Q169.6,298.2 169.6,302.2 V326.0 Z"><title>v9, Texture filter on (sw_texfilter 1): 15.1 fps</title></path>
+<text class="t1" x="157.4" y="293.2" font-size="10" text-anchor="middle">15</text>
+<path class="s1" d="M171.6,326.0 V232.7 Q171.6,228.7 175.6,228.7 H192.2 Q196.2,228.7 196.2,232.7 V326.0 Z"><title>v9, Filter off, classic 8-bit (sw_texfilter 0): 52.9 fps</title></path>
+<text class="t1" x="183.9" y="223.7" font-size="10" text-anchor="middle">53</text>
+<text class="t1" x="170.6" y="343.0" font-size="11" text-anchor="middle">v9</text>
+<text class="t2" x="170.6" y="357.0" font-size="10" text-anchor="middle">TC, 1 thread</text>
+<path class="s0" d="M216.2,326.0 V239.7 Q216.2,235.7 220.2,235.7 H236.7 Q240.7,235.7 240.7,239.7 V326.0 Z"><title>v11, Texture filter on (sw_texfilter 1): 49.1 fps</title></path>
+<text class="t1" x="228.5" y="230.7" font-size="10" text-anchor="middle">49</text>
+<path class="s1" d="M242.7,326.0 V187.0 Q242.7,183.0 246.7,183.0 H263.3 Q267.3,183.0 267.3,187.0 V326.0 Z"><title>v11, Filter off, classic 8-bit (sw_texfilter 0): 77.7 fps</title></path>
+<text class="t1" x="255.0" y="178.0" font-size="10" text-anchor="middle">78</text>
+<text class="t1" x="241.7" y="343.0" font-size="11" text-anchor="middle">v11</text>
+<text class="t2" x="241.7" y="357.0" font-size="10" text-anchor="middle">multithreaded</text>
+<path class="s0" d="M287.3,326.0 V223.3 Q287.3,219.3 291.3,219.3 H307.8 Q311.8,219.3 311.8,223.3 V326.0 Z"><title>v15, Texture filter on (sw_texfilter 1): 58.0 fps</title></path>
+<text class="t1" x="299.5" y="214.3" font-size="10" text-anchor="middle">58</text>
+<path class="s1" d="M313.8,326.0 V167.2 Q313.8,163.2 317.8,163.2 H334.4 Q338.4,163.2 338.4,167.2 V326.0 Z"><title>v15, Filter off, classic 8-bit (sw_texfilter 0): 88.5 fps</title></path>
+<text class="t1" x="326.1" y="158.2" font-size="10" text-anchor="middle">88</text>
+<text class="t1" x="312.8" y="343.0" font-size="11" text-anchor="middle">v15</text>
+<text class="t2" x="312.8" y="357.0" font-size="10" text-anchor="middle">MT models</text>
+<path class="s0" d="M358.4,326.0 V232.7 Q358.4,228.7 362.4,228.7 H378.9 Q382.9,228.7 382.9,232.7 V326.0 Z"><title>v17, Texture filter on (sw_texfilter 1): 52.9 fps</title></path>
+<text class="t1" x="370.6" y="223.7" font-size="10" text-anchor="middle">53</text>
+<path class="s1" d="M384.9,326.0 V171.4 Q384.9,167.4 388.9,167.4 H405.5 Q409.5,167.4 409.5,171.4 V326.0 Z"><title>v17, Filter off, classic 8-bit (sw_texfilter 0): 86.2 fps</title></path>
+<text class="t1" x="397.2" y="162.4" font-size="10" text-anchor="middle">86</text>
+<text class="t1" x="383.9" y="343.0" font-size="11" text-anchor="middle">v17</text>
+<text class="t2" x="383.9" y="357.0" font-size="10" text-anchor="middle">TC effects</text>
+<path class="s0" d="M429.5,326.0 V221.1 Q429.5,217.1 433.5,217.1 H450.0 Q454.0,217.1 454.0,221.1 V326.0 Z"><title>v18, Texture filter on (sw_texfilter 1): 59.2 fps</title></path>
+<text class="t1" x="441.7" y="212.1" font-size="10" text-anchor="middle">59</text>
+<path class="s1" d="M456.0,326.0 V146.9 Q456.0,142.9 460.0,142.9 H476.5 Q480.5,142.9 480.5,146.9 V326.0 Z"><title>v18, Filter off, classic 8-bit (sw_texfilter 0): 99.5 fps</title></path>
+<text class="t1" x="468.3" y="137.9" font-size="10" text-anchor="middle">100</text>
+<text class="t1" x="455.0" y="343.0" font-size="11" text-anchor="middle">v18</text>
+<text class="t2" x="455.0" y="357.0" font-size="10" text-anchor="middle">less overhead</text>
+<path class="s0" d="M500.5,326.0 V208.4 Q500.5,204.4 504.5,204.4 H521.1 Q525.1,204.4 525.1,208.4 V326.0 Z"><title>v20, Texture filter on (sw_texfilter 1): 66.1 fps</title></path>
+<text class="t1" x="512.8" y="199.4" font-size="10" text-anchor="middle">66</text>
+<path class="s1" d="M527.1,326.0 V103.5 Q527.1,99.5 531.1,99.5 H547.6 Q551.6,99.5 551.6,103.5 V326.0 Z"><title>v20, Filter off, classic 8-bit (sw_texfilter 0): 123.1 fps</title></path>
+<text class="t1" x="539.4" y="94.5" font-size="10" text-anchor="middle">123</text>
+<text class="t1" x="526.1" y="343.0" font-size="11" text-anchor="middle">v20</text>
+<text class="t2" x="526.1" y="357.0" font-size="10" text-anchor="middle">SDL3 present</text>
+<path class="s0" d="M571.6,326.0 V217.0 Q571.6,213.0 575.6,213.0 H592.2 Q596.2,213.0 596.2,217.0 V326.0 Z"><title>v22, Texture filter on (sw_texfilter 1): 61.4 fps</title></path>
+<text class="t1" x="583.9" y="208.0" font-size="10" text-anchor="middle">61</text>
+<path class="s1" d="M598.2,326.0 V108.6 Q598.2,104.6 602.2,104.6 H618.7 Q622.7,104.6 622.7,108.6 V326.0 Z"><title>v22, Filter off, classic 8-bit (sw_texfilter 0): 120.3 fps</title></path>
+<text class="t1" x="610.5" y="99.6" font-size="10" text-anchor="middle">120</text>
+<text class="t1" x="597.2" y="343.0" font-size="11" text-anchor="middle">v22</text>
+<text class="t2" x="597.2" y="357.0" font-size="10" text-anchor="middle">edge fix</text>
+<line class="axis" x1="64" x2="632.7272727272727" y1="326.0" y2="326.0"/>
+<text class="t1" x="702.7272727272727" y="80" font-size="13" font-weight="600">By CPU setup (v17)</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="326.0" y2="326.0"/>
+<text class="t2" x="694.7272727272727" y="330.0" font-size="11" text-anchor="end">0</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="280.0" y2="280.0"/>
+<text class="t2" x="694.7272727272727" y="284.0" font-size="11" text-anchor="end">25</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="234.0" y2="234.0"/>
+<text class="t2" x="694.7272727272727" y="238.0" font-size="11" text-anchor="end">50</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="188.0" y2="188.0"/>
+<text class="t2" x="694.7272727272727" y="192.0" font-size="11" text-anchor="end">75</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="142.0" y2="142.0"/>
+<text class="t2" x="694.7272727272727" y="146.0" font-size="11" text-anchor="end">100</text>
+<line class="grid" x1="702.7272727272727" x2="916.0" y1="96.0" y2="96.0"/>
+<text class="t2" x="694.7272727272727" y="100.0" font-size="11" text-anchor="end">125</text>
+<path class="s0" d="M712.7,326.0 V250.3 Q712.7,246.3 716.7,246.3 H733.3 Q737.3,246.3 737.3,250.3 V326.0 Z"><title>8 cores, Texture filter on (sw_texfilter 1): 43.3 fps</title></path>
+<text class="t1" x="725.0" y="241.3" font-size="10" text-anchor="middle">43</text>
+<path class="s1" d="M739.3,326.0 V168.3 Q739.3,164.3 743.3,164.3 H759.8 Q763.8,164.3 763.8,168.3 V326.0 Z"><title>8 cores, Filter off, classic 8-bit (sw_texfilter 0): 87.9 fps</title></path>
+<text class="t1" x="751.5" y="159.3" font-size="10" text-anchor="middle">88</text>
+<text class="t1" x="738.3" y="343.0" font-size="11" text-anchor="middle">8 cores</text>
+<text class="t2" x="738.3" y="357.0" font-size="10" text-anchor="middle">8 threads</text>
+<path class="s0" d="M783.8,326.0 V239.5 Q783.8,235.5 787.8,235.5 H804.4 Q808.4,235.5 808.4,239.5 V326.0 Z"><title>8 cores, Texture filter on (sw_texfilter 1): 49.2 fps</title></path>
+<text class="t1" x="796.1" y="230.5" font-size="10" text-anchor="middle">49</text>
+<path class="s1" d="M810.4,326.0 V158.0 Q810.4,154.0 814.4,154.0 H830.9 Q834.9,154.0 834.9,158.0 V326.0 Z"><title>8 cores, Filter off, classic 8-bit (sw_texfilter 0): 93.5 fps</title></path>
+<text class="t1" x="822.6" y="149.0" font-size="10" text-anchor="middle">94</text>
+<text class="t1" x="809.4" y="343.0" font-size="11" text-anchor="middle">8 cores</text>
+<text class="t2" x="809.4" y="357.0" font-size="10" text-anchor="middle">16 threads</text>
+<path class="s0" d="M854.9,326.0 V232.7 Q854.9,228.7 858.9,228.7 H875.5 Q879.5,228.7 879.5,232.7 V326.0 Z"><title>32 cores, Texture filter on (sw_texfilter 1): 52.9 fps</title></path>
+<text class="t1" x="867.2" y="223.7" font-size="10" text-anchor="middle">53</text>
+<path class="s1" d="M881.5,326.0 V171.4 Q881.5,167.4 885.5,167.4 H902.0 Q906.0,167.4 906.0,171.4 V326.0 Z"><title>32 cores, Filter off, classic 8-bit (sw_texfilter 0): 86.2 fps</title></path>
+<text class="t1" x="893.7" y="162.4" font-size="10" text-anchor="middle">86</text>
+<text class="t1" x="880.5" y="343.0" font-size="11" text-anchor="middle">32 cores</text>
+<text class="t2" x="880.5" y="357.0" font-size="10" text-anchor="middle">64 threads</text>
+<line class="axis" x1="702.7272727272727" x2="916.0" y1="326.0" y2="326.0"/>
 <text class="t2" x="18" y="211.0" font-size="11" text-anchor="middle" transform="rotate(-90 18 211.0)">frames per second</text>
 <rect class="s0" x="64" y="386" width="12" height="12" rx="2"/>
 <text class="t1" x="82" y="396" font-size="12">Texture filter on (sw_texfilter 1)</text>

@@ -213,6 +213,7 @@ qboolean DIB_Init( unsigned char **ppbuffer, int *ppitch )
 		*ppitch		= vid.width;
 
 		sw_cinematic_hook = DIB_CinematicHook;
+		sw_tc_supported = 1;		// we can compose true-colour frames
 		sw_cinematic_rgba_hook = DIB_CinematicRGBAHook;
 	}
 	else
@@ -419,6 +420,7 @@ void DIB_Shutdown( void )
 	}
 
 	sw_cinematic_hook = NULL;
+	sw_tc_supported = 0;
 	sw_cinematic_rgba_hook = NULL;
 	cin_ov.active = false;
 	DIB_FreePresent();
@@ -723,7 +725,8 @@ void DIB_EndFrame( void )
 	if ( sww_state.dibbits == 32 )
 	{
 		GdiFlush();		// make sure GDI is done with the DIB before we write it
-		DIB_Convert8to32( sww_state.pRenderBuffer, ( unsigned int * ) sww_state.pDIBBase, vid.width * vid.height );
+		if ( !R_ComposeFrame32( ( unsigned int * ) sww_state.pDIBBase, vid.width, sww_state.pal32 ) )
+			DIB_Convert8to32( sww_state.pRenderBuffer, ( unsigned int * ) sww_state.pDIBBase, vid.width * vid.height );
 	}
 
 	GetClientRect( sww_state.hWnd, &cr );

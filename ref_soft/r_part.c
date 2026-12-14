@@ -18,6 +18,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 */
 #include "r_local.h"
+#include <math.h>
 
 vec3_t r_pright, r_pup, r_ppn;
 
@@ -451,6 +452,125 @@ static byte BlendParticle100( int pcolor, int dstcolor )
 	return pcolor;
 }
 
+
+/*
+** True-colour particles
+**
+** A round dot with soft edges, blended like GL's particle texture; the
+** 8-bit frame gets the classic square.  Particles don't write z in true
+** colour, so the queued dots can be drawn in row bands on the thread pool:
+** each pixel belongs to one band and the dots are walked in order, so the
+** blend order matches the serial path.
+*/
+typedef struct
+{
+	int		u, v, pix, izi;
+	int		color, level;
+} tcpart_t;
+
+static tcpart_t	tcparts[MAX_PARTICLES];
+static int		num_tcparts;
+
+// edge fade by squared distance: tcp_fade[(d2 << 8) / half2], where the
+// fade runs from full at half the radius to nothing at the rim
+static int		tcp_fade[256];
+static qboolean	tcp_fade_ready;
+
+static void R_TCParticleFadeInit (void)
+{
+	int q;
+
+	for (q=0 ; q<256 ; q++)
+	{
+		float r = (q + 0.5f) / 256.0f;	// d2 / half2
+		int w = (int)(256 * (1.0f - (sqrtf (r) - 0.5f) * 2.0f));
+		if (q < 64)
+			w = 256;					// inner half of the radius
+		tcp_fade[q] = w < 0 ? 0 : w > 256 ? 256 : w;
+	}
+	tcp_fade_ready = true;
+}
+
+static void R_TCParticleRows (const tcpart_t *tp, int v0, int v1)
+{
+	int			pix = tp->pix, color = tp->color, level = tp->level;
+	int			alpha = (level == PARTICLE_33) ? 85 : (level == PARTICLE_66) ? 170 : 256;
+	unsigned	src = tc_pal[color];
+	int			half2 = pix * pix;	// (2r)^2, in half-pixel units below
+	int			j0 = v0 - tp->v, j1 = v1 - tp->v, i, j;
+
+	if (j0 < 0)
+		j0 = 0;
+	if (j1 > pix)
+		j1 = pix;
+
+	for (j=j0 ; j<j1 ; j++)
+	{
+		short	*pz = d_pzbuffer + d_zwidth * (tp->v + j) + tp->u;
+		byte	*pdest = d_viewbuffer + d_scantable[tp->v + j] + tp->u;
+		int		ofs0 = pdest - (byte *)d_viewbuffer;
+		int		dy = 2*j + 1 - pix;
+
+		for (i=0 ; i<pix ; i++)
+		{
+			int			w, ofs;
+			unsigned	cur;
+			byte		out;
+
+			if (pz[i] > tp->izi)
+				continue;
+
+			w = 256;
+			if (pix >= 3)
+			{
+				int dx = 2*i + 1 - pix;
+				int d2 = dx*dx + dy*dy;
+				if (d2 >= half2)
+					continue;		// outside the dot: leave the pixel alone
+				if (d2 * 4 > half2)
+					w = tcp_fade[(d2 << 8) / half2];
+			}
+
+			ofs = ofs0 + i;
+			cur = TC_CURRENT (ofs);
+
+			if (level == PARTICLE_33)
+				out = vid.alphamap[color + ((int)pdest[i]<<8)];
+			else if (level == PARTICLE_66)
+				out = vid.alphamap[(color<<8) + (int)pdest[i]];
+			else
+				out = color;
+			pdest[i] = out;
+
+			TC_PUT (ofs, TC_Lerp (cur, src, (alpha * w) >> 8), out);
+		}
+	}
+}
+
+static void R_TCParticleBand (int band, void *arg)
+{
+	int nbands = (int)(size_t)arg;
+	int v0 = vid.height * band / nbands;
+	int v1 = vid.height * (band + 1) / nbands;
+	int i;
+
+	for (i=0 ; i<num_tcparts ; i++)
+		if (tcparts[i].v < v1 && tcparts[i].v + tcparts[i].pix > v0)
+			R_TCParticleRows (&tcparts[i], v0, v1);
+}
+
+static void R_FlushTCParticles (void)
+{
+	int nbands = r_numthreads > 1 ? r_numthreads * 4 : 1;
+
+	if (!num_tcparts)
+		return;
+	if (!tcp_fade_ready)
+		R_TCParticleFadeInit ();
+	R_RunJobs (R_TCParticleBand, nbands, (void *)(size_t)nbands);
+	num_tcparts = 0;
+}
+
 /*
 ** R_DrawParticle
 **
@@ -536,6 +656,23 @@ void R_DrawParticle( void )
 	** render the appropriate pixels
 	*/
 	count = pix;
+
+	if (r_tc_frame)
+	{
+		// true colour: queued and drawn in row bands across the thread pool
+		// by R_FlushTCParticles (no z write, so bands are independent)
+		if (num_tcparts < MAX_PARTICLES)
+		{
+			tcpart_t *tp = &tcparts[num_tcparts++];
+			tp->u = u;
+			tp->v = v;
+			tp->pix = pix;
+			tp->izi = izi;
+			tp->color = color & 255;
+			tp->level = level;
+		}
+		return;
+	}
 
     switch (level) {
     case PARTICLE_33 :
@@ -629,6 +766,10 @@ void R_DrawParticles (void)
 
 		R_DrawParticle();
 	}
+
+#if !(id386 && !defined __linux__)
+	R_FlushTCParticles ();
+#endif
 
 #if id386 && !defined __linux__
 	__asm fldcw word ptr [fpu_chop_cw]

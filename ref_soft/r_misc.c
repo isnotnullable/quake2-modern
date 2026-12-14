@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // r_misc.c
 
 #include "r_local.h"
+#include <time.h>
 
 #define NUM_MIPS	4
 
@@ -619,6 +620,123 @@ void WritePCXfile (char *filename, byte *data, int width, int height,
 R_ScreenShot_f
 ================== 
 */  
+/*
+==================
+R_TC_ScreenShot
+
+With the true-colour world on, save what is actually on screen (composited,
+32-bit) as a 24-bit TGA instead of the 8-bit frame as a PCX.  The frame is
+composed right away; converting and writing the 11 MB file (which a virus
+scanner may hold up for seconds) happens on a background thread so the
+game and the sound mixer don't stall.  Files are named by date and time,
+so there is no 100-file limit.
+==================
+*/
+typedef struct
+{
+	unsigned	*frame;
+	int			width, height;
+	char		name[MAX_OSPATH];
+} tgajob_t;
+
+static int TGA_Write (tgajob_t *j)
+{
+	byte	header[18], *row;
+	FILE	*f;
+	int		x, y, ok = 0;
+
+	row = malloc (j->width * 3);
+	f = row ? fopen (j->name, "wb") : NULL;
+	if (f)
+	{
+		memset (header, 0, sizeof(header));
+		header[2] = 2;		// uncompressed true colour
+		header[12] = j->width & 255;
+		header[13] = j->width >> 8;
+		header[14] = j->height & 255;
+		header[15] = j->height >> 8;
+		header[16] = 24;
+		fwrite (header, 1, sizeof(header), f);
+
+		for (y=j->height-1 ; y>=0 ; y--)	// TGA rows go bottom-up
+		{
+			unsigned *src = j->frame + y*j->width;
+			for (x=0 ; x<j->width ; x++)
+			{
+				row[x*3+0] = src[x] & 0xFF;			// B
+				row[x*3+1] = (src[x] >> 8) & 0xFF;	// G
+				row[x*3+2] = (src[x] >> 16) & 0xFF;	// R
+			}
+			fwrite (row, 1, j->width*3, f);
+		}
+		ok = !ferror (f);
+		fclose (f);
+	}
+	free (row);
+	free (j->frame);
+	free (j);
+	return ok;
+}
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+static DWORD WINAPI TGA_Thread (LPVOID arg)
+{
+	TGA_Write (arg);
+	return 0;
+}
+#endif
+
+qboolean R_TC_ScreenShot (void)
+{
+	unsigned	pal32[256];
+	tgajob_t	*j;
+	int			i;
+	time_t		now;
+	struct tm	*lt;
+	static int	seq;
+
+	if (!r_tc_cachemode)
+		return false;
+
+	for (i=0 ; i<256 ; i++)
+		pal32[i] = (sw_state.currentpalette[i*4+0] << 16) | (sw_state.currentpalette[i*4+1] << 8) | sw_state.currentpalette[i*4+2];
+
+	j = malloc (sizeof(*j));
+	if (!j)
+		return false;
+	j->width = vid.width;
+	j->height = vid.height;
+	j->frame = malloc (vid.width * vid.height * 4);
+	if (!j->frame || !R_ComposeFrame32 (j->frame, vid.width, pal32))
+	{
+		free (j->frame);
+		free (j);
+		return false;
+	}
+
+	time (&now);
+	lt = localtime (&now);
+	Com_sprintf (j->name, sizeof(j->name), "%s/scrnshot/quake_%04d%02d%02d_%02d%02d%02d_%d.tga", ri.FS_Gamedir(),
+		lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday, lt->tm_hour, lt->tm_min, lt->tm_sec, seq++);
+	ri.Con_Printf (PRINT_ALL, "Wrote %s\n", j->name);
+
+#ifdef _WIN32
+	{
+		HANDLE h = CreateThread (NULL, 64*1024, TGA_Thread, j, 0, NULL);
+		if (h)
+		{
+			CloseHandle (h);
+			return true;
+		}
+	}
+#endif
+	if (!TGA_Write (j))
+		ri.Con_Printf (PRINT_ALL, "R_ScreenShot_f: couldn't write the TGA\n");
+	return true;
+}
+
 void R_ScreenShot_f (void) 
 { 
 	int			i; 
@@ -630,6 +748,9 @@ void R_ScreenShot_f (void)
 	// create the scrnshots directory if it doesn't exist
 	Com_sprintf (checkname, sizeof(checkname), "%s/scrnshot", ri.FS_Gamedir());
 	Sys_Mkdir (checkname);
+
+	if (R_TC_ScreenShot ())
+		return;	// the true-colour frame went out as a .tga
 
 // 
 // find a file name to save it to 

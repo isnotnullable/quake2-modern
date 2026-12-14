@@ -19,18 +19,23 @@ Ground rules for everything below:
 - Cinematics: correct aspect ratio and smoothing
 - Modern defaults: WASD movement and mouselook
 - Public source repository
-- SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); macOS builds are not run yet because GitHub has given the CI job no Mac runner
+- SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); the macOS build compiles in CI on every push to `main` (files under the run's Artifacts) but hasn't been run on a real Mac
 - Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
 - Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 - Base version brought up to id's final 3.21 (all portable 3.20/3.21 fixes); version shows `3.21 modern r<N> <hash>` ([PR #7](https://github.com/isnotnullable/quake2-modern/pull/7))
+- Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); fps numbers below
+- Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
+- HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
+- Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
 - AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
-| AI-upscaled textures in the software renderer | after PR #3 | Same files and cvars as OpenGL; needs PR #3's true-colour planes |
+| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal and newer) | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL pixel for pixel on base1, more maps and the GTX 1080 Ti still to test |
+| Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
+| AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
 | Full settings menus | not started | Next |
 
 ## Software renderer performance
@@ -46,6 +51,9 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | v11 | multithreaded world and surface cache | 49.1 | 77.7 |
 | v15 | multithreaded models, CPU topology | 58.0 | 88.5 |
 | v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
+| v18 | less per-band overhead, main thread on the fastest core | 59.2 | 99.5 |
+| v20 | SDL3 present (GPU scaling instead of GDI), GL-parity fixes | 66.1 | 123.1 |
+| v22 | translucent edges no longer hide sprites ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)) | 61.4 | 120.3 |
 
 | CPU setup (v17) | Filter on | Filter off |
 |---|---|---|
@@ -53,35 +61,36 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | 8 cores, 16 threads (one die) | 49.2 | 93.5 |
 | 32 cores, 64 threads (auto) | 52.9 | 86.2 |
 
-### By core count (v17)
+### By core count (v18)
 
 ![Software renderer fps by thread count, 1440p and 1080p](docs/fps-by-threads.svg)
 
-One render thread per physical core, pinned (`sw_threadaffinity 4`); raw numbers in [docs/fps-sweep-v17.csv](docs/fps-sweep-v17.csv).
+One render thread per physical core, pinned (`sw_threadaffinity 4`); raw numbers in [docs/fps-sweep-v18.csv](docs/fps-sweep-v18.csv) (v17: [docs/fps-sweep-v17.csv](docs/fps-sweep-v17.csv)).
 
 | Threads | 1440p filter on | 1440p filter off | 1080p filter on | 1080p filter off |
 |---|---|---|---|---|
-| 1 | 13.6 | 52.3 | 21.9 | 81.0 |
-| 2 | 17.9 | 50.7 | 31.5 | 78.5 |
-| 4 | 29.5 | 80.8 | 50.9 | 116.4 |
-| 6 | 35.9 | 86.3 | 56.4 | 104.7 |
-| 8 | 43.9 | 77.5 | 66.6 | 107.3 |
-| 12 | 47.1 | 84.6 | 70.4 | 117.9 |
-| 16 | 50.3 | 85.7 | 73.8 | 113.2 |
-| 24 | 52.7 | 83.7 | 74.2 | 113.3 |
-| 32 | 52.8 | 84.1 | 74.4 | 111.2 |
+| 1 | 13.7 | 51.6 | 22.8 | 79.0 |
+| 2 | 21.0 | 63.7 | 33.0 | 84.4 |
+| 4 | 33.9 | 83.9 | 50.8 | 127.3 |
+| 6 | 40.8 | 93.1 | 63.9 | 132.0 |
+| 8 | 45.6 | 95.9 | 67.5 | 135.0 |
+| 12 | 50.0 | 93.7 | 74.7 | 118.5 |
+| 16 | 52.7 | 94.1 | 78.7 | 123.9 |
+| 24 | 52.4 | 91.6 | 81.4 | 122.5 |
+| 32 | 56.1 | 89.7 | 80.5 | 116.4 |
 
-- With the filter on, speed keeps rising up to about 16 to 24 cores, so an 8-core CPU gets about 80% of the 32-core result.
-- With the filter off, 4 to 6 cores are enough. Past that, the single-threaded part of the frame (edge sorting, model setup, the game) is the limit.
-- Unpinned with SMT (`sw_threadaffinity 1`, 32 threads on 64 logical CPUs) was a little faster: 54.1 and 91.1 fps at 1440p.
+- With the filter on, speed keeps rising up to about 16 to 32 cores; an 8-core CPU gets about 80% of the 32-core result.
+- With the filter off, 6 to 8 cores are enough (96 fps at 1440p, 135 at 1080p). Past that, the single-threaded part of the frame (edge sorting, model setup, the game) is the limit.
+- Unpinned with SMT (`sw_threadaffinity 1`, 32 threads on 64 logical CPUs) was faster than pinning one thread per core: 59.5 fps with the filter on and 100.2 with it off at 1440p.
+- Pinning the main thread (`sw_maincore -1`, the default) gained about 4% over not pinning it (`-2`).
 
-The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, which removes per-band overhead and pins the main thread to the fastest core.
+The charts are drawn by `scripts/fps_bars.py` and `scripts/fps_chart.py`.
 
 ## Planned, in this order
 
 All rendering work comes first, then the other features.
 
-1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs.
+1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs (in progress, PR #13).
 2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan).
 3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, NEON on ARM Macs), keeping the plain C path as the
@@ -97,7 +106,7 @@ All rendering work comes first, then the other features.
 5. **Controller support**, with no aim assist beyond what the original game had.
 6. **First-run setup** (find the game data, pick display and controls).
 7. **Quality of life**
-   - Uncapped framerate
+   - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
    - Subtitles
    - Colorblind-friendly HUD options
@@ -106,4 +115,12 @@ All rendering work comes first, then the other features.
 
 ## Backlog (not soon)
 
-Nothing right now: water reflections and the intrinsics pass moved into the plan above.
+- **64-bit Windows build with a 32-bit mod compatibility layer.** Run legacy
+  32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
+  engine: the mod's memory is mapped into the low 4 GB, and the game/engine
+  API calls are thunked across the 32/64-bit boundary.
+  - The emulator is **bridge32**: a separate, reusable library in its own
+    repository (`bridge32`), under
+    a permissive licence (MIT or zlib), written without any GPL-derived code,
+    so it can be used in other projects and isn't tied to this GPL one.
+  - Until this lands, the Windows build stays 32-bit so every existing mod works.

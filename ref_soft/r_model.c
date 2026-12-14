@@ -305,6 +305,9 @@ void Mod_LoadLighting (lump_t *l)
 	size = l->filelen/3;
 	loadmodel->lightdata = Hunk_Alloc (size);
 	in = (void *)(mod_base + l->fileofs);
+	// keep the colour too, for the true-colour surfaces (sw_texfilter 1)
+	loadmodel->lightdata_rgb = Hunk_Alloc ((l->filelen + 3) & ~3);
+	memcpy (loadmodel->lightdata_rgb, in, l->filelen);
 	for (i=0 ; i<size ; i++, in+=3)
 	{
 		if (in[0] > in[1] && in[0] > in[2])
@@ -630,9 +633,15 @@ void Mod_LoadFaces (lump_t *l)
 			out->styles[i] = in->styles[i];
 		i = LittleLong(in->lightofs);
 		if (i == -1)
+		{
 			out->samples = NULL;
+			out->samples_rgb = NULL;
+		}
 		else
+		{
 			out->samples = loadmodel->lightdata + i/3;
+			out->samples_rgb = loadmodel->lightdata_rgb + (i/3)*3;
+		}
 		
 	// set the drawing flags flag
 		

@@ -258,7 +258,7 @@ void R_Register (void)
 	sw_reportedgeout = ri.Cvar_Get ("sw_reportedgeout", "0", 0);
 	sw_reportsurfout = ri.Cvar_Get ("sw_reportsurfout", "0", 0);
 	sw_stipplealpha = ri.Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
-	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = dithered "bilinear" look
+	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = true colour + bilinear (GL look), 2 = dither
 	sw_surfcacheoverride = ri.Cvar_Get ("sw_surfcacheoverride", "0", 0);
 	sw_waterwarp = ri.Cvar_Get ("sw_waterwarp", "1", 0);
 	sw_mode = ri.Cvar_Get( "sw_mode", "25", CVAR_ARCHIVE );
@@ -278,6 +278,7 @@ void R_Register (void)
 
 	ri.Cmd_AddCommand ("modellist", Mod_Modellist_f);
 	ri.Cmd_AddCommand( "screenshot", R_ScreenShot_f );
+	ri.Cmd_AddCommand( "sw_profile", R_Profile_f );
 	ri.Cmd_AddCommand( "imagelist", R_ImageList_f );
 
 	sw_mode->modified = true; // force us to do mode specific stuff later
@@ -291,6 +292,7 @@ void R_Register (void)
 void R_UnRegister (void)
 {
 	ri.Cmd_RemoveCommand( "screenshot" );
+	ri.Cmd_RemoveCommand( "sw_profile" );
 	ri.Cmd_RemoveCommand ("modellist");
 	ri.Cmd_RemoveCommand( "imagelist" );
 }
@@ -347,6 +349,10 @@ R_Shutdown
 */
 void R_Shutdown (void)
 {
+	R_ProfileShutdown ();
+	R_TC_Shutdown ();
+	R_ThreadsShutdown ();
+
 	// free z buffer
 	if (d_pzbuffer)
 	{
@@ -511,6 +517,7 @@ void R_MarkLeaves (void)
 */
 void R_DrawNullModel( void )
 {
+	R_FlushAliasJobs ();
 }
 
 /*
@@ -1012,11 +1019,15 @@ void R_RenderFrame (refdef_t *fd)
 
 	R_SetupFrame ();
 
+	R_TC_SetupFrame ();
+
 	R_MarkLeaves ();	// done here so we know if we're in water
 
 	R_PushDlights (r_worldmodel);
 
 	R_EdgeDrawing ();
+
+	R_TC_WorldDone ();
 
 	if (r_dspeeds->value)
 	{
@@ -1025,6 +1036,7 @@ void R_RenderFrame (refdef_t *fd)
 	}
 
 	R_DrawEntitiesOnList ();
+	R_FlushAliasJobs ();
 
 	if (r_dspeeds->value)
 	{
@@ -1038,6 +1050,7 @@ void R_RenderFrame (refdef_t *fd)
 		dp_time2 = Sys_Milliseconds ();
 
 	R_DrawAlphaSurfaces();
+	R_TC_ViewDone ();
 
 	R_SetLightLevel ();
 
@@ -1111,6 +1124,10 @@ void R_InitGraphics( int width, int height )
 void R_BeginFrame( float camera_separation )
 {
 	extern void Draw_BuildGammaTable( void );
+
+	R_ThreadsFrame ();
+	R_ProfileFrame ();
+	R_TC_BeginFrame ();
 
 	/*
 	** rebuild the gamma correction palette if necessary
@@ -1254,6 +1271,7 @@ void Draw_BuildGammaTable (void)
 */
 void R_DrawBeam( entity_t *e )
 {
+	R_FlushAliasJobs ();
 #define NUM_BEAM_SEGS 6
 
 	int	i;

@@ -39,5 +39,5 @@ Other systems: `q2texprep export <gamedir>/baseq2 work <gamedir>/baseq2/upscaled
 The outputs are derived from id Software's data. Keep them on your own machine; never
 commit or share them.
 
-Supported now in the OpenGL renderer. The software renderer reads the same files once its
-true-colour work ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)) is merged.
+Supported in the OpenGL renderer. The software and Vulkan renderers will read the same files
+(`ref_shared/r_upscaled.h`); they don't yet.

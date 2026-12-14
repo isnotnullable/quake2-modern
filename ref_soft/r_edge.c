@@ -888,6 +888,7 @@ void D_TurbulentSurf (surf_t *s)
 	miplevel = 0;
 	cacheblock = pface->texinfo->image->pixels[0];
 	cachewidth = 64;
+	r_turb_pbase32 = r_tc_frame ? R_TC_SkinPixels (pface->texinfo->image) : NULL;
 
 	if (s->insubmodel)
 	{
@@ -954,7 +955,18 @@ void D_SkySurf (surf_t *s)
 
 	D_CalcGradients (pface);
 
-	D_DrawSpans16 (s->spans);
+	if (r_tc_frame)
+	{
+		spanparams_t p;
+		D_SpanParamsFromGlobals (&p);
+		p.cacheblock32 = R_TC_SkinPixels (pface->texinfo->image);
+		if (p.cacheblock32)
+			D_DrawSpans16_TC_P (s->spans, &p, 0, 0x7FFFFFFF);
+		else
+			D_DrawSpans16 (s->spans);
+	}
+	else
+		D_DrawSpans16 (s->spans);
 
 // set up a gradient for the background surface that places it
 // effectively at infinity distance from the viewpoint
@@ -963,6 +975,56 @@ void D_SkySurf (surf_t *s)
 	d_ziorigin = -0.9;
 
 	D_DrawZSpans (s->spans);
+}
+
+/*
+==============
+Deferred solid surfaces
+
+Texture-mapped world surfaces are queued and then drawn in parallel, each
+thread owning a band of screen rows.  Within one D_DrawSurfaces batch every
+pixel belongs to exactly one surface's span, so the order doesn't matter.
+The surface cache blocks the queued jobs point at are tagged with sc_batch;
+if the cache allocator is about to reuse one, it flushes the queue first.
+==============
+*/
+static spanparams_t	*solidjobs;
+static int			num_solidjobs, max_solidjobs;
+int					sc_batch = 1;
+
+static void D_DrawSolidSpans (const spanparams_t *p, int v0, int v1)
+{
+	switch (p->mode)
+	{
+	case SPAN_TC:		D_DrawSpans16_TC_P (p->spans, p, v0, v1);		break;
+	case SPAN_DITHER:	D_DrawSpans16_Dither_P (p->spans, p, v0, v1);	break;
+	default:			D_DrawSpans16_P (p->spans, p, v0, v1);			break;
+	}
+	D_DrawZSpans_P (p->spans, p, v0, v1);
+}
+
+static void D_SolidBand (int band, void *arg)
+{
+	int nbands = (int)(size_t)arg;
+	int v0 = vid.height * band / nbands;
+	int v1 = vid.height * (band + 1) / nbands;
+	int i;
+
+	for (i=0 ; i<num_solidjobs ; i++)
+		if (solidjobs[i].vmax >= v0 && solidjobs[i].vmin < v1)
+			D_DrawSolidSpans (&solidjobs[i], v0, v1);
+}
+
+void D_FlushSolidJobs (void)
+{
+	D_FlushCacheJobs ();	// queued spans may read caches still being filled
+	if (num_solidjobs)
+	{
+		int nbands = r_numthreads * 4;
+		R_RunJobs (D_SolidBand, nbands, (void *)(size_t)nbands);
+		num_solidjobs = 0;
+	}
+	sc_batch++;
 }
 
 /*
@@ -1031,12 +1093,41 @@ void D_SolidSurf (surf_t *s)
 
 	D_CalcGradients (pface);
 
-	if (sw_texfilter->value)
-		D_DrawSpans16_Dither (s->spans);
-	else
-		D_DrawSpans16 (s->spans);
+	{
+		spanparams_t	p, *job;
 
-	D_DrawZSpans (s->spans);
+		D_SpanParamsFromGlobals (&p);
+		p.cache = pcurrentcache;
+		p.spans = s->spans;
+		if (r_tc_frame && pcurrentcache->tcoffset)
+			p.mode = SPAN_TC;
+		else if (sw_texfilter->value == 2)
+			p.mode = SPAN_DITHER;
+		else
+			p.mode = SPAN_PLAIN;
+
+		if (r_numthreads > 1)
+		{
+			// queue it: D_FlushSolidJobs draws all queued surfaces at once,
+			// each thread taking a band of screen rows
+			if (num_solidjobs == max_solidjobs)
+			{
+				max_solidjobs = max_solidjobs ? max_solidjobs * 2 : 1024;
+				solidjobs = realloc (solidjobs, max_solidjobs * sizeof(*solidjobs));
+			}
+			job = &solidjobs[num_solidjobs++];
+			*job = p;
+			{
+				espan_t *sp = p.spans;	// bottom row first
+				job->vmax = job->vmin = sp ? sp->v : 0;
+				for ( ; sp ; sp = sp->pnext)
+					job->vmin = sp->v;
+			}
+			pcurrentcache->batch = sc_batch;	// must survive until flushed
+		}
+		else
+			D_DrawSolidSpans (&p, 0, 0x7FFFFFFF);
+	}
 
 	if (s->insubmodel)
 	{
@@ -1120,6 +1211,8 @@ void D_DrawSurfaces (void)
 	}
 	else
 		D_DrawflatSurfaces ();
+
+	D_FlushSolidJobs ();
 
 	currententity = NULL;	//&r_worldentity;
 	VectorSubtract (r_origin, vec3_origin, modelorg);
