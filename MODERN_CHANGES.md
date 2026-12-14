@@ -448,7 +448,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #8
+  Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, none or
+  a number) while moves still go to the server at id's rate, so movement
+  physics are unchanged. One `vid_vsync` setting; `scr_showfps` counter.
+  - `a450c75` isnotnullable (Opus 5.5): Uncapped frame rate: draw rate separate from the move rate
+  - `f99ca0a` isnotnullable (Opus 5.5): README: 3.21 base, uncapped frame rate, sound device
+  - `pending` isnotnullable (Opus 5.5): Changelog entry for PR #8
+- **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
   hashes updated to the new history.
