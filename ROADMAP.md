@@ -26,7 +26,7 @@ Ground rules for everything below:
 |---|---|---|
 | HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
 | Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review |
-| Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
+| Sound output device selection; quit screen accepts Enter | [PR #4](https://github.com/isnotnullable/quake2-modern/pull/4) | In review |
 | Full settings menus | not started | Next after sound device |
 
 ## Planned, in this order
