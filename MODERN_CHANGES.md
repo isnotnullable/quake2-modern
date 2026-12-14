@@ -17,17 +17,18 @@ request is summarised under [Open pull requests](#open-pull-requests).
 
 1. [Roadmap at a glance](#roadmap-at-a-glance)
 2. [Building](#building)
-3. [Platforms and 64-bit](#platforms-and-64-bit)
-4. [Display](#display)
-5. [High-resolution UI](#high-resolution-ui)
-6. [Software renderer](#software-renderer)
-7. [Cinematics](#cinematics)
-8. [Sound](#sound)
-9. [Input and modern defaults](#input-and-modern-defaults)
-10. [New and changed cvars](#new-and-changed-cvars)
-11. [Open pull requests](#open-pull-requests)
-12. [Known limitations](#known-limitations)
-13. [History](#history)
+3. [Base version: 3.21](#base-version-321)
+4. [Platforms and 64-bit](#platforms-and-64-bit)
+5. [Display](#display)
+6. [High-resolution UI](#high-resolution-ui)
+7. [Software renderer](#software-renderer)
+8. [Cinematics](#cinematics)
+9. [Sound](#sound)
+10. [Input and modern defaults](#input-and-modern-defaults)
+11. [New and changed cvars](#new-and-changed-cvars)
+12. [Open pull requests](#open-pull-requests)
+13. [Known limitations](#known-limitations)
+14. [History](#history)
 
 ## Roadmap at a glance
 
@@ -80,6 +81,39 @@ Notes:
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
   and a universal macOS binary on every push.
+
+## Base version: 3.21
+
+id's GitHub repository holds the 3.19 source, although id's later GPL
+release (December 2001) was 3.21. This tree started from 3.19 and now carries
+every portable 3.20 and 3.21 change from that release:
+
+* No more spawning or teleporting while looking at the floor or ceiling.
+* Function keys work during demos (F12 screenshots, a fast-forward bind).
+* Oversized network packets are skipped with a warning instead of
+  disconnecting, and network errors name the address.
+* Flowing translucent water works in the software renderer (no more
+  "D_SCAlloc: bad cache width 16384"), and in GL.
+* Colour shells blend as they did before 3.19.
+* Linked models above index 127 draw correctly (the "extreme lag" on servers
+  with old-style VWep).
+* Players joining during an intermission are moved to the intermission view;
+  a joining player can no longer be left invisible.
+* Railgun shots pass through gibs.
+* `needpass` server variable for server browsers; `logfile 3` appends.
+* GL uses `GL_ARB_multitexture` (SGIS is kept as a fallback).
+* Player skins only reload when they actually change.
+* `allow_download` is on by default, as in 3.21.
+* The CTF game source gets the same fixes.
+
+Left out: 3.21's Linux X11/GLX/svgalib code (replaced by SDL), and its
+invert-mouse menu change, which toggled `m_pitch` instead of reading the box.
+The C mixer volume fix in 3.21 is the one already made here in v8.
+
+The version is shown in the console corner as `v3.21 modern r<N> <hash>`: id's
+base version, then this build's git commit count and hash. The `version` cvar
+(seen by server browsers) keeps id's fields first and ends with the same build
+id.
 
 ## Platforms and 64-bit
 
@@ -361,6 +395,7 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #5 | id's 3.20 and 3.21 fixes; version string with build id |
 
 Commit history is on GitHub. Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
