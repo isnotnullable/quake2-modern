@@ -44,7 +44,9 @@ changes an item's state. In short:
   GL-like, multithreaded software renderer with a built-in profiler
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
   renderer switching in a game.
-* **In progress:** full settings menus; Vulkan renderer.
+* **In progress:** Vulkan renderer
+  ([PR #10](https://github.com/isnotnullable/quake2-modern/pull/10)); full
+  settings menus.
 * **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
   water reflections in every renderer; a SIMD pass on the software renderer),
   then multiplayer (mod installer, invite links, server browser, Discord Rich
@@ -127,11 +129,12 @@ tree but are no longer built.
 | file | job |
 |---|---|
 | `sdl/sys_sdl.c` | `main()`, main loop, errors, dedicated console, game library loading |
-| `sdl/vid_sdl.c` | loads `ref_soft` / `ref_gl`, mode list, Alt+Enter, window position |
+| `sdl/vid_sdl.c` | loads `ref_soft` / `ref_gl` / `ref_vk`, mode list, Alt+Enter, window position |
 | `sdl/in_sdl.c` | event pump, keyboard, mouse |
 | `sdl/snd_sdl.c` | sound output |
 | `sdl/rw_sdl.c` | software renderer window and present path |
 | `sdl/glimp_sdl.c`, `sdl/qgl_sdl.c` | OpenGL window, context and function pointers |
+| `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` ([PR #10](https://github.com/isnotnullable/quake2-modern/pull/10)) |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
 * **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
@@ -441,7 +444,35 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
 
-None right now.
+### PR #10: Vulkan renderer
+
+[PR #10](https://github.com/isnotnullable/quake2-modern/pull/10)
+
+* New renderer `ref_vk` next to `ref_soft` and `ref_gl`: pick **Vulkan** under
+  Video > driver, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GeForce 600
+  and newer, Radeon HD 7000 and newer, recent Intel); without one the game
+  falls back to OpenGL.
+* It draws with ref_gl's own scene code (the ref_gl sources built a second
+  time with `REF_VK`), so it looks the same as OpenGL and has everything
+  OpenGL has: the sharp integer UI scaling, smooth and true-colour
+  cinematics and the same `gl_*` settings. Underneath, `ref_vk/qgl_vk.c`
+  turns those OpenGL 1.1 calls into Vulkan draws, and `ref_vk/vk_backend.c`
+  does the Vulkan work: swapchain, two frames in flight, a pipeline cache,
+  texture uploads ahead of each frame's draws, and batching of draws with
+  the same state into one indexed draw.
+* The frame is drawn into an offscreen image that is copied to the window,
+  so it keeps its contents between frames like the old GL back buffer,
+  screenshots read it directly, and the water reflections that come next can
+  render into other targets mid-frame.
+* On Mesa's software Vulkan driver, with the game data, the world, lightmaps,
+  models and HUD come out pixel-identical to OpenGL (within 1 of 255).
+* New cvars: `vk_validation 1` turns on the Khronos validation layer (needs
+  the Vulkan SDK) and prints its messages to the console; `vk_device N`
+  picks a GPU by its number in the console list (-1, the default, prefers a
+  discrete GPU).
+* The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
+  run time through SDL, so no SDK is needed to build. Shaders are in
+  `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
 
 ## Known limitations
 
@@ -490,7 +521,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #10
+  Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
+  code on a Vulkan back end, so it looks and works the same as OpenGL;
+  "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
+  - `pending` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
+- **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
   (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
   view; rendering is multithreaded and CPU-topology-aware, with the main thread

@@ -30,7 +30,8 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Full settings menus | not started | Next |
+| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #10](https://github.com/isnotnullable/quake2-modern/pull/10) | Draft; matches OpenGL on a software Vulkan driver with the real game data; next, testing on the owner's GTX 1080 Ti |
+| Full settings menus | not started | After the rendering work |
 
 ## Software renderer performance
 
@@ -83,8 +84,12 @@ The charts are drawn by `scripts/fps_bars.py` and `scripts/fps_chart.py`.
 
 All rendering work comes first, then the other features.
 
-1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs.
-2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan).
+1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs (in
+   progress, see above).
+2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
+   one shared description of the reflection (water plane, mirrored view, clip
+   plane) at the refdef level, so each renderer draws the mirrored view its
+   own way and blends it into its water surfaces.
 3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, NEON on ARM Macs), keeping the plain C path as the
    reference.

@@ -6,6 +6,7 @@ keeps the original look, feel and gameplay:
 * Borderless and exclusive fullscreen, widescreen modes, Hor+ field of view
 * Pixel-sharp UI scaling at high resolutions
 * A faster, crash-fixed software renderer
+* A Vulkan renderer that looks the same as OpenGL (in [PR #10](https://github.com/isnotnullable/quake2-modern/pull/10))
 * Sound fixes, including the long-standing missing sound effects
 * Classic, HD remaster or AI-upscaled cinematics
 * WASD and mouselook defaults

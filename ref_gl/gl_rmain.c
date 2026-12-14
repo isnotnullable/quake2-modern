@@ -1117,7 +1117,7 @@ int R_Init( void *hinstance, void *hWnd )
 		r_turbsin[j] *= 0.5;
 	}
 
-	ri.Con_Printf (PRINT_ALL, "ref_gl version: "REF_VERSION"\n");
+	ri.Con_Printf (PRINT_ALL, REF_NAME " version: "REF_VERSION"\n");
 
 	Draw_GetPalette ();
 
@@ -1298,7 +1298,14 @@ int R_Init( void *hinstance, void *hWnd )
 
 	if ( strstr( gl_config.extensions_string, "GL_ARB_multitexture" ) )
 	{
+#ifdef REF_VK
+		// ref_vk always draws lightmaps with two texture units: the
+		// one-unit path relies on re-uploading one scratch texture between
+		// draws, which a Vulkan frame can't do
+		if ( 1 )
+#else
 		if ( gl_ext_multitexture->value )
+#endif
 		{
 			ri.Con_Printf( PRINT_ALL, "...using GL_ARB_multitexture\n" );
 			qglMTexCoord2fSGIS = ( void * ) GLimp_GetProcAddress( "glMultiTexCoord2fARB" );
