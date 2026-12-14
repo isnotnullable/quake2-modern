@@ -150,9 +150,9 @@ add_library(ref_soft MODULE
   ref_soft/r_misc.c ref_soft/r_model.c ref_soft/r_part.c ref_soft/r_poly.c
   ref_soft/r_polyse.c ref_soft/r_rast.c ref_soft/r_scan.c ref_soft/r_sprite.c
   ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_thread.c ref_soft/r_prof.c
-  win32/rw_ddraw.c win32/rw_dib.c win32/rw_imp.c win32/q_shwin.c
-  ref_soft/ref_soft.def ${SHARED})
-target_link_libraries(ref_soft user32 gdi32 winmm kernel32 ${DLL_LINK})
+  sdl/rw_sdl.c ${PLATFORM_SH} ${SHARED})
+find_package(Threads REQUIRED)
+target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})
 
 # --------------------------------------------------------------- ref_gl
 add_library(ref_gl MODULE

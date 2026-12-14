@@ -214,6 +214,7 @@ qboolean DIB_Init( unsigned char **ppbuffer, int *ppitch )
 
 		sw_cinematic_hook = DIB_CinematicHook;
 		sw_tc_supported = 1;		// we can compose true-colour frames
+		sw_cinematic_rgba_hook = DIB_CinematicRGBAHook;
 	}
 	else
 	{
@@ -420,6 +421,7 @@ void DIB_Shutdown( void )
 
 	sw_cinematic_hook = NULL;
 	sw_tc_supported = 0;
+	sw_cinematic_rgba_hook = NULL;
 	cin_ov.active = false;
 	DIB_FreePresent();
 

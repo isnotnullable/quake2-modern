@@ -246,7 +246,7 @@ Micro-benchmark of the C paths, 32-bit gcc -O2, 1920x1080 frame:
 Full-game numbers (timedemo, by build and CPU setup) are in
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
-### Texture filter
+### Texture filter: true colour (sw_texfilter 1)
 
 `sw_texfilter 1` ("texture filter" in the software video menu) makes the 3D
 view look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
@@ -437,7 +437,11 @@ All are saved to `config.cfg` unless noted.
 | `r_customwidth`, `r_customheight` | 1920, 1080 | size for mode -1 |
 | `sw_keepaspect` | 1 | software: bars instead of stretching when scaling |
 | `sw_vsync` | 0 | software: vsync on present |
-| `sw_texfilter` | 0 | software: 1 = ordered-dither texture smoothing |
+| `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
+| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
+| `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-and-cpu-topology-sw_threads)) |
+| `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
+| `sw_profile_auto` | 0 | software: N-second profile when a map starts (not saved) |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
@@ -449,191 +453,143 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 
-Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices).
+Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Open pull requests
 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
 
-### PR #3: true-colour, multithreaded software renderer
+None right now.
 
-id's portable C mixer for 8-bit samples (client/snd_mix.c,
-S_PaintChannelFrom8) indexed the volume table with `leftvol >> 11`. With
-volumes clamped to 0..255 that is always 0, so every sound effect mixed as
-silence whenever s_loadas8bit was 1 (the default). The 1997 exe used the x86
-asm version, which was correct; this build is C only (no MASM), so the bug
-showed up. The index is now `>> 3`. Cinematic audio uses a separate raw path,
-which is why the intro was audible. Diagnostics: `s_debug 1` prints the
-mixer state once a second.
+## Known limitations
 
-## True-colour software world (sw_texfilter 1)
+* Windows builds are 32-bit only (for mod compatibility).
+* The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
+* No CD audio, no controller support yet.
+* macOS is built in CI but untested on real hardware.
+* The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
-`sw_texfilter 1` ("texture filter" in the software video menu) makes the 3D
-view look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
-cache, bilinear filtering and 32-bit blending for everything in the world.
-The HUD and 2D stay pixel-sharp 8-bit. `sw_texfilter 2` is the older ordered-dither
-look. Code: ref_soft/r_tc.c.
+## History
 
-- Each surface cache entry gets a 32-bit plane beside its 8-bit one. The
-  brightness curve is measured from colormap.pcx, so lit walls are exactly as
-  bright as in the 8-bit renderer and match the 8-bit models.
-- World spans write the usual 8-bit pixel (translucency and HUD still blend
-  against it) plus a frame-tagged bilinear 32-bit pixel.
-- Every true-colour writer also records the 8-bit value it wrote. At
-  present, a pixel shows the 32-bit colour only if its tag is current and the
-  8-bit frame still holds that value, i.e. nothing 8-bit (particles,
-  translucency, HUD) was drawn over it.
-- Alias models, including the view weapon, are drawn with a bilinear skin
-  and smooth light in true colour. Translucent models and shells (quad,
-  pent) are blended in 32 bits.
-- Sprites (explosions, flares), beams, translucent windows and water,
-  opaque water/lava/slime and the sky are drawn bilinear in true colour, and
-  translucency is blended in 32 bits against what is already on screen.
-- Particles are round, soft-edged dots blended in 32 bits, like GL's particle
-  texture (the 8-bit frame keeps the classic squares).
-- Stippled translucency (sw_stipplealpha 1) and the HUD/2D stay 8-bit.
-- `screenshot` saves the composited true-colour frame as a .tga while the
-  filter is on.
-- This is active only with the 32-bit DIB presenter (windowed or borderless).
-  Exclusive DirectDraw and the underwater warp fall back to 8-bit.
-- The surface cache budget rises from 12 to 40 bytes per screen pixel while
-  it is on.
+| build | change |
+|---|---|
+| v1 | CMake build, borderless fullscreen, widescreen modes, Hor+, software performance pass |
+| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, texture filter |
+| v6 | sound kept working after cinematics (jitter history reset) |
+| v7 | `sw_texfilter` works from cfg files; menu option |
+| v8 | the real cause of missing sound: the C mixer's volume table index |
+| PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
+| PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #4 | sound output device selection; Enter confirms quit |
+| PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
+| PR #5 | fix "Bad modeltype" after switching renderer mid-game |
+| PR #9 | HD/AI cinematic timing with skipped frames |
+| PR #3 (v9 to v20) | true-colour, GL-like software renderer; multithreaded, CPU-topology-aware; main thread on the fastest core; built-in profiler |
 
-## Multithreaded software renderer (sw_threads)
+Commits made with an AI model are authored as
+`isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
+the millisecond. Every commit is listed in the [Changelog](#changelog) below.
 
-`sw_threads 0` (the default) uses every logical CPU, up to 32. `1` is
-single-threaded. Code: ref_soft/r_thread.c (Win32 threads, pthreads
-elsewhere).
+## Changelog
 
-- World surfaces: D_SolidSurf now queues each surface's spans with its
-  gradients (spanparams_t). D_FlushSolidJobs then draws the queue in
-  parallel, each thread taking a band of screen rows. Within one batch every
-  pixel belongs to exactly one span, so no locking is needed. Surface cache
-  blocks used by queued jobs are tagged with the batch, and the cache
-  allocator flushes the queue before it reuses one.
-- Present: the 8-to-32-bit conversion and the true-colour composite run in
-  row bands.
-- Surface caches: lighting is computed serially (it reads shared state), and
-  the texel work (8-bit and 32-bit planes) is queued and filled in parallel,
-  one surface per job, before the queued spans are drawn.
-- Opaque alias models (the bulk of model drawing, and the true-colour skin
-  filter) are queued per triangle with their rasterizer state and replayed
-  on all threads by screen-row bands, in the original order, so the
-  z-buffer sees the same order of writes per pixel. Translucent models,
-  sprites, beams and particles flush the queue first.
-- Still serial: edge sorting, triangle setup, particles.
-- `sw_profile [seconds]` is a built-in sampling profiler that needs no admin
-  rights. It samples the main and render threads about every 1 ms and
-  writes <gamedir>/swprof.txt (module bases plus an address histogram), which
-  is symbolized offline against the same binaries.
-  `+set sw_profile_auto N` starts an N-second profile at the first frame
-  with a world, e.g. when a timedemo starts, with no key presses.
-- CPU topology (`sw_threadaffinity`, Windows 10+): the pool reads cores,
-  last-level cache (CCX/CCD), NUMA node and efficiency class per logical CPU
-  from GetSystemCpuSetInformation, and L3 sizes from
-  GetLogicalProcessorInformationEx. Modes:
-  0 = auto: every logical CPU of the fastest efficiency class (leaves out
-  Intel E-cores; same as 1 elsewhere). On a Threadripper 2990WX at 1440p with
-  the filter on: 1 = 58.0 fps, 4 = 56.3, old auto (one NUMA node, physical
-  cores) = 46.9. This work is throughput-bound, so narrowing loses.
-  1 = unpinned, all logical CPUs. 2 = one L3 group. 3 = one NUMA node.
-  4 = all physical cores, pinned. 5 = all logical CPUs, pinned. `sw_threads N` caps the count. The choice is printed to the console.
-- Main thread core (`sw_maincore`, Windows 10+): the main thread runs the
-  game, client, sound and its share of rendering, so it goes on the fastest
-  core. -1 = auto: the physical cores with the highest Windows
-  SchedulingClass are timed with a short benchmark when the pool is built
-  (about 0.1 s, once), the fastest wins (Intel favoured cores, AMD CPPC
-  preferred cores), and the render workers are kept off it. -2 = not
-  pinned (the old way). N = logical CPU N. The pick and the spread between
-  the fastest and slowest core are printed to the console.
-- Banded drawing skips work outside a band: each queued surface and model
-  triangle records the rows it covers, and span walks stop at the band's top
-  row (spans are linked bottom row first). Before this, each of the
-  threads x 4 bands walked every span of every surface, which made the
-  z-buffer span writer the top profile entry on 32 threads.
+One entry per commit on `main`, newest first. Times are UTC. A merged pull
+request is one entry, with the commits it brought in listed under it.
 
-## View edge strips fix
+How to add entries: every commit or pull request that lands on `main` adds its
+own entry at the top of this list in the same change. Its own hash isn't known
+yet, so write `pending`. The next change to this file replaces `pending` with
+the real hash (for a pull request, the merge commit's).
 
-Authors: `isnotnullable` is a manual change or a merge by the owner.
-`isnotnullable (<model> <version>)` is a change made with an AI model.
+Authors: `isnotnullable (<model> <version>)` is a change made with an AI
+model; plain `isnotnullable` is a manual change by the owner. Pull requests
+are merged locally with `git merge --no-ff`, authored
+`isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
+#5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
+they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable · merge of PR #3
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
   (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
   view; rendering is multithreaded and CPU-topology-aware, with the main thread
   on the fastest core; built-in profiler. timedemo demo1 at 1440p on a 2990WX:
   123 fps with the filter off (52.7 before) and 66 fps with it on.
-  - `1c7d13b` isnotnullable (Opus 5.5): ref_soft: fix crash on polygons whose right edge clamps to no rows
-  - `1df491b` isnotnullable (Opus 5.5): ref_soft: view blend on the 3D view only; keyed texels in translucent models
-  - `cdee9ba` isnotnullable (Opus 5.5): Roadmap: software renderer (PR #3) and renderer-switch fix (PR #5) done
-  - `eb2c159` isnotnullable (Opus 5.5): sw_profile: list every loaded module
-  - `ef75939` isnotnullable (Opus 5.5): ref_soft: GL parity for view blend, model light colour, alpha, sky
-  - `1045cbc` isnotnullable (Opus 5.5): ref_soft: skip spans outside a band; pin main thread to the fastest core
-  - `7524065` isnotnullable (Opus 5.5): ref_soft: true colour for sprites, beams, water, sky, particles, translucency
-  - `281f2a2` isnotnullable (Opus 5.5): ref_soft: auto affinity uses all fast cores; sw_profile_auto
-  - `187f910` isnotnullable (Opus 5.5): ROADMAP: PR #3 status
-  - `cac25cf` isnotnullable (Opus 5.5): ref_soft: write true-colour screenshots in the background
-  - `c0bc54a` isnotnullable (Opus 5.5): ref_soft: parallel opaque alias spans; built-in sampling profiler
-  - `3d426e0` isnotnullable (Opus 5.5): ref_soft: topology-aware render thread pool (sw_threadaffinity)
-  - `0e674c4` isnotnullable (Opus 5.5): ref_soft: true-colour alias models and screenshots
-  - `fcbdf1f` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
-  - `89dde6b` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
-  - `dd3d6c1` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
-- **`b12bff9`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  - `df1a3c4` isnotnullable (Opus 5.5): ref_soft: fix crash on polygons whose right edge clamps to no rows
+  - `7cd9ec0` isnotnullable (Opus 5.5): ref_soft: view blend on the 3D view only; keyed texels in translucent models
+  - `758b5fc` isnotnullable (Opus 5.5): Roadmap: software renderer (PR #3) and renderer-switch fix (PR #5) done
+  - `c14cc36` isnotnullable (Opus 5.5): sw_profile: list every loaded module
+  - `f9b4616` isnotnullable (Opus 5.5): ref_soft: GL parity for view blend, model light colour, alpha, sky
+  - `a0b05d0` isnotnullable (Opus 5.5): ref_soft: skip spans outside a band; pin main thread to the fastest core
+  - `e50b97d` isnotnullable (Opus 5.5): ref_soft: true colour for sprites, beams, water, sky, particles, translucency
+  - `0866914` isnotnullable (Opus 5.5): ref_soft: auto affinity uses all fast cores; sw_profile_auto
+  - `48cfe06` isnotnullable (Opus 5.5): ROADMAP: PR #3 status
+  - `4c4e54b` isnotnullable (Opus 5.5): ref_soft: write true-colour screenshots in the background
+  - `1674815` isnotnullable (Opus 5.5): ref_soft: parallel opaque alias spans; built-in sampling profiler
+  - `a939625` isnotnullable (Opus 5.5): ref_soft: topology-aware render thread pool (sw_threadaffinity)
+  - `37ca71a` isnotnullable (Opus 5.5): ref_soft: true-colour alias models and screenshots
+  - `ed5dcbf` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
+  - `8b8debb` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
+  - `a56af62` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
+- **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  History rewritten so the six PR merges made through GitHub are stamped in
+  UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
+  hashes updated to the new history.
+- **`6781930`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
+  Docs: changelog notes on merges; merges are now done locally in UTC.
+- **`981775f`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   Docs: added this per-commit changelog, backfilled for every commit on `main`.
-- **`07701c5`** · 2026-12-14 20:45 · isnotnullable · merge of PR #9
+- **`daae689`** · 2026-12-14 20:45 · isnotnullable (Opus 5.5) · merge of PR #9
   HD/AI cinematics stay in sync with their audio when the video skips
   unchanged frames (frame numbers from Ogg granule positions). The upscale
   tool encodes with ffmpeg again, and the separate `ogvenc` build is removed.
-  - `a84f8eb` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
-- **`e52d23f`** · 2026-12-14 20:35 · isnotnullable · merge of PR #5
+  - `621c779` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
+- **`ec591e7`** · 2026-12-14 20:35 · isnotnullable (Opus 5.5) · merge of PR #5
   Fixes "Bad modeltype" after switching renderer mid-game: temp-entity
   effects that point at the old renderer's models are cleared on renderer change.
-  - `a33efa7` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
-- **`bd2af95`** · 2026-12-14 20:29 · isnotnullable · merge of PR #7
+  - `35c3eef` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
+- **`3ca55c8`** · 2026-12-14 20:29 · isnotnullable (Opus 5.5) · merge of PR #7
   Brings the base from id's 3.19 up to 3.21 (pitch wrap on spawn, F-keys in
   demos, flowing translucent surfaces, colour shells, GL_ARB_multitexture and
   more). The version string now shows `v3.21 modern r<N> <hash>`.
-  - `7c6d35b` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
-  - `d3d7763` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
-- **`6eb059d`** · 2026-12-14 20:22 · isnotnullable · merge of PR #4
+  - `5584e71` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
+  - `043ec5c` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
+- **`e64c223`** · 2026-12-14 20:22 · isnotnullable (Opus 5.5) · merge of PR #4
   Sound output device selection in Options and with `s_device`/`s_devices`;
   falls back to the default device when one is unplugged. Enter confirms the
   quit screen.
-  - `838ebf2` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
-  - `49bddd2` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
-  - `dd007f3` isnotnullable (Opus 5.5): Choose the sound output device
-- **`371adc3`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
+  - `af46bf0` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
+  - `8b50636` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
+  - `944b2f7` isnotnullable (Opus 5.5): Choose the sound output device
+- **`0647ca0`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
   Roadmap: rendering work moves first (Vulkan, then water reflections, then
   the software renderer SIMD pass), ahead of multiplayer.
-- **`8649386`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
+- **`aaf70ca`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
   Roadmap: software renderer fps by core count chart (v17 sweep, 1 to 32 cores,
   1440p and 1080p).
-- **`fae240c`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
+- **`b520be1`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
   Docs: MODERN_CHANGES.md reorganized by topic with a cvar reference and
   roadmap summary; README refreshed; SIMD pass added to the roadmap.
-- **`71fa047`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
+- **`6e49bcc`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
   Roadmap: software renderer fps chart and benchmark tables.
-- **`278bd00`** · 2026-12-14 19:31 · isnotnullable · merge of PR #1
+- **`d4d0831`** · 2026-12-14 19:31 · isnotnullable (Opus 5.5) · merge of PR #1
   Cinematics menu: classic, HD remaster (read from your own Steam install) or
   AI-upscaled videos (made locally from the original `.cin` files). Ogg
   Theora/Vorbis playback in both renderers, plus the upscale tools.
-  - `9d2df70` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
-  - `fd0edb6` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
-  - `2c2f3f0` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
-  - `8bdf12f` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
+  - `7f6640e` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
+  - `fcc5131` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
+  - `331b6dd` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
+  - `24ed5b6` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
   - `80c3ae5`, `67a5264`: earlier copies of `7867608` and `79b9677`, from
     before those commits were re-tagged. Same changes; they came back in
     through this branch's history.
-- **`61ed620`** · 2026-12-14 19:24 · isnotnullable · merge of PR #2
+- **`2de81cc`** · 2026-12-14 19:24 · isnotnullable (Opus 5.5) · merge of PR #2
   SDL3 platform layer for Windows, macOS and Linux; 64-bit macOS/Linux builds;
   Windows and macOS CI.
-  - `9235238` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
-  - `c24bb6b` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
-  - `ea70397` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
-  - `42605de` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
-  - `cd476c0` isnotnullable (Opus 5.5): Port the platform layer to SDL3
+  - `2778691` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
+  - `b30e851` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
+  - `c37d8d4` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
+  - `5159909` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
+  - `af50398` isnotnullable (Opus 5.5): Port the platform layer to SDL3
 - **`5423e82`** · 2026-12-14 18:58 · isnotnullable (Opus 5.5)
   Roadmap: in-progress items as a table with PR links and status.
 - **`b0f8c26`** · 2026-12-14 18:25 · isnotnullable (Opus 5.5)
