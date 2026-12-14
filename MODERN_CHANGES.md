@@ -216,3 +216,79 @@ asm version, which was correct; this build is C only (no MASM), so the bug
 showed up. The index is now `>> 3`. Cinematic audio uses a separate raw path,
 which is why the intro was audible. Diagnostics: `s_debug 1` prints the
 mixer state once a second.
+
+## SDL3 platform layer (Windows, macOS, Linux)
+
+The Win32 window, DirectDraw, DirectSound and WGL code is replaced by one
+platform layer on SDL3 (`sdl/`). The game, renderers and every fix above are
+unchanged; only the layer under them moved. The old `win32/` window, input
+and sound files are still in the tree but no longer built.
+
+| file | job |
+|---|---|
+| `sdl/sys_sdl.c` | `main()`, main loop, errors, dedicated console, game library loading |
+| `sdl/vid_sdl.c` | loads `ref_soft` / `ref_gl`, mode list, Alt+Enter, window position |
+| `sdl/in_sdl.c` | event pump, keyboard, mouse |
+| `sdl/snd_sdl.c` | sound output |
+| `sdl/rw_sdl.c` | software renderer window and present path |
+| `sdl/glimp_sdl.c`, `sdl/qgl_sdl.c` | OpenGL window, context and function pointers |
+| `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
+
+What stays the same:
+* `vid_fullscreen` 0 / 1 / 2 (windowed / exclusive / borderless), Alt+Enter,
+  the mode list including 25 (desktop) and -1 (custom), `vid_xpos`/`vid_ypos`
+  choosing the monitor.
+* Software renderer: the 8-bit frame is expanded through the palette and
+  scaled to the window with nearest-neighbour filtering, so it stays
+  pixel-sharp; `sw_keepaspect` bars. The GPU now does the scaling.
+  Cinematics are still blended and bilinear-scaled in true colour.
+* OpenGL in borderless renders at the monitor's native resolution.
+* Sound: id's mixer with the v6 and v8 fixes; SDL plays the ring buffer.
+  The game still goes quiet when it is in the background, as before.
+
+What is different:
+* Keys are read by physical position (scancode), like id's Win32 table, so
+  the console key is the one under Esc on any keyboard layout.
+* The mouse uses raw relative motion (no Windows pointer acceleration).
+  Mouse buttons 4 and 5 can now be bound (`MOUSE4`, `MOUSE5`).
+* New cvar `sw_vsync` (0 by default): vsync for the software renderer's
+  present. GL keeps `gl_swapinterval`.
+* `s_khz 44` now really gives 44.1 kHz (id's code fell back to 11 kHz);
+  `s_khz 48` is accepted too. The default is still 11.
+* CD audio is not supported (the cd commands are accepted and ignored).
+  Joysticks are not read yet; controller support comes next.
+* `gl_driver` is ignored; SDL loads the system OpenGL library.
+* Windows needs `SDL3.dll` next to `quake2.exe` (the build copies it there).
+
+### 64-bit
+
+Windows stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
+macOS and Linux build 64-bit (`game.dylib` / `game.so`), which needed fixes:
+`offsetof` instead of pointer-to-int casts for the save-game field tables
+and the server's entity links, a 32-bit MD4 word, a vertex stride in the
+software renderer's transparent-surface code that used `sizeof(pointer)`,
+and signed z-buffer offsets.
+
+### Building
+
+    # Windows, Visual Studio (32-bit). Get SDL3-devel-<ver>-VC.zip from
+    # https://github.com/libsdl-org/SDL/releases and unpack it.
+    cmake -S . -B build -A Win32 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake
+    cmake --build build --config Release
+
+    # Windows from Linux with MinGW-w64 (SDL3-devel-<ver>-mingw.tar.gz)
+    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
+          -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
+    cmake --build build
+
+    # macOS (brew install sdl3) or Linux with SDL3 installed
+    cmake -S . -B build && cmake --build build
+
+Everything lands in `build/release/` laid out like an install: copy the
+files next to your `baseq2` folder (the game library goes into `baseq2/`).
+
+CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
+and a universal macOS binary on every push. The macOS build is untested on
+real hardware. The Linux build was run-tested in a virtual display with the
+software and OpenGL renderers (Mesa), including a map, transparent surfaces,
+a cinematic and sound output.
