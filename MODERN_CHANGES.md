@@ -567,6 +567,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Changelog: entries for the two commits below.
+- **`8001f9c`** · 2026-12-14 23:18 · isnotnullable (Opus 5.5)
+  Changelog: PR #24 merge hash and time filled in.
+- **`ffaf18a`** · 2026-12-14 23:18 · isnotnullable (Opus 5.5)
+  Roadmap: compass kept (off by default, single player and co-op only); bots
+  optional, preferring existing Quake 2 bots with licences checked, plus a
+  research goal of learning from recorded demos.
 - **`79d5c32`** · 2026-12-14 23:16 · isnotnullable (Opus 5.5) · merge of PR #24
   The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
   legible with AI menu and HUD art on; the 16:9 console background step runs
