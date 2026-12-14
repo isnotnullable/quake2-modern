@@ -58,6 +58,7 @@ cvar_t		*scr_graphheight;
 cvar_t		*scr_graphscale;
 cvar_t		*scr_graphshift;
 cvar_t		*scr_drawall;
+cvar_t		*test_label;
 
 typedef struct
 {
@@ -421,6 +422,7 @@ void SCR_Init (void)
 	scr_graphscale = Cvar_Get ("graphscale", "1", 0);
 	scr_graphshift = Cvar_Get ("graphshift", "0", 0);
 	scr_drawall = Cvar_Get ("scr_drawall", "0", 0);
+	test_label = Cvar_Get ("test_label", "", 0);	// not archived: for automated test runs
 
 //
 // register our commands
@@ -1444,6 +1446,33 @@ void SCR_WrapRefresh (void)
 }
 
 /*
+==============
+SCR_DrawTestLabel
+
+test_label "text" draws the text and the renderer in the top-right corner
+on every frame (3D view, menus, console, cinematics), so whoever watches an
+automated test run can tell which test and renderer is on screen.  Not
+archived; set it on the command line or in a test cfg.
+==============
+*/
+static void SCR_DrawTestLabel (void)
+{
+	char	line[128];
+	int		i, len, x;
+
+	if (!test_label || !test_label->string[0])
+		return;
+
+	Com_sprintf (line, sizeof(line), "%s [%s]", test_label->string, Cvar_VariableString ("vid_ref"));
+	len = (int)strlen (line);
+	x = viddef.width - 8 * (len + 1);
+	if (x < 0)
+		x = 0;
+	for (i=0 ; i<len && x + 8*i < viddef.width ; i++)
+		re.DrawChar (x + 8*i, 8, line[i] ^ 0x80);	// alternate (green) font
+}
+
+/*
 ==================
 SCR_UpdateScreen
 
@@ -1586,6 +1615,7 @@ void SCR_UpdateScreen (void)
 
 			SCR_DrawLoading ();
 		}
+		SCR_DrawTestLabel ();
 	}
 	re.EndFrame();
 }

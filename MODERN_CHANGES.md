@@ -437,6 +437,7 @@ All are saved to `config.cfg` unless noted.
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
+| `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -497,7 +498,8 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #15
   Software renderer: true-colour particles are drawn on the render threads
   with a lookup table for the soft edge instead of a square root per pixel;
-  scaled 2D pictures and stretched pictures copy repeated rows.
+  scaled 2D pictures and stretched pictures copy repeated rows. New
+  `test_label` cvar labels automated test runs on screen.
   - `fd91dc2` isnotnullable (Opus 5.5): ref_soft: thread true-colour particles, faster scaled 2D blits
 - **`0e1976a`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
   Software renderer, true colour: particles and translucent models no longer
