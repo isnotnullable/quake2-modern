@@ -567,6 +567,10 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · pending · isnotnullable (Opus 5.5)
+  Roadmap: scope rule (no gameplay changes, no scope creep; risky features
+  get cut); bots, per-player rail colours, the mod installer, the objective
+  compass and subtitles flagged for review.
+- **`01986e6`** · 2026-12-14 23:13 · isnotnullable (Opus 5.5)
   Roadmap, multiplayer: railgun trail colours are per player (userinfo,
   relayed by the engine's server, matched to the shooter by the client), still
   with no game DLL change; local colour as the fallback on other servers.

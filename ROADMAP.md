@@ -4,6 +4,16 @@ This file is kept current: every pull request that changes the state of an item
 also updates this file. [MODERN_CHANGES.md](MODERN_CHANGES.md) describes what is
 already on `main`, with a short summary of this roadmap.
 
+## Scope rule
+
+**No gameplay changes and no scope creep.** This project modernizes how
+Quake 2 runs and looks on today's PCs; it doesn't change how the game plays.
+Any feature that risks changing gameplay (movement, weapons, damage, AI,
+what the player knows or sees that the original didn't show) gets cut, even
+if it's already on this list. Items marked **⚠ review** below are candidates
+that may conflict with this rule and need a keep-or-cut decision from the
+owner before any work starts.
+
 Ground rules for everything below:
 
 - Keep the original Quake 2 look, feel and gameplay. New features are options,
@@ -101,13 +111,17 @@ All rendering work comes first, then the other features.
 4. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
-     Starts with the top 10 mods.
+     Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
+     a curated list); possible scope creep.
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
-   - Bots.
-   - **Per-player railgun trail colours** (for railgun/instagib matches):
-     each player picks a colour (`cl_railcolor`, with a menu option) and
+   - Bots. **⚠ review:** bots are game-side AI, which means game DLL or mod
+     code and new opponents to play against; could be scope creep.
+   - **Per-player railgun trail colours** (for railgun/instagib matches).
+     **⚠ review:** cosmetic only, but it needs an engine protocol extension,
+     so it is scope to weigh.
+     Each player picks a colour (`cl_railcolor`, with a menu option) and
      everyone sees each shooter's trail in that shooter's colour. Done in the
      engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
      mods keep working:
@@ -125,9 +139,11 @@ All rendering work comes first, then the other features.
 7. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
-   - Subtitles
+   - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
+     an accessibility option if it only transcribes what is said.
    - Colorblind-friendly HUD options
-   - Objective compass (maybe)
+   - Objective compass (maybe). **⚠ review:** shows the player where to go,
+     which the original never did; a gameplay change.
 8. **macOS build**, tested in CI only.
 
 ## Backlog (not soon)
