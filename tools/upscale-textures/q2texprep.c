@@ -1,0 +1,842 @@
+/*
+q2texprep: prepares Quake II textures for AI upscaling and assembles the
+results, for the r_upscaled option (see ref_shared/r_upscaled.h).
+
+  q2texprep export <gamedir> <workdir> <outdir> [--pics]
+      Reads the pak files in <gamedir> (e.g. G:\Games\q2modern\baseq2) and
+      writes every wall texture (.wal), model and player skin, sprite frame
+      and sky (and, with --pics, menu/HUD/console pics) as a plain RGB PNG
+      to <workdir>/in/<name>.png, listed in <workdir>/manifest.txt.  Images
+      that already have a result in <outdir> are skipped (resume).
+
+  q2texprep wide-prep <conback.png> <canvas.png> <mask.png>
+      For the widescreen console background: puts the (upscaled) 4:3
+      conback in the middle of a 1024x576 (16:9) canvas and writes the mask
+      of the two side strips for an AI inpainting model to fill.
+
+  q2texprep wide-finish <filled.png> <conback.png> <out.png>
+      Scales the filled canvas to 16:9 at the conback's height and puts the
+      full-resolution conback back in the middle, blended at the seams.
+
+  q2texprep finish <workdir> <outdir>
+      Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,
+      puts back the original transparency and writes
+      <outdir>/<original path>.png, e.g. upscaled/textures/e1u1/floor1_1.png.
+
+Only the original game files are used.  The results are derived from id
+Software's data: keep them on your own machine, never commit or share them.
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <sys/stat.h>
+
+#ifdef _WIN32
+#include <direct.h>
+#define MKDIR(p) _mkdir (p)
+#else
+#define MKDIR(p) mkdir (p, 0755)
+#endif
+
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_TGA
+#include "../../third_party/stb/stb_image.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "../../third_party/stb/stb_image_write.h"
+
+#define SCALE		4
+#define WALL_PAD	16	// wrapped border so tiling textures have no seams
+#define EDGE_PAD	8	// clamped border for everything else
+
+typedef unsigned char byte;
+
+/* ------------------------------------------------------------ pak files */
+
+typedef struct
+{
+	char	name[56];
+	int		pak;
+	int		ofs, len;
+} entry_t;
+
+static entry_t	*entries;
+static int		numentries;
+static FILE		*paks[10];
+
+static int LE32 (const byte *p)
+{
+	return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
+}
+
+static void LowerCase (char *s)
+{
+	for ( ; *s ; s++)
+		if (*s >= 'A' && *s <= 'Z')
+			*s += 'a' - 'A';
+}
+
+static entry_t *FindEntry (const char *name)
+{
+	int		i;
+
+	for (i = 0 ; i < numentries ; i++)
+		if (!strcmp (entries[i].name, name))
+			return &entries[i];
+	return NULL;
+}
+
+// pak0..pak9, as the engine searches them: a later pak overrides an earlier one
+static int OpenPaks (const char *gamedir)
+{
+	char	path[1024];
+	byte	header[12], *dir;
+	int		p, i, n, ofs, len, found = 0;
+
+	for (p = 0 ; p < 10 ; p++)
+	{
+		snprintf (path, sizeof(path), "%s/pak%i.pak", gamedir, p);
+		paks[p] = fopen (path, "rb");
+		if (!paks[p])
+			continue;
+		if (fread (header, 1, 12, paks[p]) != 12 || memcmp (header, "PACK", 4))
+		{
+			fprintf (stderr, "%s is not a pak file\n", path);
+			fclose (paks[p]);
+			paks[p] = NULL;
+			continue;
+		}
+		ofs = LE32 (header + 4);
+		len = LE32 (header + 8);
+		n = len / 64;
+		dir = malloc (len);
+		fseek (paks[p], ofs, SEEK_SET);
+		if (!dir || fread (dir, 1, len, paks[p]) != (size_t)len)
+		{
+			fprintf (stderr, "%s: can't read the directory\n", path);
+			exit (1);
+		}
+		entries = realloc (entries, (numentries + n) * sizeof(entry_t));
+		for (i = 0 ; i < n ; i++)
+		{
+			char		name[57];
+			entry_t		*e;
+
+			memcpy (name, dir + i*64, 56);
+			name[56] = 0;
+			LowerCase (name);
+			e = FindEntry (name);
+			if (!e)
+			{
+				e = &entries[numentries++];
+				strcpy (e->name, name);
+			}
+			e->pak = p;
+			e->ofs = LE32 (dir + i*64 + 56);
+			e->len = LE32 (dir + i*64 + 60);
+		}
+		free (dir);
+		printf ("%s: %i files\n", path, n);
+		found++;
+	}
+	return found;
+}
+
+static byte *ReadEntry (const entry_t *e)
+{
+	byte	*buf = malloc (e->len + 1);
+
+	fseek (paks[e->pak], e->ofs, SEEK_SET);
+	if (!buf || fread (buf, 1, e->len, paks[e->pak]) != (size_t)e->len)
+	{
+		fprintf (stderr, "can't read %s\n", e->name);
+		free (buf);
+		return NULL;
+	}
+	return buf;
+}
+
+/* ------------------------------------------------------------- images */
+
+static byte	palette[768];
+
+// 8-bit PCX as the engine reads it; returns indices, and the file's palette
+static byte *DecodePCX (const byte *raw, int len, int *w, int *h, byte *pal)
+{
+	int		xmax, ymax, x, y, run, b;
+	const byte *p, *end = raw + len;
+	byte	*pic;
+
+	if (len < 128 + 769 || raw[0] != 0x0a || raw[1] != 5 || raw[2] != 1 || raw[3] != 8)
+		return NULL;
+	xmax = raw[8] | (raw[9] << 8);
+	ymax = raw[10] | (raw[11] << 8);
+	if (xmax >= 640 || ymax >= 480)
+		return NULL;
+	*w = xmax + 1;
+	*h = ymax + 1;
+	pic = malloc (*w * *h);
+	p = raw + 128;
+	for (y = 0 ; y < *h ; y++)
+	{
+		byte	*row = pic + y * *w;
+
+		for (x = 0 ; x < *w ; )
+		{
+			b = p < end ? *p++ : 0;
+			run = 1;
+			if ((b & 0xc0) == 0xc0)
+			{
+				run = b & 0x3f;
+				b = p < end ? *p++ : 0;
+			}
+			while (run-- > 0 && x < *w)
+				row[x++] = b;
+		}
+	}
+	if (pal)
+		memcpy (pal, raw + len - 768, 768);
+	return pic;
+}
+
+// same as R_FloodFillSkin in the renderers: paint the background around a
+// skin's UV islands with the neighbouring colours (index 0 is the "filled" colour)
+static void FloodFillSkin (byte *skin, int w, int h)
+{
+	typedef struct { short x, y; } ff_t;
+	enum { FIFO = 0x1000, MASK = FIFO - 1 };
+	static ff_t	fifo[FIFO];
+	byte		fillcolor = skin[0];
+	int			inpt = 0, outpt = 0;
+
+	if (fillcolor == 0 || fillcolor == 255)
+		return;
+
+	fifo[inpt].x = 0, fifo[inpt].y = 0;
+	inpt = (inpt + 1) & MASK;
+	while (outpt != inpt)
+	{
+		int		x = fifo[outpt].x, y = fifo[outpt].y;
+		int		fdc = 0;
+		byte	*pos = &skin[x + w*y];
+
+		outpt = (outpt + 1) & MASK;
+#define STEP(off, dx, dy) \
+		{ if (pos[off] == fillcolor) { pos[off] = 255; fifo[inpt].x = x + (dx); fifo[inpt].y = y + (dy); inpt = (inpt + 1) & MASK; } \
+		  else if (pos[off] != 255) fdc = pos[off]; }
+		if (x > 0)		STEP (-1, -1, 0);
+		if (x < w - 1)	STEP (1, 1, 0);
+		if (y > 0)		STEP (-w, 0, -1);
+		if (y < h - 1)	STEP (w, 0, 1);
+#undef STEP
+		skin[x + w*y] = fdc;
+	}
+}
+
+// RGBA from palette indices; index 255 is transparent, as in the engine
+static byte *Expand8 (const byte *pic, int w, int h, const byte *pal)
+{
+	byte	*rgba = malloc (w * h * 4);
+	int		i;
+
+	for (i = 0 ; i < w*h ; i++)
+	{
+		rgba[i*4+0] = pal[pic[i]*3+0];
+		rgba[i*4+1] = pal[pic[i]*3+1];
+		rgba[i*4+2] = pal[pic[i]*3+2];
+		rgba[i*4+3] = pic[i] == 255 ? 0 : 255;
+	}
+	return rgba;
+}
+
+/*
+Transparent pixels keep whatever colour index 255 has, which would bleed into
+the edges when upscaled: give them the colour of the nearest opaque pixels.
+*/
+static void BleedColours (byte *rgba, int w, int h)
+{
+	byte	*known = malloc (w * h), *next = malloc (w * h);
+	int		pass, x, y, i, any = 0, changed = 1;
+
+	for (i = 0 ; i < w*h ; i++)
+	{
+		known[i] = rgba[i*4+3] != 0;
+		if (!known[i])
+			any = 1;
+	}
+	for (pass = 0 ; any && changed && pass < 64 ; pass++)
+	{
+		changed = 0;
+		memcpy (next, known, w * h);
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < w ; x++)
+			{
+				int		r = 0, g = 0, b = 0, n = 0, dx, dy;
+
+				i = y*w + x;
+				if (known[i])
+					continue;
+				for (dy = -1 ; dy <= 1 ; dy++)
+					for (dx = -1 ; dx <= 1 ; dx++)
+					{
+						int		xx = x + dx, yy = y + dy, j;
+
+						if (xx < 0 || yy < 0 || xx >= w || yy >= h)
+							continue;
+						j = yy*w + xx;
+						if (!known[j])
+							continue;
+						r += rgba[j*4]; g += rgba[j*4+1]; b += rgba[j*4+2]; n++;
+					}
+				if (n)
+				{
+					rgba[i*4] = r / n; rgba[i*4+1] = g / n; rgba[i*4+2] = b / n;
+					next[i] = 1;
+					changed = 1;
+				}
+			}
+		memcpy (known, next, w * h);
+	}
+	for (i = 0 ; i < w*h ; i++)
+		if (!known[i])
+			rgba[i*4] = rgba[i*4+1] = rgba[i*4+2] = 0;
+	free (known);
+	free (next);
+}
+
+/* --------------------------------------------------------------- files */
+
+static void MakeDirs (const char *path)
+{
+	char	buf[1024], *s;
+
+	snprintf (buf, sizeof(buf), "%s", path);
+	for (s = buf + 1 ; *s ; s++)
+		if (*s == '/' || *s == '\\')
+		{
+			char c = *s;
+			*s = 0;
+			MKDIR (buf);
+			*s = c;
+		}
+}
+
+static int FileExists (const char *path)
+{
+	struct stat st;
+	return stat (path, &st) == 0;
+}
+
+// "textures/e1u1/floor1_1.wal" -> "<outdir>/textures/e1u1/floor1_1.png"
+static void OutputPath (char *out, int size, const char *outdir, const char *name)
+{
+	const char	*dot = strrchr (name, '.');
+	int			len = dot ? (int)(dot - name) : (int)strlen (name);
+
+	snprintf (out, size, "%s/%.*s.png", outdir, len, name);
+}
+
+/*
+Work file name for an image: its path with '/' as '~' and no extension
+("textures~e1u1~floor1_1"), so a rerun never pairs a stale result with
+another image.
+*/
+static void WorkName (char *out, int size, const char *name)
+{
+	const char	*dot = strrchr (name, '.');
+	int			i, len = dot ? (int)(dot - name) : (int)strlen (name);
+
+	if (len >= size)
+		len = size - 1;
+	for (i = 0 ; i < len ; i++)
+		out[i] = name[i] == '/' ? '~' : name[i];
+	out[len] = 0;
+}
+
+/* -------------------------------------------------------------- export */
+
+enum { K_WALL, K_SKIN, K_SPRITE, K_SKY, K_PIC };
+static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
+
+static int Kind (const char *name, int pics)
+{
+	int		len = (int)strlen (name);
+	const char *ext = len > 4 ? name + len - 4 : "";
+
+	if (!strncmp (name, "textures/", 9) && !strcmp (ext, ".wal"))
+		return K_WALL;
+	if ((!strncmp (name, "models/", 7) || !strncmp (name, "players/", 8)) && !strcmp (ext, ".pcx"))
+		return K_SKIN;
+	if (!strncmp (name, "sprites/", 8) && !strcmp (ext, ".pcx"))
+		return K_SPRITE;
+	if (!strncmp (name, "env/", 4) && !strcmp (ext, ".tga"))
+		return K_SKY;
+	if (pics && !strncmp (name, "pics/", 5) && !strcmp (ext, ".pcx")
+		&& strcmp (name, "pics/colormap.pcx"))
+		return K_PIC;
+	return -1;
+}
+
+// decodes one game image to RGBA at its original size
+static byte *LoadOriginal (const entry_t *e, int kind, int *w, int *h)
+{
+	byte	*raw = ReadEntry (e), *pic, *rgba = NULL, pal[768];
+	int		comp;
+
+	if (!raw)
+		return NULL;
+	if (kind == K_WALL)
+	{
+		// miptex_t: name[32], width, height, offsets[4], ...
+		if (e->len >= 100)
+		{
+			int		ofs = LE32 (raw + 40);
+
+			*w = LE32 (raw + 32);
+			*h = LE32 (raw + 36);
+			if (*w > 0 && *h > 0 && *w <= 1024 && *h <= 1024 && ofs + *w * *h <= e->len)
+				rgba = Expand8 (raw + ofs, *w, *h, palette);
+		}
+	}
+	else if (kind == K_SKY)
+	{
+		pic = stbi_load_from_memory (raw, e->len, w, h, &comp, 4);
+		if (pic)
+		{
+			rgba = malloc (*w * *h * 4);
+			memcpy (rgba, pic, *w * *h * 4);
+			stbi_image_free (pic);
+		}
+	}
+	else
+	{
+		pic = DecodePCX (raw, e->len, w, h, pal);
+		if (pic)
+		{
+			if (kind == K_SKIN)
+				FloodFillSkin (pic, *w, *h);
+			rgba = Expand8 (pic, *w, *h, pal);
+			free (pic);
+		}
+	}
+	free (raw);
+	return rgba;
+}
+
+static int Export (const char *gamedir, const char *workdir, const char *outdir, int pics)
+{
+	char	path[1024], work[256];
+	FILE	*manifest;
+	entry_t	*e;
+	byte	*raw, *pic;
+	int		i, n = 0, skipped = 0, w, h;
+
+	if (!OpenPaks (gamedir))
+	{
+		fprintf (stderr, "no pak files in %s\n", gamedir);
+		return 1;
+	}
+	e = FindEntry ("pics/colormap.pcx");
+	if (!e || !(raw = ReadEntry (e)) || !(pic = DecodePCX (raw, e->len, &w, &h, palette)))
+	{
+		fprintf (stderr, "pics/colormap.pcx not found: is %s a Quake II baseq2 folder?\n", gamedir);
+		return 1;
+	}
+	free (pic);
+	free (raw);
+
+	snprintf (path, sizeof(path), "%s/in/", workdir);
+	MakeDirs (path);
+	snprintf (path, sizeof(path), "%s/out/", workdir);
+	MakeDirs (path);
+	snprintf (path, sizeof(path), "%s/manifest.txt", workdir);
+	manifest = fopen (path, "w");
+	if (!manifest)
+	{
+		fprintf (stderr, "can't write %s\n", path);
+		return 1;
+	}
+
+	for (i = 0 ; i < numentries ; i++)
+	{
+		int		kind = Kind (entries[i].name, pics);
+		int		pad, pw, ph, x, y, hasalpha = 0;
+		byte	*rgba, *padded;
+
+		if (kind < 0)
+			continue;
+		OutputPath (path, sizeof(path), outdir, entries[i].name);
+		if (FileExists (path))
+		{
+			skipped++;
+			continue;
+		}
+		rgba = LoadOriginal (&entries[i], kind, &w, &h);
+		if (!rgba)
+		{
+			fprintf (stderr, "skipping %s: can't decode it\n", entries[i].name);
+			continue;
+		}
+		for (x = 0 ; x < w*h ; x++)
+			if (rgba[x*4+3] != 255)
+				hasalpha = 1;
+		if (hasalpha)
+			BleedColours (rgba, w, h);
+
+		// border: wrapped for tiling wall textures, clamped for the rest
+		pad = kind == K_WALL ? WALL_PAD : EDGE_PAD;
+		pw = w + 2*pad;
+		ph = h + 2*pad;
+		padded = malloc (pw * ph * 3);
+		for (y = 0 ; y < ph ; y++)
+			for (x = 0 ; x < pw ; x++)
+			{
+				int		sx = x - pad, sy = y - pad;
+				byte	*s, *d = padded + (y*pw + x)*3;
+
+				if (kind == K_WALL)
+				{
+					sx = ((sx % w) + w) % w;
+					sy = ((sy % h) + h) % h;
+				}
+				else
+				{
+					sx = sx < 0 ? 0 : sx >= w ? w - 1 : sx;
+					sy = sy < 0 ? 0 : sy >= h ? h - 1 : sy;
+				}
+				s = rgba + (sy*w + sx)*4;
+				d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+			}
+
+		WorkName (work, sizeof(work), entries[i].name);
+		snprintf (path, sizeof(path), "%s/in/%s.png", workdir, work);
+		if (!stbi_write_png (path, pw, ph, 3, padded, pw * 3))
+		{
+			fprintf (stderr, "can't write %s\n", path);
+			return 1;
+		}
+		fprintf (manifest, "%s %i %i %i %s\n", kindnames[kind], w, h, pad, entries[i].name);
+		n++;
+		free (padded);
+		free (rgba);
+	}
+	fclose (manifest);
+	printf ("%i images to upscale, %i already done\n", n, skipped);
+
+	// finish reads the originals again for their transparency
+	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
+	manifest = fopen (path, "w");
+	if (manifest)
+	{
+		fprintf (manifest, "%s\n", gamedir);
+		fclose (manifest);
+	}
+	return 0;
+}
+
+/* -------------------------------------------------------------- finish */
+
+static int Finish (const char *workdir, const char *outdir)
+{
+	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
+	FILE	*manifest, *f;
+	int		w, h, pad, done = 0, missing = 0;
+
+	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
+	f = fopen (path, "r");
+	if (!f || !fgets (gamedir, sizeof(gamedir), f))
+	{
+		fprintf (stderr, "%s missing: run export first\n", path);
+		return 1;
+	}
+	gamedir[strcspn (gamedir, "\r\n")] = 0;
+	fclose (f);
+	if (!OpenPaks (gamedir))
+		return 1;
+	{
+		entry_t *e = FindEntry ("pics/colormap.pcx");
+		byte	*raw, *pic;
+
+		if (!e || !(raw = ReadEntry (e)) || !(pic = DecodePCX (raw, e->len, &w, &h, palette)))
+			return 1;
+		free (pic);
+		free (raw);
+	}
+
+	snprintf (path, sizeof(path), "%s/manifest.txt", workdir);
+	manifest = fopen (path, "r");
+	if (!manifest)
+	{
+		fprintf (stderr, "%s missing: run export first\n", path);
+		return 1;
+	}
+	while (fgets (line, sizeof(line), manifest))
+	{
+		int		uw, uh, comp, k, x, y, ow, oh;
+		double	gain[3];
+		byte	*up, *orig, *final;
+		entry_t	*e;
+
+		if (sscanf (line, "%15s %d %d %d %255s", kind, &w, &h, &pad, name) != 5)
+			continue;
+		WorkName (work, sizeof(work), name);
+		snprintf (path, sizeof(path), "%s/out/%s.png", workdir, work);
+		up = stbi_load (path, &uw, &uh, &comp, 3);
+		if (!up)
+		{
+			missing++;
+			continue;
+		}
+		if (uw != (w + 2*pad) * SCALE || uh != (h + 2*pad) * SCALE)
+		{
+			fprintf (stderr, "%s: %ix%i, expected %ix%i: skipped\n", path, uw, uh,
+				(w + 2*pad) * SCALE, (h + 2*pad) * SCALE);
+			stbi_image_free (up);
+			continue;
+		}
+
+		// the original again, for its transparency
+		e = FindEntry (name);
+		for (k = 0 ; kindnames[k] && strcmp (kindnames[k], kind) ; k++)
+			;
+		orig = e ? LoadOriginal (e, k, &ow, &oh) : NULL;
+		if (!orig || ow != w || oh != h)
+		{
+			fprintf (stderr, "%s: original changed or missing: skipped\n", name);
+			free (orig);
+			stbi_image_free (up);
+			continue;
+		}
+
+		/*
+		Real-ESRGAN comes out a little darker than its input (10-15%,
+		more in channels with little in them), so scale each channel to
+		keep the original's mean over the opaque pixels.
+		*/
+		{
+			double	osum[3] = {0, 0, 0}, usum[3] = {0, 0, 0};
+			int		c;
+
+			for (y = 0 ; y < h*SCALE ; y++)
+				for (x = 0 ; x < w*SCALE ; x++)
+				{
+					byte	*o = orig + ((y / SCALE) * w + x / SCALE) * 4;
+					byte	*s = up + ((y + pad*SCALE) * uw + x + pad*SCALE) * 3;
+
+					if (!o[3])
+						continue;
+					for (c = 0 ; c < 3 ; c++)
+					{
+						osum[c] += o[c];
+						usum[c] += s[c];
+					}
+				}
+			for (c = 0 ; c < 3 ; c++)
+			{
+				gain[c] = usum[c] > 0 ? osum[c] / usum[c] : 1.0;
+				if (gain[c] < 0.5)
+					gain[c] = 0.5;
+				if (gain[c] > 2.0)
+					gain[c] = 2.0;
+			}
+		}
+
+		final = malloc (w*SCALE * h*SCALE * 4);
+		for (y = 0 ; y < h*SCALE ; y++)
+			for (x = 0 ; x < w*SCALE ; x++)
+			{
+				byte	*s = up + ((y + pad*SCALE) * uw + x + pad*SCALE) * 3;
+				byte	*d = final + (y * w*SCALE + x) * 4;
+				int		c;
+
+				for (c = 0 ; c < 3 ; c++)
+				{
+					int		v = (int)(s[c] * gain[c] + 0.5);
+					d[c] = v > 255 ? 255 : v;
+				}
+				// cut-outs stay as crisp as the original's
+				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
+			}
+
+		OutputPath (path, sizeof(path), outdir, name);
+		MakeDirs (path);
+		if (!stbi_write_png (path, w*SCALE, h*SCALE, 4, final, w*SCALE*4))
+			fprintf (stderr, "can't write %s\n", path);
+		else
+			done++;
+		free (final);
+		free (orig);
+		stbi_image_free (up);
+	}
+	fclose (manifest);
+	printf ("%i upscaled textures written to %s", done, outdir);
+	if (missing)
+		printf (", %i not upscaled yet", missing);
+	printf ("\n");
+	return missing ? 2 : 0;
+}
+
+
+/* ------------------------------------------------- widescreen console */
+
+#define WIDE_W		1024		// canvas for the inpainting model (16:9,
+#define WIDE_H		576			// multiples of 64 for Stable Diffusion 1.5)
+#define WIDE_OVERLAP	16		// mask reaches this far into the original
+#define WIDE_FEATHER	48		// seam blend width at full resolution
+
+// RGBA resize: area average when shrinking, bilinear when growing
+static byte *Resize (const byte *in, int iw, int ih, int ow, int oh)
+{
+	byte	*out = malloc (ow * oh * 4);
+	int		x, y, c;
+	double	sx = (double)iw / ow, sy = (double)ih / oh;
+
+	for (y = 0 ; y < oh ; y++)
+		for (x = 0 ; x < ow ; x++)
+		{
+			byte	*d = out + (y*ow + x)*4;
+
+			if (sx > 1 || sy > 1)
+			{
+				int		x0 = (int)(x * sx), x1 = (int)((x + 1) * sx);
+				int		y0 = (int)(y * sy), y1 = (int)((y + 1) * sy);
+				double	sum[4] = {0, 0, 0, 0};
+				int		n = 0, xx, yy;
+
+				if (x1 <= x0) x1 = x0 + 1;
+				if (y1 <= y0) y1 = y0 + 1;
+				if (x1 > iw) x1 = iw;
+				if (y1 > ih) y1 = ih;
+				for (yy = y0 ; yy < y1 ; yy++)
+					for (xx = x0 ; xx < x1 ; xx++, n++)
+						for (c = 0 ; c < 4 ; c++)
+							sum[c] += in[(yy*iw + xx)*4 + c];
+				for (c = 0 ; c < 4 ; c++)
+					d[c] = (byte)(sum[c] / n + 0.5);
+			}
+			else
+			{
+				double	fx = (x + 0.5) * sx - 0.5, fy = (y + 0.5) * sy - 0.5;
+				int		x0, y0, x1, y1;
+				double	ax, ay;
+
+				if (fx < 0) fx = 0;
+				if (fy < 0) fy = 0;
+				x0 = (int)fx; y0 = (int)fy;
+				x1 = x0 + 1 < iw ? x0 + 1 : iw - 1;
+				y1 = y0 + 1 < ih ? y0 + 1 : ih - 1;
+				ax = fx - x0; ay = fy - y0;
+				for (c = 0 ; c < 4 ; c++)
+				{
+					double	t = in[(y0*iw + x0)*4 + c] * (1 - ax) + in[(y0*iw + x1)*4 + c] * ax;
+					double	b = in[(y1*iw + x0)*4 + c] * (1 - ax) + in[(y1*iw + x1)*4 + c] * ax;
+					d[c] = (byte)(t * (1 - ay) + b * ay + 0.5);
+				}
+			}
+		}
+	return out;
+}
+
+static int WidePrep (const char *conback, const char *canvaspath, const char *maskpath)
+{
+	int		w, h, comp, x, y, cw, left;
+	byte	*pic, *mid, *canvas, *mask;
+
+	pic = stbi_load (conback, &w, &h, &comp, 4);
+	if (!pic)
+	{
+		fprintf (stderr, "can't load %s\n", conback);
+		return 1;
+	}
+	cw = WIDE_H * w / h;		// 768 for a 4:3 conback
+	left = (WIDE_W - cw) / 2;
+	mid = Resize (pic, w, h, cw, WIDE_H);
+	canvas = malloc (WIDE_W * WIDE_H * 3);
+	mask = malloc (WIDE_W * WIDE_H);
+	for (y = 0 ; y < WIDE_H ; y++)
+		for (x = 0 ; x < WIDE_W ; x++)
+		{
+			// mirror the picture into the strips so the model starts from
+			// its colours; the mask has it repainted
+			int		sx = x - left;
+			byte	*s, *d = canvas + (y*WIDE_W + x)*3;
+
+			if (sx < 0)
+				sx = -sx - 1;
+			if (sx >= cw)
+				sx = 2*cw - sx - 1;
+			if (sx < 0) sx = 0;
+			if (sx >= cw) sx = cw - 1;
+			s = mid + (y*cw + sx)*4;
+			d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+			mask[y*WIDE_W + x] = (x < left + WIDE_OVERLAP || x >= left + cw - WIDE_OVERLAP) ? 255 : 0;
+		}
+	if (!stbi_write_png (canvaspath, WIDE_W, WIDE_H, 3, canvas, WIDE_W*3)
+		|| !stbi_write_png (maskpath, WIDE_W, WIDE_H, 1, mask, WIDE_W))
+	{
+		fprintf (stderr, "can't write %s or %s\n", canvaspath, maskpath);
+		return 1;
+	}
+	printf ("%s: %ix%i canvas, %i px strips to fill\n", canvaspath, WIDE_W, WIDE_H, left + WIDE_OVERLAP);
+	return 0;
+}
+
+static int WideFinish (const char *filledpath, const char *conback, const char *outpath)
+{
+	int		fw, fh, w, h, comp, x, y, c, ow, left;
+	byte	*filled, *pic, *wide;
+
+	filled = stbi_load (filledpath, &fw, &fh, &comp, 4);
+	pic = stbi_load (conback, &w, &h, &comp, 4);
+	if (!filled || !pic)
+	{
+		fprintf (stderr, "can't load %s or %s\n", filledpath, conback);
+		return 1;
+	}
+	if (fw * 9 != fh * 16)
+		fprintf (stderr, "warning: %s is %ix%i, not 16:9\n", filledpath, fw, fh);
+	ow = (h * 16 / 9 + 3) & ~3;	// 16:9 at the conback's height, a multiple of 4
+	left = (ow - w) / 2;
+	wide = Resize (filled, fw, fh, ow, h);
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			// the original, fading into the generated strips at its edges
+			int		edge = x < w - 1 - x ? x : w - 1 - x;
+			double	a = edge >= WIDE_FEATHER ? 1.0 : (double)edge / WIDE_FEATHER;
+			byte	*s = pic + (y*w + x)*4, *d = wide + (y*ow + left + x)*4;
+
+			for (c = 0 ; c < 3 ; c++)
+				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
+		}
+	for (x = 0 ; x < ow * h ; x++)
+		wide[x*4 + 3] = 255;
+	MakeDirs (outpath);
+	if (!stbi_write_png (outpath, ow, h, 4, wide, ow*4))
+	{
+		fprintf (stderr, "can't write %s\n", outpath);
+		return 1;
+	}
+	printf ("%s: %ix%i\n", outpath, ow, h);
+	return 0;
+}
+
+int main (int argc, char **argv)
+{
+	if (argc >= 5 && !strcmp (argv[1], "export"))
+		return Export (argv[2], argv[3], argv[4], argc >= 6 && !strcmp (argv[5], "--pics"));
+	if (argc == 4 && !strcmp (argv[1], "finish"))
+		return Finish (argv[2], argv[3]);
+	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
+		return WidePrep (argv[2], argv[3], argv[4]);
+	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
+		return WideFinish (argv[2], argv[3], argv[4]);
+	fprintf (stderr,
+		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
+		"       q2texprep finish <workdir> <outdir>\n"
+		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
+		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
+	return 1;
+}

@@ -23,13 +23,14 @@ request is summarised under [Open pull requests](#open-pull-requests).
 6. [High-resolution UI](#high-resolution-ui)
 7. [Software renderer](#software-renderer)
 8. [Cinematics](#cinematics)
-9. [Sound](#sound)
-10. [Input and modern defaults](#input-and-modern-defaults)
-11. [New and changed cvars](#new-and-changed-cvars)
-12. [Open pull requests](#open-pull-requests)
-13. [Known limitations](#known-limitations)
-14. [History](#history)
-15. [Changelog](#changelog)
+9. [AI-upscaled textures](#ai-upscaled-textures)
+10. [Sound](#sound)
+11. [Input and modern defaults](#input-and-modern-defaults)
+12. [New and changed cvars](#new-and-changed-cvars)
+13. [Open pull requests](#open-pull-requests)
+14. [Known limitations](#known-limitations)
+15. [History](#history)
+16. [Changelog](#changelog)
 
 ## Roadmap at a glance
 
@@ -44,9 +45,10 @@ changes an item's state. In short:
   GL-like, multithreaded software renderer with a built-in profiler
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
   renderer switching in a game; faster true-colour particles and HUD, and no
-  more sprites hidden behind translucent edges (PRs #14, #15).
+  more sprites hidden behind translucent edges (PRs #14, #15); optional
+  AI-upscaled textures and a 16:9 console background (OpenGL, PR #6).
 * **In progress:** Vulkan renderer (PR #13); uncapped frame rate with one
-  vsync setting and an fps counter (PR #8); AI-upscaled textures (PR #6);
+  vsync setting and an fps counter (PR #8);
   full settings menus.
 * **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
   water reflections in every renderer; a SIMD pass on the software renderer),
@@ -372,6 +374,33 @@ leave out unchanged frames, and the previous picture stays up for them), are dra
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
+## AI-upscaled textures
+
+Two options in the OpenGL video menu, both off ("original") by default:
+
+* **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
+  skins, sprites.
+* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics. On
+  screens wider than 4:3 the console background is a 16:9 version
+  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
+  1.5 inpainting) around the original, so it isn't stretched; with the option
+  off the original stretched background is kept.
+
+When an option is on, each texture of that kind is replaced by
+`<mod>/upscaled/<original path>.png` if it exists (e.g.
+`baseq2/upscaled/textures/e1u1/floor1_1.png`); anything without one keeps the
+original. The replacements are made on your own PC from your own pak files only,
+with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
+with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
+stored in this repository. Tiling textures get a wrapped border while being
+upscaled so they stay seamless, each keeps the original's average colour, and cut-outs keep the original's crisp
+transparency. The engine keeps every texture's original size for texture
+coordinates and layout, so only the sharpness changes. GL textures may now be
+up to 4096 pixels (or the card's limit) instead of 256. Changing an option
+restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
+`stb_image`) is shared so the software and Vulkan renderers can use the same
+files; they don't yet.
+
 ## Sound
 
 * **Missing sound effects** (the root cause): id's portable C 8-bit mixer
@@ -442,6 +471,8 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
+| `r_upscaled` | 0 | OpenGL: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled_pics` | 0 | OpenGL: 1 = AI-upscaled menu, HUD and console pics |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
@@ -471,14 +502,6 @@ movement and strafe-jumping are unchanged (`cl_async 1`; 0 restores id's
 loop, and timedemos always use it). `vid_vsync` (0 off, 1 on, 2 adaptive)
 replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 
-### PR #6: AI-upscaled textures (draft)
-
-OpenGL video menu options **world graphics** (`r_upscaled`) and **menu and HUD
-art** (`r_upscaled_pics`), both off by default, load
-`<mod>/upscaled/<path>.png` made on your own PC from the original paks with
-`tools/upscale-textures` (Real-ESRGAN). Generated files are never committed.
-Software renderer support comes later.
-
 ## Known limitations
 
 * Windows builds are 32-bit only (for mod compatibility).
@@ -506,6 +529,7 @@ Software renderer support comes later.
 | PR #3 (v9 to v20) | true-colour, GL-like software renderer; multithreaded, CPU-topology-aware; main thread on the fastest core; built-in profiler |
 | PR #14 (v22) | true colour: translucent edges no longer hide sprites; tint pass only when tinted |
 | PR #15 | threaded true-colour particles, faster scaled HUD blits, `test_label` |
+| PR #6 | AI-upscaled textures (OpenGL) and an AI-extended 16:9 console background, made locally |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -528,7 +552,16 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 22:15 · isnotnullable (Opus 5.5) · merge of PR #17
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+  Optional AI-upscaled textures: two OpenGL video menu options (world
+  graphics; menu and HUD art), off by default, using replacements made locally
+  from the original paks with `tools/upscale-textures`, plus an AI-extended
+  16:9 console background.
+  - `pending` isnotnullable (Opus 5.5): upscale-textures.ps1: don't overwrite -Model with the SD model path
+  - `931ff28` isnotnullable (Opus 5.5): Widescreen console background painted by AI (16:9)
+  - `0dc3ba0` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
+  - `6ab14c0` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
+- **`6dd3f02`** · 2026-12-14 22:15 · isnotnullable (Opus 5.5) · merge of PR #17
   CI: the macOS build uploads its files again (retry when GitHub's artifact
   service times out), runs for `main` and on demand only, and a newer push
   cancels the older run of the same branch, so the macOS queue no longer

@@ -19,3 +19,8 @@ video/
 baseq2/
 *.o
 *.ssv
+
+# AI-upscaled textures and their work files (made from id's data: never commit)
+upscaled/
+upscale-textures-work/
+tools/upscale-textures/bin/
