@@ -18,6 +18,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 */
 #include "r_local.h"
+#include <math.h>
 
 vec3_t r_pright, r_pup, r_ppn;
 
@@ -536,6 +537,54 @@ void R_DrawParticle( void )
 	** render the appropriate pixels
 	*/
 	count = pix;
+
+	if (r_tc_frame)
+	{
+		// true colour: a round dot with soft edges, blended like GL's
+		// particle texture; the 8-bit frame gets the classic square
+		int			alpha = (level == PARTICLE_33) ? 85 : (level == PARTICLE_66) ? 170 : 256;
+		unsigned	src = tc_pal[color & 255];
+		int			j, half2 = pix * pix;	// (2r)^2, in quarter-pixel units below
+
+		for (j=0 ; j<pix ; j++, pz += d_zwidth, pdest += r_screenwidth)
+		{
+			for (i=0 ; i<pix ; i++)
+			{
+				int			dx, dy, d2, w, ofs;
+				unsigned	cur;
+				byte		out;
+
+				if (pz[i] > izi)
+					continue;
+				pz[i] = izi;
+				ofs = (pdest + i) - (byte *)d_viewbuffer;
+				cur = TC_CURRENT (ofs);
+
+				if (level == PARTICLE_33)
+					out = vid.alphamap[color + ((int)pdest[i]<<8)];
+				else if (level == PARTICLE_66)
+					out = vid.alphamap[(color<<8) + (int)pdest[i]];
+				else
+					out = color;
+				pdest[i] = out;
+
+				w = 256;
+				if (pix >= 3)
+				{
+					// distance from the centre, in half-pixel units
+					dx = 2*i + 1 - pix;
+					dy = 2*j + 1 - pix;
+					d2 = dx*dx + dy*dy;
+					if (d2 >= half2)
+						w = 0;
+					else if (d2 * 4 > half2)		// outer half of the radius fades out
+						w = (int)(256 * (1.0f - (sqrtf ((float)d2 / half2) - 0.5f) * 2.0f));
+				}
+				TC_PUT (ofs, TC_Lerp (cur, src, (alpha * w) >> 8), out);
+			}
+		}
+		return;
+	}
 
     switch (level) {
     case PARTICLE_33 :

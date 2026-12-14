@@ -114,6 +114,8 @@ LIGHT SAMPLING
 */
 
 vec3_t	pointcolor;
+vec3_t	pointrgb;		// the same, in colour (true-colour models)
+vec3_t	r_lightpoint_rgb;	// R_LightPoint's colour, dynamic lights included
 mplane_t		*lightplane;		// used as shadow plane
 vec3_t			lightspot;
 
@@ -194,6 +196,20 @@ int RecursiveLightPoint (mnode_t *node, vec3_t start, vec3_t end)
 
 		lightmap = surf->samples;
 		VectorCopy (vec3_origin, pointcolor);
+		VectorCopy (vec3_origin, pointrgb);
+		if (surf->samples_rgb)
+		{
+			byte *rgb = surf->samples_rgb + 3 * (dt * ((surf->extents[0]>>4)+1) + ds);
+			int size = ((surf->extents[0]>>4)+1) * ((surf->extents[1]>>4)+1);
+			for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255 ; maps++)
+			{
+				scales = r_newrefdef.lightstyles[surf->styles[maps]].rgb;
+				pointrgb[0] += rgb[0] * (1.0/255) * scales[0];
+				pointrgb[1] += rgb[1] * (1.0/255) * scales[1];
+				pointrgb[2] += rgb[2] * (1.0/255) * scales[2];
+				rgb += 3 * size;
+			}
+		}
 		if (lightmap)
 		{
 			lightmap += dt * ((surf->extents[0]>>4)+1) + ds;
@@ -246,10 +262,15 @@ void R_LightPoint (vec3_t p, vec3_t color)
 	if (r == -1)
 	{
 		VectorCopy (vec3_origin, color);
+		VectorCopy (vec3_origin, r_lightpoint_rgb);
 	}
 	else
 	{
 		VectorCopy (pointcolor, color);
+		if (r_worldmodel->lightdata_rgb && r > 0)
+			VectorCopy (pointrgb, r_lightpoint_rgb);
+		else
+			VectorCopy (pointcolor, r_lightpoint_rgb);
 	}
 
 	//
@@ -267,6 +288,7 @@ void R_LightPoint (vec3_t p, vec3_t color)
 		if (add > 0)
 		{
 			VectorMA (color, add, dl->color, color);
+			VectorMA (r_lightpoint_rgb, add, dl->color, r_lightpoint_rgb);
 		}
 	}
 }

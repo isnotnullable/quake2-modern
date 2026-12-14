@@ -744,6 +744,7 @@ Random fizzle fade rasterizer
 */
 void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -812,6 +813,68 @@ void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage)
 }
 
 
+
+/*
+================
+R_AliasTCColor
+
+True-colour lit, bilinear skin sample for the translucent model drawers
+(the opaque drawer has its own copy in R_AliasSpans_S).
+================
+*/
+static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int llight)
+{
+	const unsigned	*skin32 = r_aliasskin32;
+	const int		skinwidth = r_affinetridesc.skinwidth;
+	const int		skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	int				i0 = lptex - (const byte *)r_affinetridesc.pskin, i1, i2, i3, fac;
+	unsigned		c, r8, g8, b8, alpha;
+
+	if ((unsigned)i0 > (unsigned)skinlast)
+		i0 = i0 < 0 ? 0 : skinlast;
+	i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
+	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+	{
+		// transparent texels (index 255, alpha 0) are left out, as GL's
+		// blended skins do, so smoke and similar effects have no square edge
+		const unsigned	t[4] = { skin32[i0], skin32[i1], skin32[i2], skin32[i3] };
+		const int		fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF;
+		const int		w[4] = { (256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy };
+		unsigned		r = 0, g = 0, b = 0, sum = 0;
+		int				k;
+		for (k=0 ; k<4 ; k++)
+		{
+			int wk;
+			if (!(t[k] >> 24))
+				continue;
+			wk = w[k] >> 8;
+			r += ((t[k] >> 16) & 0xFF) * wk;
+			g += ((t[k] >> 8) & 0xFF) * wk;
+			b += (t[k] & 0xFF) * wk;
+			sum += wk;
+		}
+		if (!sum)
+			return 0;		// alpha 0: fully transparent here
+		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
+		alpha = sum > 255 ? 255 : sum;
+	}
+	if (tc_fullbright[*lptex])
+	{
+		r8 = (c >> 16) & 0xFF;
+		g8 = (c >> 8) & 0xFF;
+		b8 = c & 0xFF;
+	}
+	else
+	{
+		fac = tc_fac[(llight >> 4) & 1023];
+		r8 = (((c >> 16) & 0xFF) * ((fac * r_aliastint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+	}
+	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
+}
+
 /*
 ================
 R_PolysetDrawSpans8
@@ -819,6 +882,7 @@ R_PolysetDrawSpans8
 */
 void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -858,7 +922,15 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 				{
 					int temp = vid.colormap[*lptex + ( llight & 0xFF00 )];
 
-					*lpdest = vid.alphamap[temp+ *lpdest*256];
+					if (r_tc_frame && r_aliasskin32)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[temp+ *lpdest*256];
+						{ unsigned c = R_AliasTCColor (lptex, lsfrac, ltfrac, llight); TC_PUT (ofs, TC_Lerp (cur, c, (r_alias_tcalpha * ((c >> 24) + 1)) >> 8), *lpdest); }
+					}
+					else
+						*lpdest = vid.alphamap[temp+ *lpdest*256];
 				}
 				lpdest++;
 				lzi += r_zistepx;
@@ -883,6 +955,7 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	int		lzi;
@@ -913,7 +986,15 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 			{
 				if ((lzi >> 16) >= *lpz)
 				{
-					*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
+					if (r_tc_frame)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], r_alias_tcalpha), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
 				}
 				lpdest++;
 				lzi += r_zistepx;
@@ -927,6 +1008,7 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -966,7 +1048,15 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 				{
 					int temp = vid.colormap[*lptex + ( llight & 0xFF00 )];
 
-					*lpdest = vid.alphamap[temp*256 + *lpdest];
+					if (r_tc_frame && r_aliasskin32)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[temp*256 + *lpdest];
+						{ unsigned c = R_AliasTCColor (lptex, lsfrac, ltfrac, llight); TC_PUT (ofs, TC_Lerp (cur, c, (r_alias_tcalpha * ((c >> 24) + 1)) >> 8), *lpdest); }
+					}
+					else
+						*lpdest = vid.alphamap[temp*256 + *lpdest];
 					*lpz = lzi >> 16;
 				}
 				lpdest++;
@@ -992,6 +1082,7 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	int		lzi;
@@ -1022,7 +1113,15 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 			{
 				if ((lzi >> 16) >= *lpz)
 				{
-					*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
+					if (r_tc_frame)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], r_alias_tcalpha), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
 				}
 				lpdest++;
 				lzi += r_zistepx;
@@ -1035,18 +1134,55 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 }
 
 #if !id386
-void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+/*
+================
+Opaque alias spans, deferred and multithreaded
+
+Every call queues the triangle's span packages together with the state the
+drawer needs (aliasspanstate_t).  R_FlushAliasJobs replays the queue in
+order on all threads, each drawing only the scanlines in its band, so the
+z-buffer test sees exactly the same order of writes per pixel as before.
+Any other kind of drawing (translucent models, sprites, beams, particles)
+flushes the queue first.
+================
+*/
+typedef struct
+{
+	int				aspancount, errorterm, erroradjustup, erroradjustdown;
+	int				countextrastep, ubasestep;
+	int				zistepx, lstepx, ststepxwhole, sstepxfrac, tstepxfrac;
+	int				skinwidth, skinlast;
+	int				irmode;
+	const byte		*skin8;
+	const unsigned	*skin32;
+	int				first;		// index of its first span package
+	int				row0;		// screen row of the first package
+	int				rows;		// number of packages
+	int				tint[3];	// light hue, 256 = white
+} aliasspanstate_t;
+
+static aliasspanstate_t	*aliasjobs;
+static int				num_aliasjobs, max_aliasjobs;
+static spanpackage_t	*aliaspkgs;
+static int				num_aliaspkgs, max_aliaspkgs;
+
+static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpackage, int v0, int v1)
 {
 	int		lcount;
-	// hoisted out of the per-pixel loop: the IR goggles test used to be
-	// evaluated for every pixel, and the colormap pointer and step values
-	// were re-read from globals after every store
 	const byte	*colormap = (const byte *)vid.colormap;
-	const int	irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
-	const int	zistepx = r_zistepx, lstepx = r_lstepx;
-	const int	ststepxwhole = a_ststepxwhole;
-	const int	sstepxfrac = a_sstepxfrac, tstepxfrac = a_tstepxfrac;
-	const int	skinwidth = r_affinetridesc.skinwidth;
+	const int	irmode = st->irmode;
+	const int	zistepx = st->zistepx, lstepx = st->lstepx;
+	const int	ststepxwhole = st->ststepxwhole;
+	const int	sstepxfrac = st->sstepxfrac, tstepxfrac = st->tstepxfrac;
+	const int	skinwidth = st->skinwidth;
+	const unsigned	*skin32 = st->skin32;
+	const byte		*skin8 = st->skin8;
+	const int		skinlast = st->skinlast;
+	const unsigned	tag = tc_tag << 24;
+	int			d_aspancount = st->aspancount, errorterm = st->errorterm;
+	const int	erroradjustup = st->erroradjustup, erroradjustdown = st->erroradjustdown;
+	const int	d_countextrastep = st->countextrastep, ubasestep = st->ubasestep;
+	int			row = st->row0;
 
 	do
 	{
@@ -1063,7 +1199,7 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 			d_aspancount += ubasestep;
 		}
 
-		if (lcount)
+		if (lcount && row >= v0 && row < v1)
 		{
 			int		lsfrac, ltfrac;
 			byte	*lpdest;
@@ -1091,6 +1227,46 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 						*lpdest = colormap[*lptex + (llight & 0xFF00)];
 //PGM
 					*lpz = lzi >> 16;
+
+					if (skin32)
+					{
+						int			i0 = lptex - skin8, i1, i2, i3, fx, fy, fac;
+						int			ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g, r8, g8, b8;
+
+						if ((unsigned)i0 > (unsigned)skinlast)
+							i0 = i0 < 0 ? 0 : skinlast;
+						i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
+						i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+						i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+						fx = (lsfrac >> 8) & 0xFF;
+						fy = (ltfrac >> 8) & 0xFF;
+						c00 = skin32[i0];	c01 = skin32[i1];
+						c10 = skin32[i2];	c11 = skin32[i3];
+						rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+						g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+						rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+						g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+						rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
+						g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+
+						if (tc_fullbright[*lptex])
+						{
+							r8 = rb >> 16;
+							g8 = g >> 8;
+							b8 = rb & 0xFF;
+						}
+						else
+						{
+							fac = tc_fac[(llight >> 4) & 1023];
+							r8 = ((rb >> 16) * ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+							g8 = ((g >> 8) * ((fac * st->tint[1]) >> 8)) >> 8;		if (g8 > 255) g8 = 255;
+							b8 = ((rb & 0xFF) * ((fac * st->tint[2]) >> 8)) >> 8;	if (b8 > 255) b8 = 255;
+						}
+
+						tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;
+						tc_index8[ofs] = *lpdest;
+					}
 				}
 				lpdest++;
 				lzi += zistepx;
@@ -1110,7 +1286,85 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 		}
 
 		pspanpackage++;
+		if (++row >= v1)
+			break;		// the rest belong to later bands
 	} while (pspanpackage->count != -999999);
+}
+
+static void R_AliasBand (int band, void *arg)
+{
+	int nbands = (int)(size_t)arg;
+	int v0 = vid.height * band / nbands;
+	int v1 = vid.height * (band + 1) / nbands;
+	int i;
+
+	for (i=0 ; i<num_aliasjobs ; i++)
+		if (aliasjobs[i].row0 < v1 && aliasjobs[i].row0 + aliasjobs[i].rows > v0)
+			R_AliasSpans_S (&aliasjobs[i], aliaspkgs + aliasjobs[i].first, v0, v1);
+}
+
+void R_FlushAliasJobs (void)
+{
+	if (!num_aliasjobs)
+		return;
+	R_RunJobs (R_AliasBand, r_numthreads * 4, (void *)(size_t)(r_numthreads * 4));
+	num_aliasjobs = 0;
+	num_aliaspkgs = 0;
+}
+
+void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+{
+	aliasspanstate_t	st;
+	int					n;
+
+	st.aspancount = d_aspancount;
+	st.errorterm = errorterm;
+	st.erroradjustup = erroradjustup;
+	st.erroradjustdown = erroradjustdown;
+	st.countextrastep = d_countextrastep;
+	st.ubasestep = ubasestep;
+	st.zistepx = r_zistepx;
+	st.lstepx = r_lstepx;
+	st.ststepxwhole = a_ststepxwhole;
+	st.sstepxfrac = a_sstepxfrac;
+	st.tstepxfrac = a_tstepxfrac;
+	st.skinwidth = r_affinetridesc.skinwidth;
+	st.skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	st.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
+	st.skin8 = (const byte *)r_affinetridesc.pskin;
+	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
+	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
+	st.tint[0] = r_aliastint[0];
+	st.tint[1] = r_aliastint[1];
+	st.tint[2] = r_aliastint[2];
+
+	if (r_numthreads <= 1)
+	{
+		st.first = 0;
+		R_AliasSpans_S (&st, pspanpackage, 0, 0x7FFFFFFF);
+		return;
+	}
+
+	// copy the packages, sentinel included
+	for (n=0 ; pspanpackage[n].count != -999999 ; n++)
+		;
+	n++;
+	if (num_aliaspkgs + n > max_aliaspkgs)
+	{
+		max_aliaspkgs = (num_aliaspkgs + n) * 2;
+		aliaspkgs = realloc (aliaspkgs, max_aliaspkgs * sizeof(*aliaspkgs));
+	}
+	memcpy (aliaspkgs + num_aliaspkgs, pspanpackage, n * sizeof(*aliaspkgs));
+	st.first = num_aliaspkgs;
+	st.rows = n - 1;
+	num_aliaspkgs += n;
+
+	if (num_aliasjobs == max_aliasjobs)
+	{
+		max_aliasjobs = max_aliasjobs ? max_aliasjobs * 2 : 4096;
+		aliasjobs = realloc (aliasjobs, max_aliasjobs * sizeof(*aliasjobs));
+	}
+	aliasjobs[num_aliasjobs++] = st;
 }
 #endif
 

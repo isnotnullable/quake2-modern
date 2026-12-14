@@ -171,6 +171,7 @@ static qboolean SWimp_InitGraphics( int fsmode )
 
 	vid.buffer = sws.buffer;
 	vid.rowbytes = vid.width;
+	sw_tc_supported = 1;	// SWimp_EndFrame composes the 32-bit frame
 
 	sw_cinematic_hook = SWimp_CinematicHook;
 	sw_cinematic_rgba_hook = SWimp_CinematicRGBAHook;
@@ -501,7 +502,11 @@ void SWimp_EndFrame( void )
 
 	if ( SDL_LockTexture( sws.frame, NULL, ( void ** ) &pixels, &pitch ) )
 	{
-		if ( pitch == vid.width * 4 )
+		// true-colour frames (sw_texfilter 1), or the plain 8->32 expansion
+		// across the render threads
+		if ( R_ComposeFrame32( ( unsigned * ) pixels, pitch / 4, sws.pal32 ) )
+			;
+		else if ( pitch == vid.width * 4 )
 			SWimp_Convert8to32( sws.buffer, ( Uint32 * ) pixels, vid.width * vid.height );
 		else
 		{
