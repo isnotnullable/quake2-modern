@@ -429,6 +429,8 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Roadmap: the emulator library is named bridge32.
+- **`ca8b8c8`** · 2026-12-14 · isnotnullable (Opus 5.5)
   Roadmap backlog: 64-bit Windows build with a 32-bit mod compatibility layer
   (embedded x86-32 emulator as a separate, permissively licensed library).
 - **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12

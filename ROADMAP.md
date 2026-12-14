@@ -108,7 +108,8 @@ All rendering work comes first, then the other features.
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
   API calls are thunked across the 32/64-bit boundary.
-  - The emulator is a separate, reusable library in its own repository, under
+  - The emulator is **bridge32**: a separate, reusable library in its own
+    repository (`bridge32`), under
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
   - Until this lands, the Windows build stays 32-bit so every existing mod works.
