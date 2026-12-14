@@ -555,7 +555,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #21
   AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
   background and the original's text, digits and outlines are drawn with
   the pixel-exact Scale4x, so nothing falls back to the plain original.
