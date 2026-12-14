@@ -264,7 +264,9 @@ What it changes:
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
 * **Sprites, beams, particles:** explosions, flares and beams are filtered;
-  particles are round, soft-edged dots like GL's.
+  particles are round, soft-edged dots like GL's. As in GL, particles and
+  translucent models don't write depth, so their transparent edges never hide
+  sprites or particles behind them.
 * **Water, lava, slime, windows:** filtered and, where translucent, blended in
   32 bits.
 * **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the

@@ -1057,7 +1057,11 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 					}
 					else
 						*lpdest = vid.alphamap[temp*256 + *lpdest];
-					*lpz = lzi >> 16;
+					// true colour draws translucent models like GL (no depth
+					// write), so their transparent texels can't hide what is
+					// drawn behind them later (sprites, particles)
+					if (!r_tc_frame)
+						*lpz = lzi >> 16;
 				}
 				lpdest++;
 				lzi += r_zistepx;
