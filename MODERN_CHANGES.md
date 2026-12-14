@@ -74,12 +74,12 @@ Ground rules for everything below:
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
+- Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
@@ -88,13 +88,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-#### PR #8: uncapped frame rate
-
-Frames are drawn at `vid_maxfps` (-1 = monitor refresh, the default; 0 = no
-limit; N = custom) while moves still go to the server at id's `cl_maxfps`, so
-movement and strafe-jumping are unchanged (`cl_async 1`; 0 restores id's
-loop, and timedemos always use it). `vid_vsync` (0 off, 1 on, 2 adaptive)
-replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
+None right now.
 
 ## Plan
 
@@ -309,12 +303,30 @@ tree but are no longer built.
 * **Software renderer:** renders at `sw_mode` and the GPU scales the frame to the
   window with nearest-neighbour filtering, so it stays pixel-sharp.
   `sw_keepaspect 1` (default) adds letterbox/pillarbox bars; 0 stretches.
-  `sw_vsync 1` turns on vsync for the software present.
 * **OpenGL renderer:** borderless always renders at the monitor's native
-  resolution. Vsync is `gl_swapinterval`.
+  resolution.
 * The window only minimizes on focus loss in exclusive mode.
 * The Windows build is DPI-aware, so display scaling (125%, 150%) does not blur
   the window or misreport the desktop size.
+* **Vsync** is one setting for both renderers, `vid_vsync`: 0 off (default),
+  1 on, 2 adaptive (tears only when a frame is late; on where the driver
+  lacks it). It replaces `sw_vsync` and id's `gl_swapinterval`.
+
+### Frame rate
+
+id's client drew one frame per move it sent to the server, at most
+`cl_maxfps` (90) a second. Now the two are separate (`cl_async 1`, default):
+
+* Moves still go to the server at `cl_maxfps`, built exactly as before, so
+  movement, jumping and strafe-jumping behave as they always did, and the
+  server still runs at 10 frames a second.
+* Frames are drawn at `vid_maxfps`: -1 the monitor's refresh rate (default),
+  0 no limit, or a number. Between moves the view turns every frame (mouse
+  and keys) and your own movement is predicted with the move so far, so
+  high refresh rates are smooth; other entities are interpolated as before.
+* `cl_async 0` gives id's behaviour back. Timedemos always use it, so their
+  results compare with the original.
+* `scr_showfps 1` shows the frame rate in the top right corner.
 
 ### Widescreen modes
 
@@ -553,7 +565,8 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   validation layer reports no errors. On the owner's GTX 1080 Ti (Windows,
   NVIDIA driver, Vulkan 1.3) it loads, runs and looks the same as OpenGL.
   Not yet checked: classic `.cin` cinematics (the test data has none).
-* `gl_swapinterval` works as in OpenGL: 1 is vsync (FIFO), 0 is uncapped
+* Vsync is `vid_vsync`, as in the other renderers: 1 is vsync (FIFO), 2 is
+  adaptive (FIFO relaxed where the driver has it), 0 is uncapped
   (IMMEDIATE, or MAILBOX with a spare image if the driver has no
   IMMEDIATE). The first 1080 Ti test used MAILBOX and was held to exactly
   twice the refresh rate (120 fps in timedemo against 903 for OpenGL).
@@ -714,7 +727,11 @@ All are saved to `config.cfg` unless noted.
 | `sw_mode` / `gl_mode` | 25 with modern defaults | modes 10 to 25 and -1 added (see [Widescreen modes](#widescreen-modes)) |
 | `r_customwidth`, `r_customheight` | 1920, 1080 | size for mode -1 |
 | `sw_keepaspect` | 1 | software: bars instead of stretching when scaling |
-| `sw_vsync` | 0 | software: vsync on present |
+| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (both renderers) |
+| `vid_maxfps` | -1 | frames drawn per second: -1 monitor refresh, 0 no limit, N |
+| `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
+| `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
+| `scr_showfps` | 0 | frame rate counter |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
@@ -779,6 +796,7 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 | PR #23 | software true colour: glass unlit, like GL |
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 | PR #25 | 16:9 console background step back to GPU sampling |
+| PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -801,7 +819,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #8
+  Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, none or
+  a number) while moves still go to the server at id's rate, so movement
+  physics are unchanged. One `vid_vsync` setting for all three renderers
+  (Vulkan's adaptive mode is FIFO relaxed); `scr_showfps` counter.
+  - `a450c75` isnotnullable (Opus 5.5): Uncapped frame rate: draw rate separate from the move rate
+  - `f99ca0a` isnotnullable (Opus 5.5): README: 3.21 base, uncapped frame rate, sound device
+  - `9a38ea4` isnotnullable (Opus 5.5): Changelog entry for PR #8
+  - `101c372` isnotnullable (Opus 5.5): Merge main into uncapped-fps
+  - `c2f3585` isnotnullable (Opus 5.5): Merge main into uncapped-fps (ROADMAP.md folded into this file)
+- **`c454a6b`** · 2026-12-14 · isnotnullable (Opus 5.5)
   Changelog: PR #13 merge hash filled in.
 - **`b9f91b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #13
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene

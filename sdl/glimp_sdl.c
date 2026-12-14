@@ -74,8 +74,12 @@ void GLimp_Shutdown( void )
 */
 void GLimp_SetSwapInterval( int interval )
 {
-	if ( glw_context )
-		SDL_GL_SetSwapInterval( interval );
+	// vid_vsync: 0 off, 1 on, 2 adaptive (falls back to on)
+	if ( !glw_context )
+		return;
+	if ( interval == 2 && SDL_GL_SetSwapInterval( -1 ) )
+		return;
+	SDL_GL_SetSwapInterval( interval ? 1 : 0 );
 }
 
 /*
@@ -159,7 +163,7 @@ rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen_
 
 	gl_state.fullscreen = ( fullscreen == VIDFS_EXCLUSIVE );
 
-	SDL_GL_SetSwapInterval( ( int ) gl_swapinterval->value );
+	GLimp_SetSwapInterval( ( int ) gl_swapinterval->value );
 	gl_swapinterval->modified = false;
 
 	// the real size: an exclusive mode may differ from the one asked for,

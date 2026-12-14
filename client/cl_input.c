@@ -214,6 +214,49 @@ float CL_KeyState (kbutton_t *key)
 	return val;
 }
 
+/*
+===============
+CL_KeyStatePeek
+
+CL_KeyState without consuming anything: the fraction of the move so far
+that the key was down.  Used for the in-progress move drawn between
+packets.
+===============
+*/
+static float CL_KeyStatePeek (kbutton_t *key)
+{
+	int		msec, frame;
+	float	val;
+
+	msec = key->msec;
+	if (key->state & 1)
+		msec += sys_frame_time - key->downtime;
+
+	frame = sys_frame_time - old_sys_frame_time;
+	if (frame < 1)
+		return (key->state & 1) ? 1 : 0;
+
+	val = (float)msec / frame;
+	if (val < 0)
+		val = 0;
+	if (val > 1)
+		val = 1;
+	return val;
+}
+
+/*
+===============
+CL_KeyDownNow
+
+1 while the key is held.  Turning at render rate integrates this over
+each frame's real time instead of using CL_KeyState's per-move fraction.
+===============
+*/
+static float CL_KeyDownNow (kbutton_t *key)
+{
+	return (key->state & 1) ? 1 : 0;
+}
+
 
 
 
@@ -231,6 +274,8 @@ cvar_t	*cl_run;
 cvar_t	*cl_anglespeedkey;
 
 
+static void CL_TurnKeys (float speed);
+
 /*
 ================
 CL_AdjustAngles
@@ -247,20 +292,37 @@ void CL_AdjustAngles (void)
 		speed = cls.frametime * cl_anglespeedkey->value;
 	else
 		speed = cls.frametime;
+	CL_TurnKeys (speed);
+}
+
+/*
+================
+CL_TurnKeys
+
+Keyboard turning by "speed" seconds' worth.  id's path (CL_AdjustAngles)
+uses CL_KeyState, which also consumes the keys' down time; the
+render-rate path passes CL_KeyDownNow, which leaves it alone.
+================
+*/
+static float (*turn_keystate) (kbutton_t *key) = CL_KeyState;
+
+static void CL_TurnKeys (float speed)
+{
+	float	up, down;
 
 	if (!(in_strafe.state & 1))
 	{
-		cl.viewangles[YAW] -= speed*cl_yawspeed->value*CL_KeyState (&in_right);
-		cl.viewangles[YAW] += speed*cl_yawspeed->value*CL_KeyState (&in_left);
+		cl.viewangles[YAW] -= speed*cl_yawspeed->value*turn_keystate (&in_right);
+		cl.viewangles[YAW] += speed*cl_yawspeed->value*turn_keystate (&in_left);
 	}
 	if (in_klook.state & 1)
 	{
-		cl.viewangles[PITCH] -= speed*cl_pitchspeed->value * CL_KeyState (&in_forward);
-		cl.viewangles[PITCH] += speed*cl_pitchspeed->value * CL_KeyState (&in_back);
+		cl.viewangles[PITCH] -= speed*cl_pitchspeed->value * turn_keystate (&in_forward);
+		cl.viewangles[PITCH] += speed*cl_pitchspeed->value * turn_keystate (&in_back);
 	}
 	
-	up = CL_KeyState (&in_lookup);
-	down = CL_KeyState(&in_lookdown);
+	up = turn_keystate (&in_lookup);
+	down = turn_keystate (&in_lookdown);
 	
 	cl.viewangles[PITCH] -= speed*cl_pitchspeed->value * up;
 	cl.viewangles[PITCH] += speed*cl_pitchspeed->value * down;
@@ -273,29 +335,60 @@ CL_BaseMove
 Send the intended movement message to the server
 ================
 */
+static void CL_MoveKeys (usercmd_t *cmd, float (*keystate) (kbutton_t *key));
+
 void CL_BaseMove (usercmd_t *cmd)
 {	
-	CL_AdjustAngles ();
-	
+	if (!cl_async->value)
+		CL_AdjustAngles ();
+	else
+	{	// turning was already applied by CL_AsyncAngles; just consume
+		// the turn keys' time as id's code would have
+		if (!(in_strafe.state & 1))
+		{
+			CL_KeyState (&in_right);
+			CL_KeyState (&in_left);
+		}
+		CL_KeyState (&in_lookup);
+		CL_KeyState (&in_lookdown);
+		if (in_klook.state & 1)
+		{
+			CL_KeyState (&in_forward);
+			CL_KeyState (&in_back);
+		}
+	}
+
+	CL_MoveKeys (cmd, CL_KeyState);
+}
+
+/*
+================
+CL_MoveKeys
+
+The keyboard part of a move (id's CL_BaseMove after the turning)
+================
+*/
+static void CL_MoveKeys (usercmd_t *cmd, float (*keystate) (kbutton_t *key))
+{
 	memset (cmd, 0, sizeof(*cmd));
 	
 	VectorCopy (cl.viewangles, cmd->angles);
 	if (in_strafe.state & 1)
 	{
-		cmd->sidemove += cl_sidespeed->value * CL_KeyState (&in_right);
-		cmd->sidemove -= cl_sidespeed->value * CL_KeyState (&in_left);
+		cmd->sidemove += cl_sidespeed->value * keystate (&in_right);
+		cmd->sidemove -= cl_sidespeed->value * keystate (&in_left);
 	}
 
-	cmd->sidemove += cl_sidespeed->value * CL_KeyState (&in_moveright);
-	cmd->sidemove -= cl_sidespeed->value * CL_KeyState (&in_moveleft);
+	cmd->sidemove += cl_sidespeed->value * keystate (&in_moveright);
+	cmd->sidemove -= cl_sidespeed->value * keystate (&in_moveleft);
 
-	cmd->upmove += cl_upspeed->value * CL_KeyState (&in_up);
-	cmd->upmove -= cl_upspeed->value * CL_KeyState (&in_down);
+	cmd->upmove += cl_upspeed->value * keystate (&in_up);
+	cmd->upmove -= cl_upspeed->value * keystate (&in_down);
 
 	if (! (in_klook.state & 1) )
 	{	
-		cmd->forwardmove += cl_forwardspeed->value * CL_KeyState (&in_forward);
-		cmd->forwardmove -= cl_forwardspeed->value * CL_KeyState (&in_back);
+		cmd->forwardmove += cl_forwardspeed->value * keystate (&in_forward);
+		cmd->forwardmove -= cl_forwardspeed->value * keystate (&in_back);
 	}	
 
 //
@@ -371,6 +464,87 @@ void CL_FinishMove (usercmd_t *cmd)
 
 /*
 =================
+CL_AsyncAngles
+
+cl_async 1: the view turns every rendered frame, not only when a move is
+sent.  Keyboard turning by the real time since the last call; the mouse
+is read now, its turning applied at once and any movement it gives (mouse
+strafe, freelook off) kept for the next move.
+=================
+*/
+static vec3_t	pending_move;	// forward, side, up from the mouse
+qboolean		cl_partialcmd;
+
+void CL_AsyncAngles (void)
+{
+	static unsigned long long	last;
+	unsigned long long			now;
+	float						dt, speed;
+	usercmd_t					mouse;
+
+	now = Sys_Microseconds ();
+	dt = last ? (now - last) * 0.000001f : 0;
+	last = now;
+	if (dt > 0.2f)
+		dt = 0.2f;
+
+	speed = dt;
+	if (in_speed.state & 1)
+		speed *= cl_anglespeedkey->value;
+	turn_keystate = CL_KeyDownNow;
+	CL_TurnKeys (speed);
+	turn_keystate = CL_KeyState;
+
+	memset (&mouse, 0, sizeof(mouse));
+	IN_Move (&mouse);
+	pending_move[0] += mouse.forwardmove;
+	pending_move[1] += mouse.sidemove;
+	pending_move[2] += mouse.upmove;
+}
+
+/*
+=================
+CL_RefreshCmd
+
+cl_async 1, a frame that is drawn but sends nothing: build the move so far
+(msec since the last sent move) in the slot the next move will use, so
+prediction can draw the player where they are now.  Nothing is consumed:
+the real move is built from scratch when it is sent, exactly as id did.
+=================
+*/
+void CL_RefreshCmd (int msec)
+{
+	usercmd_t	*cmd;
+	int			i;
+
+	cmd = &cl.cmds[cls.netchan.outgoing_sequence & (CMD_BACKUP-1)];
+
+	CL_MoveKeys (cmd, CL_KeyStatePeek);
+	cmd->forwardmove += pending_move[0];
+	cmd->sidemove += pending_move[1];
+	cmd->upmove += pending_move[2];
+
+	if (in_attack.state & 3)
+		cmd->buttons |= BUTTON_ATTACK;
+	if (in_use.state & 3)
+		cmd->buttons |= BUTTON_USE;
+	if (anykeydown && cls.key_dest == key_game)
+		cmd->buttons |= BUTTON_ANY;
+
+	if (msec > 250)
+		msec = 100;
+	cmd->msec = msec;
+
+	CL_ClampPitch ();
+	for (i=0 ; i<3 ; i++)
+		cmd->angles[i] = ANGLE2SHORT(cl.viewangles[i]);
+	cmd->lightlevel = (byte)cl_lightlevel->value;
+
+	cl_partialcmd = true;
+}
+
+/*
+=================
 CL_CreateCmd
 =================
 */
@@ -384,11 +558,22 @@ usercmd_t CL_CreateCmd (void)
 	if (frame_msec > 200)
 		frame_msec = 200;
 	
+	if (cl_async->value)
+		CL_AsyncAngles ();	// turning and mouse up to now
+
 	// get basic movement from keyboard
 	CL_BaseMove (&cmd);
 
 	// allow mice or other external controllers to add to the move
-	IN_Move (&cmd);
+	if (!cl_async->value)
+		IN_Move (&cmd);
+	else
+	{	// the mouse was read by CL_AsyncAngles; add the movement part
+		cmd.forwardmove += pending_move[0];
+		cmd.sidemove += pending_move[1];
+		cmd.upmove += pending_move[2];
+		VectorClear (pending_move);
+	}
 
 	CL_FinishMove (&cmd);
 
@@ -473,6 +658,7 @@ void CL_SendCmd (void)
 	cl.cmd_time[i] = cls.realtime;	// for netgraph ping calculation
 
 	*cmd = CL_CreateCmd ();
+	cl_partialcmd = false;
 
 	cl.cmd = *cmd;
 

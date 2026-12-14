@@ -1411,7 +1411,14 @@ static qboolean VK_CreateSwapchain( void )
 	// IMMEDIATE.  MAILBOX is the fallback; NVIDIA's Windows driver releases
 	// a replaced mailbox image only at the next vblank, which capped the
 	// frame rate at twice the refresh rate.
-	if ( vk.swapinterval == 0 )
+	// vid_vsync 2 is adaptive vsync: FIFO_RELAXED tears only a late frame
+	if ( vk.swapinterval == 2 )
+	{
+		for ( i = 0; i < nmodes; i++ )
+			if ( modes[i] == VK_PRESENT_MODE_FIFO_RELAXED_KHR )
+				mode = modes[i];
+	}
+	else if ( vk.swapinterval == 0 )
 	{
 		for ( i = 0; i < nmodes; i++ )
 			if ( modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR )
@@ -1481,6 +1488,7 @@ static qboolean VK_CreateSwapchain( void )
 
 	ri.Con_Printf( PRINT_ALL, "...swapchain %ux%u, %u images, %s\n", vk.swapextent.width, vk.swapextent.height,
 		vk.numswapimages, mode == VK_PRESENT_MODE_FIFO_KHR ? "vsync" :
+		mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR ? "adaptive vsync" :
 		mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : "immediate" );
 	vk.recreate_swapchain = false;
 	return true;

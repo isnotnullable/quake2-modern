@@ -254,6 +254,12 @@ extern	cvar_t	*cl_add_lights;
 extern	cvar_t	*cl_add_particles;
 extern	cvar_t	*cl_add_entities;
 extern	cvar_t	*cl_predict;
+extern	cvar_t	*cl_async;		// 1 = render rate independent of the packet rate
+extern	cvar_t	*vid_maxfps;	// render limit: -1 monitor refresh, 0 none, N fps
+
+extern	qboolean	cl_partialcmd;	// cl.cmds[outgoing_sequence] holds the move so far
+void	CL_RefreshCmd (int msec);
+void	CL_AsyncAngles (void);
 extern	cvar_t	*cl_footsteps;
 extern	cvar_t	*cl_noskins;
 extern	cvar_t	*cl_autoskins;

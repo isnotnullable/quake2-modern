@@ -304,6 +304,19 @@ void Sys_ConsoleOutput (char *string)
 
 /*
 ================
+Sys_Microseconds
+
+High-resolution time for frame pacing (the game clock stays in
+milliseconds).
+================
+*/
+unsigned long long Sys_Microseconds (void)
+{
+	return SDL_GetTicksNS () / 1000;
+}
+
+/*
+================
 Sys_SendKeyEvents
 
 Send Key_Event calls
