@@ -419,69 +419,72 @@ yet, so write `pending`. The next change to this file replaces `pending` with
 the real hash (for a pull request, the merge commit's).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
-model; plain `isnotnullable` is a manual change by the owner. Exceptions: the
-merges of PRs #1, #2, #4, #5, #7 and #9 were made by AI sessions through
-GitHub's merge button, which signs them as plain `isnotnullable` and stamps
-them in UTC−5. From now on pull requests are merged locally with
-`git merge --no-ff`, authored `isnotnullable (<model> <version>)`, in UTC.
+model; plain `isnotnullable` is a manual change by the owner. Pull requests
+are merged locally with `git merge --no-ff`, authored
+`isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
+#5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
+they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
-  Docs: changelog notes which merges were made through GitHub (plain author,
-  UTC−5) and that merges are now done locally in UTC.
-- **`b12bff9`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
+  History rewritten so the six PR merges made through GitHub are stamped in
+  UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
+  hashes updated to the new history.
+- **`6781930`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
+  Docs: changelog notes on merges; merges are now done locally in UTC.
+- **`981775f`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   Docs: added this per-commit changelog, backfilled for every commit on `main`.
-- **`07701c5`** · 2026-12-14 20:45 · isnotnullable · merge of PR #9
+- **`daae689`** · 2026-12-14 20:45 · isnotnullable (Opus 5.5) · merge of PR #9
   HD/AI cinematics stay in sync with their audio when the video skips
   unchanged frames (frame numbers from Ogg granule positions). The upscale
   tool encodes with ffmpeg again, and the separate `ogvenc` build is removed.
-  - `a84f8eb` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
-- **`e52d23f`** · 2026-12-14 20:35 · isnotnullable · merge of PR #5
+  - `621c779` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
+- **`ec591e7`** · 2026-12-14 20:35 · isnotnullable (Opus 5.5) · merge of PR #5
   Fixes "Bad modeltype" after switching renderer mid-game: temp-entity
   effects that point at the old renderer's models are cleared on renderer change.
-  - `a33efa7` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
-- **`bd2af95`** · 2026-12-14 20:29 · isnotnullable · merge of PR #7
+  - `35c3eef` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
+- **`3ca55c8`** · 2026-12-14 20:29 · isnotnullable (Opus 5.5) · merge of PR #7
   Brings the base from id's 3.19 up to 3.21 (pitch wrap on spawn, F-keys in
   demos, flowing translucent surfaces, colour shells, GL_ARB_multitexture and
   more). The version string now shows `v3.21 modern r<N> <hash>`.
-  - `7c6d35b` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
-  - `d3d7763` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
-- **`6eb059d`** · 2026-12-14 20:22 · isnotnullable · merge of PR #4
+  - `5584e71` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
+  - `043ec5c` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
+- **`e64c223`** · 2026-12-14 20:22 · isnotnullable (Opus 5.5) · merge of PR #4
   Sound output device selection in Options and with `s_device`/`s_devices`;
   falls back to the default device when one is unplugged. Enter confirms the
   quit screen.
-  - `838ebf2` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
-  - `49bddd2` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
-  - `dd007f3` isnotnullable (Opus 5.5): Choose the sound output device
-- **`371adc3`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
+  - `af46bf0` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
+  - `8b50636` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
+  - `944b2f7` isnotnullable (Opus 5.5): Choose the sound output device
+- **`0647ca0`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
   Roadmap: rendering work moves first (Vulkan, then water reflections, then
   the software renderer SIMD pass), ahead of multiplayer.
-- **`8649386`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
+- **`aaf70ca`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
   Roadmap: software renderer fps by core count chart (v17 sweep, 1 to 32 cores,
   1440p and 1080p).
-- **`fae240c`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
+- **`b520be1`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
   Docs: MODERN_CHANGES.md reorganized by topic with a cvar reference and
   roadmap summary; README refreshed; SIMD pass added to the roadmap.
-- **`71fa047`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
+- **`6e49bcc`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
   Roadmap: software renderer fps chart and benchmark tables.
-- **`278bd00`** · 2026-12-14 19:31 · isnotnullable · merge of PR #1
+- **`d4d0831`** · 2026-12-14 19:31 · isnotnullable (Opus 5.5) · merge of PR #1
   Cinematics menu: classic, HD remaster (read from your own Steam install) or
   AI-upscaled videos (made locally from the original `.cin` files). Ogg
   Theora/Vorbis playback in both renderers, plus the upscale tools.
-  - `9d2df70` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
-  - `fd0edb6` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
-  - `2c2f3f0` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
-  - `8bdf12f` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
+  - `7f6640e` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
+  - `fcc5131` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
+  - `331b6dd` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
+  - `24ed5b6` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
   - `80c3ae5`, `67a5264`: earlier copies of `7867608` and `79b9677`, from
     before those commits were re-tagged. Same changes; they came back in
     through this branch's history.
-- **`61ed620`** · 2026-12-14 19:24 · isnotnullable · merge of PR #2
+- **`2de81cc`** · 2026-12-14 19:24 · isnotnullable (Opus 5.5) · merge of PR #2
   SDL3 platform layer for Windows, macOS and Linux; 64-bit macOS/Linux builds;
   Windows and macOS CI.
-  - `9235238` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
-  - `c24bb6b` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
-  - `ea70397` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
-  - `42605de` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
-  - `cd476c0` isnotnullable (Opus 5.5): Port the platform layer to SDL3
+  - `2778691` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
+  - `b30e851` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
+  - `c37d8d4` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
+  - `5159909` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
+  - `af50398` isnotnullable (Opus 5.5): Port the platform layer to SDL3
 - **`5423e82`** · 2026-12-14 18:58 · isnotnullable (Opus 5.5)
   Roadmap: in-progress items as a table with PR links and status.
 - **`b0f8c26`** · 2026-12-14 18:25 · isnotnullable (Opus 5.5)
