@@ -46,17 +46,23 @@ for n in "${names[@]}"; do
 	fps=14; in="$w/src"
 	if [ "$INTERP" = 1 ]; then
 		if [ "$(ls "$w/interp" | wc -l)" -lt $((frames * 2)) ]; then
-			"$RIFE" -i "$w/src" -o "$w/interp" -m "$RIFE_MODEL" -n $((frames * 2)) -f %08d.png
+			"$RIFE" -i "$w/src" -o "$w/interp" -m "$(dirname "$(command -v "$RIFE")")/$RIFE_MODEL" \
+				-n $((frames * 2)) -f %08d.png
 		fi
 		fps=28; in="$w/interp"
 	fi
 	# realesrgan skips nothing, so resume by moving finished inputs aside
 	todo="$w/todo"; rm -rf "$todo"; mkdir -p "$todo"
-	for f in "$in"/*.png; do b=$(basename "$f"); [ -s "$w/up/$b" ] || ln -s "$(realpath "$f")" "$todo/$b"; done
+	for f in "$in"/*.png; do b=$(basename "$f"); [ -s "$w/up/$b" ] || ln "$f" "$todo/$b" 2>/dev/null || cp "$f" "$todo/$b"; done
 	if [ -n "$(ls "$todo")" ]; then
-		"$REALESRGAN" -i "$todo" -o "$w/up" -n "$MODEL" -s 4 -f png
+		"$REALESRGAN" -i "$todo" -o "$w/up" -n "$MODEL" -s 4 -f png \
+			-m "$(dirname "$(command -v "$REALESRGAN")")/models"
 	fi
-	ffmpeg -v error -y -framerate $fps -pattern_type glob -i "$w/up/*.png" -i "$w/audio.wav" \
+	if [ "$(ls "$w/up" | wc -l)" -ne "$(ls "$in" | wc -l)" ]; then
+		echo "$n: upscaling did not finish" >&2; exit 1
+	fi
+	pattern=%08d.png; [ "$INTERP" = 1 ] || pattern=%06d.png
+	ffmpeg -v error -y -framerate $fps -i "$w/up/$pattern" -i "$w/audio.wav" \
 		-c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -shortest "$OUT/$n.ogv.tmp.ogv"
 	mv "$OUT/$n.ogv.tmp.ogv" "$OUT/$n.ogv"
 	echo "$n: $OUT/$n.ogv"
