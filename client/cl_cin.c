@@ -18,6 +18,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 */
 #include "client.h"
+#include "snd_loc.h"
+#include "cl_ogv.h"
 
 typedef struct
 {
@@ -43,6 +45,18 @@ typedef struct
 
 	int		h_used[512];
 	int		h_count[512];
+
+	// HD / AI-upscaled cinematics (Ogg Theora, see cl_ogv.c)
+	ogv_t	*ogv;
+	byte	*rgba;			// current frame, width*height R,G,B,A
+	int		rgba_serial;	// bumped whenever rgba changes
+	double	fps;
+	int		frames;			// frames decoded and shown so far
+	float	aspect;
+	int		a_rate, a_channels;
+	int		a_pushed;		// source audio frames handed to the mixer
+	double	rs_pos;			// resampler position, in source frames
+	short	rs_last[2];		// last source frame of the previous chunk
 } cinematics_t;
 
 cinematics_t	cin;
@@ -153,6 +167,16 @@ SCR_StopCinematic
 void SCR_StopCinematic (void)
 {
 	cl.cinematictime = 0;	// done
+	if (cin.ogv)
+	{
+		OGV_Close (cin.ogv);
+		cin.ogv = NULL;
+	}
+	if (cin.rgba)
+	{
+		Z_Free (cin.rgba);
+		cin.rgba = NULL;
+	}
 	if (cin.pic)
 	{
 		Z_Free (cin.pic);
@@ -482,6 +506,245 @@ byte *SCR_ReadNextFrame (void)
 
 
 /*
+=================================================================
+
+HD AND AI-UPSCALED CINEMATICS
+
+cin_mode picks which version of a cinematic plays:
+  0  classic: the original 320x240 14 fps .cin, as shipped in 1997
+  1  HD: the 2023 remaster's video/<name>.ogv, played from its Steam
+     install (found automatically, or set cin_hdpath to its video folder)
+     or from video/hd/<name>.ogv in the game folder
+  2  AI-upscaled: video/ai/<name>.ogv, made only from the original .cin
+     files (see tools/upscale-cinematics)
+If the chosen version is missing, the classic .cin plays.
+=================================================================
+*/
+
+#ifdef _WIN32
+int Sys_FindRemasterVideoDir (char *out, int size);
+#endif
+
+static FILE *CIN_OpenHD (char *base, int *len)
+{
+	static cvar_t	*cin_hdpath;
+	static char		found[MAX_OSPATH];
+	static qboolean	searched;
+	char			name[MAX_OSPATH];
+	FILE			*f;
+
+	Com_sprintf (name, sizeof(name), "video/hd/%s.ogv", base);
+	*len = FS_FOpenFile (name, &f);
+	if (f)
+		return f;
+
+	if (!cin_hdpath)
+		cin_hdpath = Cvar_Get ("cin_hdpath", "", CVAR_ARCHIVE);
+	*len = -1;
+	if (cin_hdpath->string[0])
+	{
+		Com_sprintf (name, sizeof(name), "%s/%s.ogv", cin_hdpath->string, base);
+		return fopen (name, "rb");
+	}
+#ifdef _WIN32
+	if (!searched)
+	{
+		searched = true;
+		if (Sys_FindRemasterVideoDir (found, sizeof(found)))
+			Com_Printf ("HD cinematics: %s\n", found);
+		else
+			Com_Printf ("HD cinematics: no Steam install of the remaster found (set cin_hdpath)\n");
+	}
+#endif
+	if (!found[0])
+		return NULL;
+	Com_sprintf (name, sizeof(name), "%s/%s.ogv", found, base);
+	return fopen (name, "rb");
+}
+
+/*
+CIN_PushAudio
+
+Linear resampling from the video's rate to the mixer's, always stereo.
+*/
+static void CIN_PushAudio (const short *in, int n)
+{
+	static short	out[4096*2];
+	int		count = 0, ch = cin.a_channels;
+	double	step = (double)cin.a_rate / dma.speed;
+	double	pos = cin.rs_pos;
+
+	if (n <= 0 || dma.speed <= 0)
+		return;
+	while (pos < n - 1 && count < 4096)
+	{
+		int		i = (int)floor (pos);
+		float	f = (float)(pos - i);
+		int		c;
+
+		for (c = 0 ; c < 2 ; c++)
+		{
+			int sc = (ch == 1) ? 0 : c;
+			int a = (i < 0) ? cin.rs_last[sc] : in[i*ch + sc];
+			int b = in[(i+1)*ch + sc];
+			out[count*2 + c] = (short)(a + (b - a) * f);
+		}
+		count++;
+		pos += step;
+	}
+	cin.rs_pos = pos - n;
+	cin.rs_last[0] = in[(n-1)*ch];
+	cin.rs_last[1] = in[(n-1)*ch + (ch == 1 ? 0 : 1)];
+	if (count)
+		S_RawSamples (count, dma.speed, 2, 2, (byte *)out);
+}
+
+static void SCR_RunOgvCinematic (void)
+{
+	static short	buf[1024*2];
+	int		elapsed, target, decoded;
+
+	if (cls.key_dest != key_game)
+	{	// pause if menu or console is up
+		cl.cinematictime = cls.realtime - (int)((cin.frames - 1) * 1000.0 / cin.fps);
+		return;
+	}
+
+	elapsed = cls.realtime - cl.cinematictime;
+
+	// audio: keep the mixer fed a little ahead of the picture
+	if (cin.a_rate)
+	{
+		int want = (int)((elapsed + 50) * (double)cin.a_rate / 1000.0);
+
+		while (cin.a_pushed < want)
+		{
+			int n = want - cin.a_pushed;
+			if (n > 1024)
+				n = 1024;
+			n = OGV_ReadAudio (cin.ogv, buf, n);
+			if (n <= 0)
+				break;
+			CIN_PushAudio (buf, n);
+			cin.a_pushed += n;
+		}
+	}
+
+	// video: frame k (counting from 0) is shown from k/fps seconds on
+	target = (int)(elapsed * cin.fps / 1000.0) + 1;
+	decoded = 0;
+	while (cin.frames < target)
+	{
+		// only the last frame of a catch-up is converted to RGB
+		qboolean show = (cin.frames + 1 >= target) || decoded >= 7;
+
+		if (!OGV_NextFrame (cin.ogv, show ? cin.rgba : NULL))
+		{
+			SCR_StopCinematic ();
+			SCR_FinishCinematic ();
+			cl.cinematictime = 1;	// hack to get the black screen behind loading
+			SCR_BeginLoadingPlaque ();
+			cl.cinematictime = 0;
+			return;
+		}
+		cin.frames++;
+		decoded++;
+		if (show)
+		{
+			cin.rgba_serial++;
+			if (cin.frames < target)
+			{	// can't keep up: let the clock slip instead of the picture
+				cl.cinematictime = cls.realtime - (int)((cin.frames - 1) * 1000.0 / cin.fps);
+				break;
+			}
+		}
+	}
+}
+
+/*
+SCR_PlayOgvCinematic
+
+Starts the HD or AI version of a cinematic if cin_mode asks for one and it
+is there.  Returns false to play the classic .cin.
+*/
+static qboolean SCR_PlayOgvCinematic (char *arg)
+{
+	static cvar_t	*cin_mode;
+	char			base[MAX_QPATH], name[MAX_OSPATH], *dot;
+	FILE			*f = NULL;
+	int				len = -1, mode, old_khz;
+
+	if (!cin_mode)
+		cin_mode = Cvar_Get ("cin_mode", "0", CVAR_ARCHIVE);
+	mode = (int)cin_mode->value;
+	if (mode != 1 && mode != 2)
+		return false;
+	if (!re.DrawCinematicRGBA)
+		return false;
+
+	strncpy (base, arg, sizeof(base) - 1);
+	base[sizeof(base) - 1] = 0;
+	dot = strrchr (base, '.');
+	if (dot)
+		*dot = 0;
+
+	if (mode == 2)
+	{
+		Com_sprintf (name, sizeof(name), "video/ai/%s.ogv", base);
+		len = FS_FOpenFile (name, &f);
+	}
+	else
+		f = CIN_OpenHD (base, &len);
+	if (!f)
+		return false;
+
+	cin.ogv = OGV_Open (f, len);	// closes f on failure
+	if (!cin.ogv)
+	{
+		Com_Printf ("%s: not a Theora video, playing the original\n", base);
+		return false;
+	}
+
+	cin.fps = OGV_FrameRate (cin.ogv);
+	cin.aspect = OGV_Aspect (cin.ogv);
+	cin.width = OGV_Width (cin.ogv);
+	cin.height = OGV_Height (cin.ogv);
+	cin.rgba = Z_Malloc (cin.width * cin.height * 4);
+	cin.a_rate = OGV_AudioRate (cin.ogv);
+	cin.a_channels = OGV_AudioChannels (cin.ogv);
+	if (cin.a_channels < 1 || cin.a_channels > 2)
+		cin.a_rate = 0;		// only mono and stereo
+	cin.a_pushed = 0;
+	cin.rs_pos = 0;
+	cin.rs_last[0] = cin.rs_last[1] = 0;
+
+	if (!OGV_NextFrame (cin.ogv, cin.rgba))
+	{
+		SCR_StopCinematic ();
+		return false;
+	}
+	cin.frames = 1;
+	cin.rgba_serial = 1;
+
+	SCR_EndLoadingPlaque ();
+	cls.state = ca_active;
+
+	// mix at 44 kHz while the video plays (the default is 11 kHz)
+	old_khz = Cvar_VariableValue ("s_khz");
+	if (cin.a_rate && old_khz < 44)
+	{
+		cin.restart_sound = true;
+		Cvar_SetValue ("s_khz", 44);
+		CL_Snd_Restart_f ();
+		Cvar_SetValue ("s_khz", old_khz);
+	}
+
+	cl.cinematicframe = 0;
+	cl.cinematictime = Sys_Milliseconds ();
+	return true;
+}
+
+/*
 ==================
 SCR_RunCinematic
 
@@ -499,6 +762,12 @@ void SCR_RunCinematic (void)
 
 	if (cl.cinematicframe == -1)
 		return;		// static image
+
+	if (cin.ogv)
+	{
+		SCR_RunOgvCinematic ();
+		return;
+	}
 
 	if (cls.key_dest != key_game)
 	{	// pause if menu or console is up
@@ -562,6 +831,24 @@ static void SCR_DrawCinematicFrame (void)
 	w = viddef.width;
 	h = viddef.height;
 
+	if (cin.ogv)
+	{
+		// true-colour HD / upscaled frame, at its own aspect
+		if (cin_keepaspect->value && cin.aspect > 0)
+		{
+			if (w > h * cin.aspect)
+				w = (int)(h * cin.aspect + 0.5f);
+			else
+				h = (int)(w / cin.aspect + 0.5f);
+			x = (viddef.width - w) / 2;
+			y = (viddef.height - h) / 2;
+			if (x > 0 || y > 0)
+				re.DrawFill (0, 0, viddef.width, viddef.height, 0);
+		}
+		re.DrawCinematicRGBA (x, y, w, h, cin.width, cin.height, cin.rgba, cin.rgba_serial);
+		return;
+	}
+
 	if (cin_keepaspect->value && cin.width > 0 && cin.height > 0)
 	{
 		if (w * cin.height > h * cin.width)
@@ -618,6 +905,12 @@ qboolean SCR_DrawCinematic (void)
 		return true;
 	}
 
+	if (cin.ogv)
+	{	// true colour: the game palette stays (the software renderer maps to it)
+		SCR_DrawCinematicFrame ();
+		return true;
+	}
+
 	if (!cl.cinematicpalette_active)
 	{
 		re.CinematicSetPalette(cl.cinematicpalette);
@@ -670,6 +963,9 @@ void SCR_PlayCinematic (char *arg)
 		}
 		return;
 	}
+
+	if (SCR_PlayOgvCinematic (arg))
+		return;
 
 	Com_sprintf (name, sizeof(name), "video/%s", arg);
 	FS_FOpenFile (name, &cl.cinematic_file);

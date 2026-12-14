@@ -473,6 +473,74 @@ void Draw_StretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data
 
 /*
 =============
+Draw_CinematicRGBA
+
+True-colour frames of the HD / AI-upscaled cinematics.  The frame goes into
+its own power-of-two texture (texel centres only are sampled, so the unused
+part never shows) and is only re-uploaded when serial changes, not on
+every screen refresh.
+=============
+*/
+#define TEXNUM_CINEMATIC	(TEXNUM_IMAGES + MAX_GLTEXTURES)
+
+void Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial)
+{
+	static int	tex_w, tex_h, last_serial = -1;
+	static const byte *last_rgba;
+	int			tw, th, maxsize = 0;
+	float		s1, t1;
+
+	if (!rgba || cols <= 0 || rows <= 0)
+		return;
+
+	for (tw = 1 ; tw < cols ; tw <<= 1)
+		;
+	for (th = 1 ; th < rows ; th <<= 1)
+		;
+	qglGetIntegerv (GL_MAX_TEXTURE_SIZE, &maxsize);
+	if (maxsize > 0 && (tw > maxsize || th > maxsize))
+		return;		// the client checks this and falls back to the original video
+
+	GL_Bind (TEXNUM_CINEMATIC);
+	if (tw != tex_w || th != tex_h)
+	{
+		qglTexImage2D (GL_TEXTURE_2D, 0, gl_tex_solid_format, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+		tex_w = tw;
+		tex_h = th;
+		last_serial = -1;
+	}
+	if (serial != last_serial || rgba != last_rgba)
+	{
+		qglTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+		last_serial = serial;
+		last_rgba = rgba;
+	}
+	qglTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	qglTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+	s1 = (cols - 0.5f) / tw;
+	t1 = (rows - 0.5f) / th;
+
+	if ( ( gl_config.renderer == GL_RENDERER_MCD ) || ( gl_config.renderer & GL_RENDERER_RENDITION ) )
+		qglDisable (GL_ALPHA_TEST);
+
+	qglBegin (GL_QUADS);
+	qglTexCoord2f (0.5f/tw, 0.5f/th);
+	qglVertex2f (x, y);
+	qglTexCoord2f (s1, 0.5f/th);
+	qglVertex2f (x+w, y);
+	qglTexCoord2f (s1, t1);
+	qglVertex2f (x+w, y+h);
+	qglTexCoord2f (0.5f/tw, t1);
+	qglVertex2f (x, y+h);
+	qglEnd ();
+
+	if ( ( gl_config.renderer == GL_RENDERER_MCD ) || ( gl_config.renderer & GL_RENDERER_RENDITION ) )
+		qglEnable (GL_ALPHA_TEST);
+}
+
+/*
+=============
 Draw_Cinematic
 
 Uploads the cinematic frame at its full resolution (Draw_StretchRaw
