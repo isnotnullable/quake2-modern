@@ -7,12 +7,11 @@ files only (no remaster footage), for Options > cinematics > AI upscaled
 
 Per video: ffmpeg unpacks the 320x240 14 fps frames and the audio, RIFE
 doubles the frame rate to 28 fps, Real-ESRGAN (realesr-animevideov3) upscales
-each frame 4x to 1280x960, and ogvenc (Xiph's encoder) writes Ogg Theora + Vorbis to
+each frame 4x to 1280x960, and ffmpeg encodes Ogg Theora + Vorbis to
 <GameDir>\baseq2\video\ai\<name>.ogv.  Re-running resumes where it stopped.
 
 Real-ESRGAN and RIFE (ncnn-vulkan builds, any Vulkan GPU) and ffmpeg are
-downloaded into tools\upscale-cinematics\bin on first run; ogvenc.exe has to
-be built from tools\upscale-cinematics\ogvenc and put there.  The outputs are derived from id
+downloaded into tools\upscale-cinematics\bin on first run.  The outputs are derived from id
 Software's videos: keep them on your own machine, never commit or share them.
 #>
 param(
@@ -50,10 +49,10 @@ function Get-Tool([string]$exe, [string]$url) {
 $RealEsrgan = Get-Tool "realesrgan-ncnn-vulkan.exe" "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip"
 $Rife = Get-Tool "rife-ncnn-vulkan.exe" "https://github.com/nihui/rife-ncnn-vulkan/releases/download/20221029/rife-ncnn-vulkan-20221029-windows.zip"
 $Ffmpeg = Get-Tool "ffmpeg.exe" "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
-# ffmpeg's own Theora encoder drops frames, so encoding uses Xiph's reference
-# encoder, built from tools\upscale-cinematics\ogvenc (CMakeLists.txt there)
-$OgvEnc = Join-Path $Bin "ogvenc.exe"
-if (-not (Test-Path $OgvEnc)) { throw "Build ogvenc.exe (tools\upscale-cinematics\ogvenc) and put it in $Bin" }
+$enc = & $Ffmpeg -hide_banner -encoders 2>$null | Out-String
+if ($enc -notmatch "libtheora" -or $enc -notmatch "libvorbis") {
+	throw "$Ffmpeg has no libtheora/libvorbis encoder; put an ffmpeg.exe that has them in $Bin"
+}
 
 $gpuArgs = @()
 if ($Gpu -ne "auto") { $gpuArgs = @("-g", $Gpu) }
@@ -76,7 +75,7 @@ foreach ($n in $Names) {
 	if (-not (Test-Path $wav)) {
 		# some .cin files have a few bytes of trailing junk: ffmpeg reports it, the frames are fine
 		& $Ffmpeg -v error -y -i $cin -an (Join-Path $src "%06d.png") 2>$null
-		# plain RIFF header (no metadata chunks): ogvenc's wav reader is strict
+		# plain RIFF header, no metadata chunks
 		& $Ffmpeg -v error -y -i $cin -vn -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a pcm_s16le $wav 2>$null
 	}
 	$frames = (Get-ChildItem $src -Filter *.png).Count
@@ -109,11 +108,11 @@ foreach ($n in $Names) {
 
 	$tmp = Join-Path $OutDir "$n.tmp.ogv"
 	$pattern = if ($Interp -eq 1) { "%08d.png" } else { "%06d.png" }
-	# binary pipe through cmd: PowerShell 5's own pipeline would mangle it
-	$cmd = '"{0}" -v error -framerate {1} -i "{2}" -pix_fmt yuv420p -f yuv4mpegpipe - | "{3}" -v {4} -a 6 -k 64 -o "{5}" "{6}" -' -f `
-		$Ffmpeg, $fps, (Join-Path $up $pattern), $OgvEnc, $Quality, $tmp, $wav
-	cmd /c $cmd
-	if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp)) { throw "encode failed on $n" }
+	# unchanged frames get no packet (the Ogg granule positions carry the
+	# timing), which the game's player handles
+	& $Ffmpeg -v error -y -framerate $fps -i (Join-Path $up $pattern) -i $wav `
+		-c:v libtheora -q:v $Quality -pix_fmt yuv420p -c:a libvorbis -q:a 6 $tmp
+	if ($LASTEXITCODE -ne 0) { throw "encode failed on $n" }
 	Move-Item -Force $tmp $out
 	Write-Host ("{0}: {1} ({2:N0} s)" -f $n, $out, $sw.Elapsed.TotalSeconds)
 }
