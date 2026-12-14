@@ -60,12 +60,14 @@ static struct
 	int			cols, rows;
 	byte		*data, *next;
 	float		frac;
+	const byte	*rgba;				// true-colour frame (R,G,B,A) instead of data
 } cin_ov;
 
 static cvar_t	*sw_keepaspect;
 static cvar_t	*sw_vsync;
 
 static qboolean SWimp_CinematicHook( int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac );
+static qboolean SWimp_CinematicRGBAHook( int x, int y, int w, int h, int cols, int rows, const byte *rgba );
 
 /*
 ** SWimp_Init
@@ -112,6 +114,7 @@ static void SWimp_DestroyWindow( void )
 		sws.buffer = NULL;
 	}
 	sw_cinematic_hook = NULL;
+	sw_cinematic_rgba_hook = NULL;
 	cin_ov.active = false;
 }
 
@@ -170,6 +173,7 @@ static qboolean SWimp_InitGraphics( int fsmode )
 	vid.rowbytes = vid.width;
 
 	sw_cinematic_hook = SWimp_CinematicHook;
+	sw_cinematic_rgba_hook = SWimp_CinematicRGBAHook;
 
 	ri.Con_Printf( PRINT_ALL, "...window %dx%d pixels, renderer %s\n", pw, ph, SDL_GetRendererName( sws.renderer ) );
 
@@ -298,6 +302,27 @@ static qboolean SWimp_CinematicHook( int x, int y, int w, int h, int cols, int r
 	cin_ov.data = data;
 	cin_ov.next = next;
 	cin_ov.frac = frac;
+	cin_ov.rgba = NULL;
+	return true;
+}
+
+// HD / AI-upscaled cinematics: a true-colour frame, bytes R,G,B,A
+static qboolean SWimp_CinematicRGBAHook( int x, int y, int w, int h, int cols, int rows, const byte *rgba )
+{
+	if ( !sws.renderer || !rgba || cols <= 0 || rows <= 0 || w <= 0 || h <= 0 )
+		return false;
+
+	cin_ov.active = true;
+	cin_ov.x = x;
+	cin_ov.y = y;
+	cin_ov.w = w;
+	cin_ov.h = h;
+	cin_ov.cols = cols;
+	cin_ov.rows = rows;
+	cin_ov.data = NULL;
+	cin_ov.next = NULL;
+	cin_ov.frac = 0;
+	cin_ov.rgba = rgba;
 	return true;
 }
 
@@ -361,7 +386,14 @@ static qboolean SWimp_DrawCinematic( const SDL_FRect *dest, int cw, int ch )
 		if ( !cin_src )
 			return false;
 	}
-	if ( cin_ov.next && f > 0 )
+	if ( cin_ov.rgba )
+	{
+		const byte *p = cin_ov.rgba;
+
+		for ( i = 0; i < n; i++, p += 4 )
+			cin_src[i] = ( ( Uint32 ) p[0] << 16 ) | ( p[1] << 8 ) | p[2];
+	}
+	else if ( cin_ov.next && f > 0 )
 	{
 		for ( i = 0; i < n; i++ )
 		{

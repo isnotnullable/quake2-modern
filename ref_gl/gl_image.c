@@ -1534,6 +1534,8 @@ void	GL_InitImages (void)
 	int		i, j;
 	float	g = vid_gamma->value;
 
+	Draw_ResetCinematicRGBA ();
+
 	registration_sequence = 1;
 
 	// init intensity conversions
