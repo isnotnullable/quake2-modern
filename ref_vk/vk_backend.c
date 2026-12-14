@@ -32,9 +32,10 @@ See the GNU General Public License for more details.
 ** average: waiting for the GPU (fence), waiting for a swapchain image,
 ** recording the frame, submitting and presenting.
 */
-enum { SPD_FENCE, SPD_ACQUIRE, SPD_RECORD, SPD_SUBMIT, SPD_PRESENT, SPD_FRAME, SPD_NUM };
+enum { SPD_FENCE, SPD_ACQUIRE, SPD_RECORD, SPD_SUBMIT, SPD_PRESENT, SPD_FRAME, SPD_OUTSIDE, SPD_SLOT, SPD_NUM };
 static double	spd_ms[SPD_NUM];
-static int		spd_frames, spd_draws, spd_batches;
+static int		spd_frames, spd_draws, spd_batches, spd_newimages;
+static double	spd_upload_kb;
 static Uint64	spd_last_end, spd_rec_start;
 
 static double SPD_Ms( Uint64 from, Uint64 to )
@@ -734,6 +735,7 @@ static void VK_UploadRegion( vkimage_t *img, int level, int x, int y, int w, int
 	chunk = VK_RingAlloc( &f->staging, size, 16, &ofs );
 	memcpy( chunk->map + ofs, rgba, size );
 	f->staged += size;
+	spd_upload_kb += size / 1024.0;
 
 	for ( i = 0; i < vk.numtouched; i++ )
 		if ( vk.touched[i] == img )
@@ -779,6 +781,7 @@ static vkimage_t *VK_NewTextureImage( int width, int height )
 	vkimage_t		*img = calloc( 1, sizeof( *img ) );
 	VkCommandBuffer	cb;
 
+	spd_newimages++;
 	VK_CreateImage( img, width, height, VK_MipCount( width, height ), VK_FORMAT_R8G8B8A8_UNORM,
 		VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
 		VK_IMAGE_ASPECT_COLOR_BIT );
@@ -2062,15 +2065,26 @@ qboolean VKB_BeginFrame( void )
 	VkCommandBufferBeginInfo	bi;
 	VkResult					r;
 
+	Uint64						tb;
+	qboolean					minimized;
+
 	if ( !vk.device || vk.in_frame )
 		return false;
+	tb = SDL_GetPerformanceCounter();
+	if ( spd_last_end )
+		spd_ms[SPD_OUTSIDE] += SPD_Ms( spd_last_end, tb );
 	VK_AcquireSlot();
+	spd_ms[SPD_SLOT] += SPD_Ms( tb, SDL_GetPerformanceCounter() );
 	f = &vk.frames[vk.curframe];
 
 	vk.have_image = false;
-	if ( vk.recreate_swapchain || !vk.swapchain )
+	// a minimized window has no size to present at: draw the frame (it
+	// still goes to the offscreen image) but leave the swapchain alone, as
+	// recreating it every frame waited for the GPU each time
+	minimized = vk.window && ( SDL_GetWindowFlags( vk.window ) & SDL_WINDOW_MINIMIZED );
+	if ( ( vk.recreate_swapchain || !vk.swapchain ) && !minimized )
 		VK_RecreateSwapchain();
-	if ( vk.swapchain )
+	if ( vk.swapchain && !minimized )
 	{
 		Uint64 t0 = SDL_GetPerformanceCounter();
 		r = qvkAcquireNextImageKHR( vk.device, vk.swapchain, UINT64_MAX, f->acquire_sem, VK_NULL_HANDLE, &vk.imageindex );
@@ -2214,13 +2228,17 @@ void VKB_EndFrame( void )
 			vk_speeds = ri.Cvar_Get( "vk_speeds", "0", 0 );
 		if ( vk_speeds->value )
 			ri.Con_Printf( PRINT_ALL, "vk_speeds: frame %.2f ms (%.0f fps): gpu wait %.2f, acquire %.2f, "
-				"record %.2f, submit %.2f, present %.2f; %d draws in %d batches\n",
+				"record %.2f, submit %.2f, present %.2f, slot setup %.2f, outside the renderer %.2f; "
+				"%d draws in %d batches, %.1f new images, %.0f KB uploaded\n",
 				spd_ms[SPD_FRAME] / spd_frames, spd_frames * 1000.0 / ( spd_ms[SPD_FRAME] + 0.0001 ),
 				spd_ms[SPD_FENCE] / spd_frames, spd_ms[SPD_ACQUIRE] / spd_frames,
 				spd_ms[SPD_RECORD] / spd_frames, spd_ms[SPD_SUBMIT] / spd_frames,
-				spd_ms[SPD_PRESENT] / spd_frames, spd_draws / spd_frames, spd_batches / spd_frames );
+				spd_ms[SPD_PRESENT] / spd_frames, spd_ms[SPD_SLOT] / spd_frames,
+				spd_ms[SPD_OUTSIDE] / spd_frames, spd_draws / spd_frames, spd_batches / spd_frames,
+				( double ) spd_newimages / spd_frames, spd_upload_kb / spd_frames );
 		memset( spd_ms, 0, sizeof( spd_ms ) );
-		spd_frames = spd_draws = spd_batches = 0;
+		spd_frames = spd_draws = spd_batches = spd_newimages = 0;
+		spd_upload_kb = 0;
 	}
 
 	vk.in_frame = false;
