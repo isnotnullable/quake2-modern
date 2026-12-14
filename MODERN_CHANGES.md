@@ -47,17 +47,23 @@ changes an item's state. In short:
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
   renderer switching in a game; faster true-colour particles and HUD, and no
   more sprites hidden behind translucent edges (PRs #14, #15); optional
-  AI-upscaled textures and a 16:9 console background (OpenGL, PR #6); a
-  Vulkan renderer that looks the same as OpenGL (PR #13).
+  AI-upscaled textures and a 16:9 console background (OpenGL, PRs #6, #19,
+  #21, #22, #24); unlit true-colour glass (PR #23); CI fixes (PR #17);
+  background test runs (PR #20); a Vulkan renderer that looks the same as
+  OpenGL (PR #13).
 * **In progress:** uncapped frame rate with one
-  vsync setting and an fps counter (PR #8);
-  full settings menus.
+  vsync setting and an fps counter (PR #8); console background back to the
+  GPU version (PR #25); AI-upscaled textures for the software
+  renderer; AI texture seam fixes; full settings menus.
 * **Planned, in order:** rendering first (water reflections in every renderer; a SIMD pass on the software renderer),
   then multiplayer (mod installer, invite links, server browser, Discord Rich
   Presence, bots), controller support with no extra aim assist, first-run
-  setup, quality of life (uncapped framerate, quicksave slots, subtitles,
-  colorblind HUD), macOS build. Backlog: a 64-bit Windows build that runs
-  32-bit mods through bridge32, a separate x86 emulator library.
+  setup with a "Pure Q2" / "Modern" preset, quality of life (quicksave
+  slots, subtitles, colorblind HUD, an objective compass for single player
+  and co-op, off by default), macOS build. Every item must pass the scope
+  rule: no gameplay changes, no scope creep. Backlog: a 64-bit Windows build
+  that runs 32-bit mods through bridge32, a separate x86 emulator library,
+  and a native-resolution generative cinematic upscale.
 
 ## Building
 
@@ -280,7 +286,8 @@ What it changes:
   translucent models don't write depth, so their transparent edges never hide
   sprites or particles behind them.
 * **Water, lava, slime, windows:** filtered and, where translucent, blended in
-  32 bits.
+  32 bits. Glass is drawn at the texture's own brightness (unlit), as in GL,
+  so its pattern and what's behind it show through.
 * **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the
   posterized `.pcx`.
 * **Screen tints** (quad, damage, pickups, underwater) cover the 3D view only,
@@ -564,6 +571,13 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
 
+### PR #25: console background back to GPU sampling
+
+PR #24 sampled the 16:9 console background's AI-painted sides on the CPU to
+avoid a Windows GPU driver timeout, but the result was almost black at the
+sides with a hard seam. This puts the outpaint back to the PR #6 version that
+produced the kept background, and documents the timeout risk.
+
 ### PR #8: uncapped frame rate
 
 Frames are drawn at `vid_maxfps` (-1 = monitor refresh, the default; 0 = no
@@ -600,6 +614,15 @@ replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 | PR #14 (v22) | true colour: translucent edges no longer hide sprites; tint pass only when tinted |
 | PR #15 | threaded true-colour particles, faster scaled HUD blits, `test_label` |
 | PR #6 | AI-upscaled textures (OpenGL) and an AI-extended 16:9 console background, made locally |
+| PR #16 | docs refresh against `main` |
+| PR #17 | CI: macOS upload retry, one run per branch, macOS on `main` only |
+| PR #18 | cinematics upscale script runs under Windows PowerShell 5.1 |
+| PR #19 | AI menu and HUD art: original kept where the AI reads worse |
+| PR #21 | AI menu and HUD art: text-safe Scale4x hybrid |
+| PR #22 | AI textures: lost grain restored, originals kept where the AI invents content |
+| PR #20 | `test_background` for automated test runs; README renderer comparison |
+| PR #23 | software true colour: glass unlit, like GL |
+| PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -626,7 +649,8 @@ they were re-authored in UTC with the same content.)
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
-  - `pending` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is merged
+  - `pending` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
+  - `ab809d0` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is merged
   - `b593e8f` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
   - `0d35188` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
   - `d25d5f5` isnotnullable (Opus 5.5): ref_vk: don't recreate the swapchain every frame while minimized
@@ -635,7 +659,14 @@ they were re-authored in UTC with the same content.)
   - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
-- **`7235bf6`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`2e941bb`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Docs audit: ROADMAP Done gains PRs #17 to #20 and #23, in-progress lists
+  PR #25; MODERN_CHANGES roadmap summary, open PRs, History and the glass
+  note brought up to date.
+- **`e307249`** · 2026-12-14 23:27 · isnotnullable (Opus 5.5)
+  Roadmap backlog: native-resolution generative cinematic upscale, with
+  copyright-safe style references only.
+- **`7235bf6`** · 2026-12-14 23:19 · isnotnullable (Opus 5.5)
   Roadmap: "Pure Q2" / "Modern" preset, asked first in first-run setup and
   in the settings menus; every feature must be covered by it.
 - **`b767acc`** · 2026-12-14 23:19 · isnotnullable (Opus 5.5)
