@@ -4,6 +4,16 @@ This file is kept current: every pull request that changes the state of an item
 also updates this file. [MODERN_CHANGES.md](MODERN_CHANGES.md) describes what is
 already on `main`, with a short summary of this roadmap.
 
+## Scope rule
+
+**No gameplay changes and no scope creep.** This project modernizes how
+Quake 2 runs and looks on today's PCs; it doesn't change how the game plays.
+Any feature that risks changing gameplay (movement, weapons, damage, AI,
+what the player knows or sees that the original didn't show) gets cut, even
+if it's already on this list. Items marked **⚠ review** below are candidates
+that may conflict with this rule and need a keep-or-cut decision from the
+owner before any work starts.
+
 Ground rules for everything below:
 
 - Keep the original Quake 2 look, feel and gameplay. New features are options,
@@ -27,7 +37,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22))
 
 ## In progress
 
@@ -105,19 +115,54 @@ All rendering work comes first, then the other features.
 4. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
-     Starts with the top 10 mods.
+     Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
+     a curated list); possible scope creep.
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
-   - Bots.
+   - Bots (optional, nice to have). Prefer existing Quake 2 bots (for
+     example ACE bot, Eraser, Gladiator, 3rd Zigock) over writing new ones,
+     offered as optional downloads through the mod installer. Check each
+     one's licence and GPL compatibility before anything is bundled; a bot
+     whose licence doesn't allow that is offered only as a separate download
+     from its original source.
+     - Research stretch goal: train bots by imitation learning from old
+       recorded demos of mods being played.
+   - **Per-player railgun trail colours** (for railgun/instagib matches).
+     **⚠ review:** cosmetic only, but it needs an engine protocol extension,
+     so it is scope to weigh.
+     Each player picks a colour (`cl_railcolor`, with a menu option) and
+     everyone sees each shooter's trail in that shooter's colour. Done in the
+     engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
+     mods keep working:
+     - The client sends its colour in its userinfo.
+     - The engine's server relays every player's colour to clients that
+       announce support for it, in an engine-owned extension message, so
+       original clients never receive data they don't understand.
+     - The client matches each `TE_RAILTRAIL` to its shooter (the trail
+       starts at the shooter's gun, next to that player's entity) and draws
+       it in that player's colour.
+     - On stock or third-party servers, which don't relay colours, rail
+       trails fall back to your own local `cl_railcolor` setting.
 5. **Controller support**, with no aim assist beyond what the original game had.
-6. **First-run setup** (find the game data, pick display and controls).
+6. **First-run setup** (find the game data, pick display and controls). Its
+   first question is the **Pure Q2 / Modern** choice below.
+   - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
+     menus. **Pure Q2** turns off every optional modern feature (true colour
+     and texture filtering, AI-upscaled art, HD/AI cinematics, objective
+     compass, rail trail colours and the like) for the original experience.
+     **Modern** turns on the recommended set. Either way, each option can
+     still be changed on its own afterwards. Per the [scope rule](#scope-rule),
+     every feature must be optional and covered by this switch; anything that
+     can't be turned off this way doesn't ship.
 7. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
-   - Subtitles
+   - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
+     an accessibility option if it only transcribes what is said.
    - Colorblind-friendly HUD options
-   - Objective compass (maybe)
+   - Objective compass: off by default, single player and co-op only, never
+     available in deathmatch.
 8. **macOS build**, tested in CI only.
 
 ## Backlog (not soon)

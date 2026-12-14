@@ -384,7 +384,8 @@ Two options in the OpenGL video menu, both off ("original") by default:
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
   anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. On
+  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
   1.5 inpainting) around the original, so it isn't stretched; with the option
@@ -616,19 +617,55 @@ they were re-authored in UTC with the same content.)
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
+  - `pending` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is merged
   - `pending` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
+  - `0d35188` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
   - `d25d5f5` isnotnullable (Opus 5.5): ref_vk: don't recreate the swapchain every frame while minimized
   - `a5a8a34` isnotnullable (Opus 5.5): ref_vk: vk_speeds timing; fix vid_fullscreen 0 at startup
   - `0625462` isnotnullable (Opus 5.5): ref_vk: uncapped frame rate with gl_swapinterval 0
   - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
-- **`5823314`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+- **`7235bf6`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Roadmap: "Pure Q2" / "Modern" preset, asked first in first-run setup and
+  in the settings menus; every feature must be covered by it.
+- **`b767acc`** · 2026-12-14 23:19 · isnotnullable (Opus 5.5)
+  Changelog: entries for the two commits below.
+- **`8001f9c`** · 2026-12-14 23:18 · isnotnullable (Opus 5.5)
+  Changelog: PR #24 merge hash and time filled in.
+- **`ffaf18a`** · 2026-12-14 23:18 · isnotnullable (Opus 5.5)
+  Roadmap: compass kept (off by default, single player and co-op only); bots
+  optional, preferring existing Quake 2 bots with licences checked, plus a
+  research goal of learning from recorded demos.
+- **`79d5c32`** · 2026-12-14 23:16 · isnotnullable (Opus 5.5) · merge of PR #24
+  The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
+  legible with AI menu and HUD art on; the 16:9 console background step runs
+  Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
+  single long GPU steps tripped Windows' driver timeout.
+  - `12b2179` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
+  - `e191fcc` isnotnullable (Opus 5.5): Changelog: PR #24 number
+  - `008b0f8` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
+  - `e19f04d` isnotnullable (Opus 5.5): Console outpaint: sample on the CPU
+  - `17f482d` isnotnullable (Opus 5.5): Merge main into the PR #24 branch again
+- **`a730f43`** · 2026-12-14 23:15 · isnotnullable (Opus 5.5)
+  Roadmap: scope rule (no gameplay changes, no scope creep; risky features
+  get cut); bots, per-player rail colours, the mod installer, the objective
+  compass and subtitles flagged for review.
+- **`01986e6`** · 2026-12-14 23:13 · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: railgun trail colours are per player (userinfo,
+  relayed by the engine's server, matched to the shooter by the client), still
+  with no game DLL change; local colour as the fallback on other servers.
+- **`19cb9b2`** · 2026-12-14 23:12 · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: a custom railgun trail colour (`cl_railcolor`),
+  client-side only so stock game DLLs and servers still work. Changelog:
+  PR #23 hash and times filled in.
+- **`5823314`** · 2026-12-14 23:03 · isnotnullable (Opus 5.5) · merge of PR #23
   Software renderer, true colour: glass is drawn at the texture's own
   brightness like GL instead of lit by its lightmap, so its pattern and
   what's behind it show through (base1's window panel).
+  - `b8792d3` isnotnullable (Opus 5.5): Docs: glass fix, PR #20 hash
   - `da71c65` isnotnullable (Opus 5.5): ref_soft: true-colour glass is unlit, like GL
-- **`8084a84`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+- **`8084a84`** · 2026-12-14 23:01 · isnotnullable (Opus 5.5) · merge of PR #20
   New `test_background` launch option so automated test runs don't take
   focus, cover the screen or grab the mouse while the PC is in use. Docs:
   v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
@@ -637,7 +674,7 @@ they were re-authored in UTC with the same content.)
   - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
   - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
   - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
-- **`b4d7774`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+- **`b4d7774`** · 2026-12-14 22:52 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
   invents content, the space sky, the explosion skin and warp liquids keep
@@ -655,12 +692,12 @@ they were re-authored in UTC with the same content.)
   console font) or whose detail it lost keep the original; the upscale
   script handles Windows PowerShell 5.1's stderr handling.
   - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
-- **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
+- **`4be9065`** · 2026-12-14 22:40 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops
   with a clear message if a video's frames or audio fail to extract.
   - `a33dfce` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
-- **`b3865b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+- **`b3865b0`** · 2026-12-14 22:20 · isnotnullable (Opus 5.5) · merge of PR #6
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
   from the original paks with `tools/upscale-textures`, plus an AI-extended
