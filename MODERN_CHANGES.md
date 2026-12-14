@@ -359,142 +359,32 @@ These are not on `main` yet. Each pull request updates this file and
 
 ### PR #3: true-colour, multithreaded software renderer
 
-[PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)
+id's portable C mixer for 8-bit samples (client/snd_mix.c,
+S_PaintChannelFrom8) indexed the volume table with `leftvol >> 11`. With
+volumes clamped to 0..255 that is always 0, so every sound effect mixed as
+silence whenever s_loadas8bit was 1 (the default). The 1997 exe used the x86
+asm version, which was correct; this build is C only (no MASM), so the bug
+showed up. The index is now `>> 3`. Cinematic audio uses a separate raw path,
+which is why the intro was audible. Diagnostics: `s_debug 1` prints the
+mixer state once a second.
 
-* `sw_texfilter 1` becomes a true-colour, GL-like look: coloured RGB
-  lightmaps, a 32-bit surface cache and bilinear filtering for the world, alias
-  models and the view weapon, sprites, beams, water, sky, particles (round,
-  soft dots) and translucency. The HUD and 2D stay pixel-sharp 8-bit.
-  `sw_texfilter 2` keeps the ordered-dither look. Screenshots save the
-  true-colour frame as `.tga`.
-* Multithreaded rendering (`sw_threads`, 0 = every logical CPU up to 32,
-  1 = single-threaded): world spans, surface caches, opaque models and the
-  present run in parallel by screen-row bands.
-* CPU-topology-aware thread placement (`sw_threadaffinity`, Windows 10+):
-  reads cores, L3 groups (CCX/CCD), NUMA nodes and efficiency classes; auto
-  uses every logical CPU of the fastest class (leaves out Intel E-cores).
-* Main thread on the fastest core (`sw_maincore`, Windows 10+): -1 = auto
-  (times the top-ranked cores once and picks the fastest), -2 = not pinned,
-  N = logical CPU N.
-* Built-in sampling profiler that needs no admin rights: `sw_profile [seconds]`
-  writes `swprof.txt`; `+set sw_profile_auto N` starts one when a map loads.
-* Fixes the thin strips at the screen edges with UI scaling in every renderer.
+## True-colour software world (sw_texfilter 1)
 
-## Known limitations
+`sw_texfilter 1` ("texture filter" in the software video menu) makes walls and
+floors look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
+cache and bilinear texture filtering. Models, sprites, particles, water, sky
+and the HUD stay classic 8-bit. `sw_texfilter 2` is the older ordered-dither
+look. Code: ref_soft/r_tc.c.
 
-* Windows builds are 32-bit only (for mod compatibility).
-* The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
-* No CD audio, no controller support yet.
-* macOS is built in CI but untested on real hardware.
-* The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
-
-## History
-
-| build | change |
-|---|---|
-| v1 | CMake build, borderless fullscreen, widescreen modes, Hor+, software performance pass |
-| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, texture filter |
-| v6 | sound kept working after cinematics (jitter history reset) |
-| v7 | `sw_texfilter` works from cfg files; menu option |
-| v8 | the real cause of missing sound: the C mixer's volume table index |
-| PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
-| PR #1 | HD remaster and AI-upscaled cinematics |
-| PR #4 | sound output device selection; Enter confirms quit |
-| PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
-| PR #5 | fix "Bad modeltype" after switching renderer mid-game |
-| PR #9 | HD/AI cinematic timing with skipped frames |
-
-Commits made with an AI model are authored as
-`isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
-the millisecond. Every commit is listed in the [Changelog](#changelog) below.
-
-## Changelog
-
-One entry per commit on `main`, newest first. Times are UTC. A merged pull
-request is one entry, with the commits it brought in listed under it.
-
-How to add entries: every commit or pull request that lands on `main` adds its
-own entry at the top of this list in the same change. Its own hash isn't known
-yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's).
-
-Authors: `isnotnullable (<model> <version>)` is a change made with an AI
-model; plain `isnotnullable` is a manual change by the owner. Pull requests
-are merged locally with `git merge --no-ff`, authored
-`isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
-#5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
-they were re-authored in UTC with the same content.)
-
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
-  History rewritten so the six PR merges made through GitHub are stamped in
-  UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
-  hashes updated to the new history.
-- **`6781930`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
-  Docs: changelog notes on merges; merges are now done locally in UTC.
-- **`981775f`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
-  Docs: added this per-commit changelog, backfilled for every commit on `main`.
-- **`daae689`** · 2026-12-14 20:45 · isnotnullable (Opus 5.5) · merge of PR #9
-  HD/AI cinematics stay in sync with their audio when the video skips
-  unchanged frames (frame numbers from Ogg granule positions). The upscale
-  tool encodes with ffmpeg again, and the separate `ogvenc` build is removed.
-  - `621c779` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
-- **`ec591e7`** · 2026-12-14 20:35 · isnotnullable (Opus 5.5) · merge of PR #5
-  Fixes "Bad modeltype" after switching renderer mid-game: temp-entity
-  effects that point at the old renderer's models are cleared on renderer change.
-  - `35c3eef` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
-- **`3ca55c8`** · 2026-12-14 20:29 · isnotnullable (Opus 5.5) · merge of PR #7
-  Brings the base from id's 3.19 up to 3.21 (pitch wrap on spawn, F-keys in
-  demos, flowing translucent surfaces, colour shells, GL_ARB_multitexture and
-  more). The version string now shows `v3.21 modern r<N> <hash>`.
-  - `5584e71` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
-  - `043ec5c` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
-- **`e64c223`** · 2026-12-14 20:22 · isnotnullable (Opus 5.5) · merge of PR #4
-  Sound output device selection in Options and with `s_device`/`s_devices`;
-  falls back to the default device when one is unplugged. Enter confirms the
-  quit screen.
-  - `af46bf0` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
-  - `8b50636` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
-  - `944b2f7` isnotnullable (Opus 5.5): Choose the sound output device
-- **`0647ca0`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
-  Roadmap: rendering work moves first (Vulkan, then water reflections, then
-  the software renderer SIMD pass), ahead of multiplayer.
-- **`aaf70ca`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
-  Roadmap: software renderer fps by core count chart (v17 sweep, 1 to 32 cores,
-  1440p and 1080p).
-- **`b520be1`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
-  Docs: MODERN_CHANGES.md reorganized by topic with a cvar reference and
-  roadmap summary; README refreshed; SIMD pass added to the roadmap.
-- **`6e49bcc`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
-  Roadmap: software renderer fps chart and benchmark tables.
-- **`d4d0831`** · 2026-12-14 19:31 · isnotnullable (Opus 5.5) · merge of PR #1
-  Cinematics menu: classic, HD remaster (read from your own Steam install) or
-  AI-upscaled videos (made locally from the original `.cin` files). Ogg
-  Theora/Vorbis playback in both renderers, plus the upscale tools.
-  - `7f6640e` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
-  - `fcc5131` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
-  - `331b6dd` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
-  - `24ed5b6` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
-  - `80c3ae5`, `67a5264`: earlier copies of `7867608` and `79b9677`, from
-    before those commits were re-tagged. Same changes; they came back in
-    through this branch's history.
-- **`2de81cc`** · 2026-12-14 19:24 · isnotnullable (Opus 5.5) · merge of PR #2
-  SDL3 platform layer for Windows, macOS and Linux; 64-bit macOS/Linux builds;
-  Windows and macOS CI.
-  - `2778691` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
-  - `b30e851` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
-  - `c37d8d4` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
-  - `5159909` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
-  - `af50398` isnotnullable (Opus 5.5): Port the platform layer to SDL3
-- **`5423e82`** · 2026-12-14 18:58 · isnotnullable (Opus 5.5)
-  Roadmap: in-progress items as a table with PR links and status.
-- **`b0f8c26`** · 2026-12-14 18:25 · isnotnullable (Opus 5.5)
-  Added ROADMAP.md: done, in progress, planned and backlog.
-- **`7867608`** · 2026-12-14 17:53 · isnotnullable (Opus 5.5)
-  Removed id's shipped config, sample savegame and a NeXT object file so the
-  tree is source only.
-- **`79b9677`** · 2026-12-14 17:53 · isnotnullable (Opus 5.5)
-  The v8 modernization: CMake build, borderless fullscreen, widescreen modes
-  and Hor+ FOV, sharp UI scaling, software renderer crash fixes and speed-ups,
-  cinematic aspect and smoothing, the missing-sound fixes, modern defaults.
-- **`7bf551e`** · 2026-12-14 17:17 · isnotnullable
-  Imported id Software's Quake 2 GPL source, unmodified.
+- Each surface cache entry gets a 32-bit plane beside its 8-bit one. The
+  brightness curve is measured from colormap.pcx, so lit walls are exactly as
+  bright as in the 8-bit renderer and match the 8-bit models.
+- World spans write the usual 8-bit pixel (translucency and HUD still blend
+  against it) plus a frame-tagged bilinear 32-bit pixel.
+- After the world pass, the 8-bit frame and the z-buffer are snapshotted. At
+  present, a pixel shows the 32-bit colour only if nothing was drawn over it
+  since then (same 8-bit value, same depth, current tag).
+- This is active only with the 32-bit DIB presenter (windowed or borderless).
+  Exclusive DirectDraw and the underwater warp fall back to 8-bit.
+- The surface cache budget rises from 12 to 40 bytes per screen pixel while
+  it is on.

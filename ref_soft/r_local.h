@@ -379,6 +379,7 @@ typedef struct surfcache_s
 	unsigned                        height;         // DEBUG only needed for debug
 	float                           mipscale;
 	image_t							*image;
+	int								tcoffset;		// 32-bit plane offset in data, 0 = none
 	byte                            data[4];        // width*height elements
 } surfcache_t;
 
@@ -500,6 +501,20 @@ extern  fixed16_t       bbextents, bbextentt;
 
 void D_DrawSpans16 (espan_t *pspans);
 void D_DrawSpans16_Dither (espan_t *pspans);
+
+// r_tc.c: true-colour world surfaces (sw_texfilter 1)
+extern int		sw_tc_supported;
+extern int		r_tc_cachemode;
+extern qboolean	r_tc_frame;
+void R_TC_DrawSurface (struct surfcache_s *cache);
+void D_DrawSpans16_TC (espan_t *pspan, struct surfcache_s *cache);
+void R_TC_BeginFrame (void);
+void R_TC_SetupFrame (void);
+void R_TC_WorldDone (void);
+void R_TC_Shutdown (void);
+qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32);
+extern struct surfcache_s *sc_base;
+void R_InitCaches (void);
 extern cvar_t *sw_texfilter;
 void D_DrawZSpans (espan_t *pspans);
 void Turbulent8 (espan_t *pspan);

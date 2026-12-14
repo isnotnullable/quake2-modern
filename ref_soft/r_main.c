@@ -258,7 +258,7 @@ void R_Register (void)
 	sw_reportedgeout = ri.Cvar_Get ("sw_reportedgeout", "0", 0);
 	sw_reportsurfout = ri.Cvar_Get ("sw_reportsurfout", "0", 0);
 	sw_stipplealpha = ri.Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
-	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = dithered "bilinear" look
+	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = true colour + bilinear (GL look), 2 = dither
 	sw_surfcacheoverride = ri.Cvar_Get ("sw_surfcacheoverride", "0", 0);
 	sw_waterwarp = ri.Cvar_Get ("sw_waterwarp", "1", 0);
 	sw_mode = ri.Cvar_Get( "sw_mode", "25", CVAR_ARCHIVE );
@@ -347,6 +347,8 @@ R_Shutdown
 */
 void R_Shutdown (void)
 {
+	R_TC_Shutdown ();
+
 	// free z buffer
 	if (d_pzbuffer)
 	{
@@ -1012,11 +1014,15 @@ void R_RenderFrame (refdef_t *fd)
 
 	R_SetupFrame ();
 
+	R_TC_SetupFrame ();
+
 	R_MarkLeaves ();	// done here so we know if we're in water
 
 	R_PushDlights (r_worldmodel);
 
 	R_EdgeDrawing ();
+
+	R_TC_WorldDone ();
 
 	if (r_dspeeds->value)
 	{
@@ -1111,6 +1117,8 @@ void R_InitGraphics( int width, int height )
 void R_BeginFrame( float camera_separation )
 {
 	extern void Draw_BuildGammaTable( void );
+
+	R_TC_BeginFrame ();
 
 	/*
 	** rebuild the gamma correction palette if necessary

@@ -1,0 +1,564 @@
+/*
+** r_tc.c - true-colour world surfaces for the software renderer
+**
+** sw_texfilter 1 makes walls and floors look like the GL renderer: RGB
+** lightmaps (coloured light), a 32-bit surface cache and bilinear texture
+** filtering.  Everything else (models, sprites, particles, water, sky, 2D)
+** stays in the classic 8-bit pipeline.
+**
+** How it fits together:
+**   - each surface cache entry gets a second, 32-bit plane next to the
+**     8-bit one (R_TC_DrawSurface), built from the base palette and an RGB
+**     lightmap whose brightness curve is measured from colormap.pcx, so the
+**     overall brightness matches the 8-bit renderer and its models;
+**   - D_DrawSpans16_TC draws the normal 8-bit pixel (translucent effects,
+**     water and the HUD still blend against it) and also writes a bilinear
+**     32-bit pixel, tagged with the frame number, to tc_buffer;
+**   - right after the world pass the 8-bit frame and the z-buffer are
+**     copied; at present time a pixel shows the 32-bit colour only if its
+**     tag is current and neither its 8-bit colour nor its depth changed
+**     since the world pass, i.e. nothing was drawn over it.
+**
+** Only the 32-bit DIB presenter (windowed / borderless) composes; exclusive
+** DirectDraw 8-bit modes fall back to the classic look.  The underwater
+** warp also falls back for that frame.
+*/
+
+#include "r_local.h"
+
+int			sw_tc_supported;	// set by the presenter when it can compose
+int			r_tc_cachemode;		// surface caches carry a 32-bit plane
+qboolean	r_tc_frame;			// the world of this frame is drawn in true colour
+qboolean	r_tc_present;		// compose at present time
+
+unsigned	*tc_buffer;
+static byte		*tc_world8;
+static short	*tc_worldz;
+static int		tc_size;
+unsigned	tc_tag;
+
+static int		tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
+static byte		tc_fullbright[256];
+static qboolean	tc_tables_ok;
+
+static int		tc_bl[3][1024];		// per-channel brightness factors, 8.8
+
+/*
+=================
+R_TC_InitTables
+
+Measure how bright each colormap row is relative to the base palette, so
+the 32-bit surfaces get exactly the 8-bit renderer's light response.
+=================
+*/
+static int TC_Lum (unsigned c)
+{
+	return (c & 0xFF) * 77 + ((c >> 8) & 0xFF) * 150 + ((c >> 16) & 0xFF) * 29;
+}
+
+void R_TC_InitTables (void)
+{
+	int		r, i, k;
+	double	bright[64];
+	byte	*cmap = (byte *)vid.colormap;
+
+	if (!cmap)
+		return;
+
+	for (i=0 ; i<256 ; i++)
+	{
+		tc_fullbright[i] = 1;
+		for (r=0 ; r<64 ; r++)
+			if (cmap[r*256+i] != i)
+			{
+				tc_fullbright[i] = 0;
+				break;
+			}
+	}
+
+	for (r=0 ; r<64 ; r++)
+	{
+		double num = 0, den = 0;
+		for (i=0 ; i<256 ; i++)
+		{
+			if (tc_fullbright[i])
+				continue;
+			num += TC_Lum (d_8to24table[cmap[r*256+i]]);
+			den += TC_Lum (d_8to24table[i]);
+		}
+		bright[r] = den > 0 ? num / den : 1.0;
+	}
+
+	for (k=0 ; k<1024 ; k++)
+	{
+		int		t = k << 4;
+		int		row;
+		double	f, b;
+
+		if (t < 64)
+			t = 64;
+		row = t >> 8;
+		if (row > 63)
+			row = 63;
+		f = (t & 0xFF) / 256.0;
+		b = bright[row] * (1 - f) + bright[row < 63 ? row+1 : 63] * f;
+		tc_fac[k] = (int)(b * 256 + 0.5);
+	}
+
+	tc_tables_ok = true;
+}
+
+/*
+=================
+R_TC_BuildLightMap
+
+Same as R_BuildLightMap, per colour channel, ending in brightness factors.
+=================
+*/
+void R_TC_BuildLightMap (void)
+{
+	int			smax, tmax, size, i, c, maps;
+	msurface_t	*surf = r_drawsurf.surf;
+	byte		*lightmap;
+	unsigned	scale;
+	int			bl[3][1024];
+
+	smax = (surf->extents[0]>>4)+1;
+	tmax = (surf->extents[1]>>4)+1;
+	size = smax*tmax;
+	if (size > 1024)
+		size = 1024;
+
+	memset (bl, 0, sizeof(bl[0][0])*3*1024);
+
+	if (r_fullbright->value || !r_worldmodel->lightdata_rgb)
+	{
+		for (c=0 ; c<3 ; c++)
+			for (i=0 ; i<size ; i++)
+				bl[c][i] = 255*256;	// fully lit
+	}
+	else
+	{
+		lightmap = surf->samples_rgb;
+		if (lightmap)
+			for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255 ; maps++)
+			{
+				scale = r_drawsurf.lightadj[maps];
+				for (i=0 ; i<size ; i++)
+				{
+					bl[0][i] += lightmap[i*3+0] * scale;
+					bl[1][i] += lightmap[i*3+1] * scale;
+					bl[2][i] += lightmap[i*3+2] * scale;
+				}
+				lightmap += size*3;
+			}
+
+		// dynamic lights, coloured
+		if (surf->dlightframe == r_framecount)
+		{
+			int			lnum, sd, td, s, t, neg;
+			float		dist, rad, minlight;
+			vec3_t		impact, local;
+			mtexinfo_t	*tex = surf->texinfo;
+			dlight_t	*dl;
+
+			for (lnum=0 ; lnum<r_newrefdef.num_dlights ; lnum++)
+			{
+				if (!(surf->dlightbits & (1<<lnum)))
+					continue;
+				dl = &r_newrefdef.dlights[lnum];
+				rad = dl->intensity;
+				neg = 0;
+				if (rad < 0)
+				{
+					neg = 1;
+					rad = -rad;
+				}
+				dist = DotProduct (dl->origin, surf->plane->normal) - surf->plane->dist;
+				rad -= fabs(dist);
+				minlight = 32;
+				if (rad < minlight)
+					continue;
+				minlight = rad - minlight;
+				for (i=0 ; i<3 ; i++)
+					impact[i] = dl->origin[i] - surf->plane->normal[i]*dist;
+				local[0] = DotProduct (impact, tex->vecs[0]) + tex->vecs[0][3] - surf->texturemins[0];
+				local[1] = DotProduct (impact, tex->vecs[1]) + tex->vecs[1][3] - surf->texturemins[1];
+
+				for (t = 0 ; t<tmax ; t++)
+				{
+					td = local[1] - t*16;
+					if (td < 0)
+						td = -td;
+					for (s=0 ; s<smax ; s++)
+					{
+						int idx = t*smax + s;
+						sd = local[0] - s*16;
+						if (sd < 0)
+							sd = -sd;
+						if (sd > td)
+							dist = sd + (td>>1);
+						else
+							dist = td + (sd>>1);
+						if (dist >= minlight || idx >= 1024)
+							continue;
+						for (c=0 ; c<3 ; c++)
+						{
+							int add = (int)((rad - dist) * 256 * dl->color[c]);
+							if (neg)
+							{
+								bl[c][idx] -= add;
+								if (bl[c][idx] < minlight)
+									bl[c][idx] = minlight;
+							}
+							else
+								bl[c][idx] += add;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// to brightness factors, through the same curve as the 8-bit colormap
+	for (c=0 ; c<3 ; c++)
+		for (i=0 ; i<size ; i++)
+		{
+			int t = bl[c][i];
+			if (t < 0)
+				t = 0;
+			t = (255*256 - t) >> (8 - VID_CBITS);
+			if (t < (1 << 6))
+				t = (1 << 6);
+			if (t > 16383)
+				t = 16383;
+			tc_bl[c][i] = tc_fac[t >> 4];
+		}
+}
+
+/*
+=================
+R_TC_DrawSurface
+
+Fill the 32-bit plane of a surface cache entry: texture * smooth RGB light.
+=================
+*/
+void R_TC_DrawSurface (surfcache_t *cache)
+{
+	msurface_t	*surf = r_drawsurf.surf;
+	image_t		*mt = r_drawsurf.image;
+	int			mip = r_drawsurf.surfmip;
+	byte		*src = mt->pixels[mip];
+	int			smax = mt->width >> mip, tmax = mt->height >> mip;
+	int			w = r_drawsurf.surfwidth, h = r_drawsurf.surfheight;
+	int			bshift = 4 - mip, bs = 1 << bshift;
+	int			lw = (surf->extents[0]>>4)+1;
+	int			soff, toff, x, y, c, sx;
+	unsigned	*dest = (unsigned *)(cache->data + cache->tcoffset);
+	int			rowl[3][64+2];
+
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
+
+	R_TC_BuildLightMap ();
+
+	soff = ((surf->texturemins[0] >> mip) + (smax << 16)) % smax;
+	toff = ((surf->texturemins[1] >> mip) + (tmax << 16)) % tmax;
+
+	for (y=0 ; y<h ; y++)
+	{
+		int		ly = y >> bshift, fy = y & (bs-1);
+		byte	*srow = src + ((toff + y) % tmax) * smax;
+		int		ncols = (w >> bshift) + 1;
+
+		if (ncols > 64+2)
+			ncols = 64+2;
+		// light down this texel row at every lightmap column
+		for (c=0 ; c<3 ; c++)
+		{
+			int *g0 = &tc_bl[c][ly*lw], *g1 = &tc_bl[c][(ly+1)*lw];
+			for (x=0 ; x<ncols ; x++)
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+		}
+
+		for (x=0, sx=soff ; x<w ; x++)
+		{
+			int			lx = x >> bshift, fx = x & (bs-1);
+			int			tex = srow[sx];
+			unsigned	p = d_8to24table[tex];
+			int			r = p & 0xFF, g = (p >> 8) & 0xFF, b = (p >> 16) & 0xFF;
+
+			if (!tc_fullbright[tex])
+			{
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
+				r = (r * lr) >> 8;	if (r > 255) r = 255;
+				g = (g * lg) >> 8;	if (g > 255) g = 255;
+				b = (b * lb) >> 8;	if (b > 255) b = 255;
+			}
+			dest[y*w + x] = (r << 16) | (g << 8) | b;
+			if (++sx >= smax)
+				sx = 0;
+		}
+	}
+}
+
+/*
+=================
+D_DrawSpans16_TC
+
+D_DrawSpans16 plus a bilinear 32-bit pixel into tc_buffer.
+=================
+*/
+void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
+{
+	int				count, spancount;
+	unsigned char	*pbase, *pdest;
+	unsigned		*pbase32, *pdest32;
+	fixed16_t		s, t, snext, tnext, sstep, tstep;
+	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
+	float			sdivz16stepu, tdivz16stepu, zi16stepu;
+	const int		cw = cachewidth;
+	const int		maxs = bbextents, maxt = bbextentt;
+	const int		maxx = bbextents >> 16, maxy = bbextentt >> 16;
+	const int		sadj = sadjust, tadj = tadjust;
+	const unsigned	tag = tc_tag << 24;
+	byte			*viewbuffer = (byte *)d_viewbuffer;
+	const int		screenwidth = r_screenwidth;
+
+	sstep = 0;
+	tstep = 0;
+
+	pbase = (unsigned char *)cacheblock;
+	pbase32 = (unsigned *)(cache->data + cache->tcoffset);
+
+	sdivz16stepu = d_sdivzstepu * 16;
+	tdivz16stepu = d_tdivzstepu * 16;
+	zi16stepu = d_zistepu * 16;
+
+	do
+	{
+		int ofs = (screenwidth * pspan->v) + pspan->u;
+		pdest = viewbuffer + ofs;
+		pdest32 = tc_buffer + ofs;
+
+		count = pspan->count;
+
+		du = (float)pspan->u;
+		dv = (float)pspan->v;
+
+		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
+		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
+		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+		z = (float)0x10000 / zi;
+
+		s = (int)(sdivz * z) + sadj;
+		if (s > maxs) s = maxs; else if (s < 0) s = 0;
+		t = (int)(tdivz * z) + tadj;
+		if (t > maxt) t = maxt; else if (t < 0) t = 0;
+
+		do
+		{
+			spancount = count >= 16 ? 16 : count;
+			count -= spancount;
+
+			if (count)
+			{
+				sdivz += sdivz16stepu;
+				tdivz += tdivz16stepu;
+				zi += zi16stepu;
+				z = (float)0x10000 / zi;
+
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs) snext = maxs; else if (snext < 16) snext = 16;
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt) tnext = maxt; else if (tnext < 16) tnext = 16;
+
+				sstep = (snext - s) >> 4;
+				tstep = (tnext - t) >> 4;
+			}
+			else
+			{
+				spancountminus1 = (float)(spancount - 1);
+				sdivz += d_sdivzstepu * spancountminus1;
+				tdivz += d_tdivzstepu * spancountminus1;
+				zi += d_zistepu * spancountminus1;
+				z = (float)0x10000 / zi;
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs) snext = maxs; else if (snext < 16) snext = 16;
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt) tnext = maxt; else if (tnext < 16) tnext = 16;
+
+				if (spancount > 1)
+				{
+					sstep = (snext - s) / (spancount - 1);
+					tstep = (tnext - t) / (spancount - 1);
+				}
+			}
+
+			do
+			{
+				int			ss, tt, x0, y0, x1, y1, fx, fy;
+				unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g;
+
+				*pdest++ = pbase[(s >> 16) + (t >> 16) * cw];
+
+				// bilinear: texel centres sit at +0.5
+				ss = s - 0x8000;	if (ss < 0) ss = 0;
+				tt = t - 0x8000;	if (tt < 0) tt = 0;
+				x0 = ss >> 16;		y0 = tt >> 16;
+				fx = (ss >> 8) & 0xFF;
+				fy = (tt >> 8) & 0xFF;
+				x1 = x0 < maxx ? x0 + 1 : x0;
+				y1 = y0 < maxy ? y0 + 1 : y0;
+
+				c00 = pbase32[y0*cw + x0];	c01 = pbase32[y0*cw + x1];
+				c10 = pbase32[y1*cw + x0];	c11 = pbase32[y1*cw + x1];
+
+				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+				rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+				g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+				rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
+				g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+
+				*pdest32++ = rb | g | tag;
+
+				s += sstep;
+				t += tstep;
+			} while (--spancount > 0);
+
+			s = snext;
+			t = tnext;
+
+		} while (count > 0);
+
+	} while ((pspan = pspan->pnext) != NULL);
+}
+
+/*
+=================
+R_TC_BeginFrame / R_TC_SetupFrame / R_TC_WorldDone / R_TC_EndFrame
+=================
+*/
+void R_TC_BeginFrame (void)
+{
+	int want = (sw_texfilter->value == 1) && sw_tc_supported;
+
+	r_tc_present = false;
+
+	if (want != r_tc_cachemode)
+	{
+		r_tc_cachemode = want;
+		if (sc_base)
+		{
+			D_FlushCaches ();
+			free (sc_base);
+			sc_base = NULL;
+		}
+		R_InitCaches ();
+	}
+}
+
+void R_TC_SetupFrame (void)
+{
+	int size = vid.width * vid.height;
+
+	r_tc_frame = r_tc_cachemode && !r_dowarp && vid.rowbytes == vid.width
+		&& !(r_newrefdef.rdflags & RDF_NOWORLDMODEL);
+	if (!r_tc_frame)
+		return;
+
+	if (size != tc_size)
+	{
+		free (tc_buffer);
+		free (tc_world8);
+		free (tc_worldz);
+		tc_buffer = calloc (size, 4);
+		tc_world8 = malloc (size);
+		tc_worldz = malloc (size * 2);
+		tc_size = size;
+		tc_tag = 0;
+		if (!tc_buffer || !tc_world8 || !tc_worldz)
+		{
+			tc_size = 0;
+			r_tc_frame = false;
+			return;
+		}
+	}
+
+	if (++tc_tag > 255)
+	{
+		tc_tag = 1;
+		memset (tc_buffer, 0, size * 4);
+	}
+}
+
+void R_TC_WorldDone (void)
+{
+	if (!r_tc_frame)
+		return;
+	memcpy (tc_world8, vid.buffer, tc_size);
+	memcpy (tc_worldz, d_pzbuffer, tc_size * 2);
+	r_tc_present = true;
+}
+
+/*
+=================
+R_ComposeFrame32
+
+Turn the finished 8-bit frame into 32 bits.  Returns false when there is
+no true-colour world this frame and the caller should convert as usual.
+pal32 is the presenter's (gamma-corrected) 0x00RRGGBB palette.
+=================
+*/
+qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
+{
+	int			x, y, w = vid.width, h = vid.height;
+	unsigned	gr[256], gg[256], gb[256];
+	const unsigned tag = tc_tag;
+
+	if (!r_tc_present || tc_size != w * h)
+		return false;
+
+	for (x=0 ; x<256 ; x++)
+	{
+		unsigned v = sw_state.gammatable[x];
+		gr[x] = v << 16;
+		gg[x] = v << 8;
+		gb[x] = v;
+	}
+
+	for (y=0 ; y<h ; y++)
+	{
+		const byte		*s8 = vid.buffer + y*w;
+		const byte		*w8 = tc_world8 + y*w;
+		const short		*z = d_pzbuffer + y*w;
+		const short		*wz = tc_worldz + y*w;
+		const unsigned	*tc = tc_buffer + y*w;
+		unsigned		*d = dst + y*dstpitch;
+
+		for (x=0 ; x<w ; x++)
+		{
+			unsigned c = tc[x];
+			if ((c >> 24) == tag && s8[x] == w8[x] && z[x] == wz[x])
+				d[x] = gr[(c >> 16) & 0xFF] | gg[(c >> 8) & 0xFF] | gb[c & 0xFF];
+			else
+				d[x] = pal32[s8[x]];
+		}
+	}
+	return true;
+}
+
+void R_TC_Shutdown (void)
+{
+	free (tc_buffer);
+	free (tc_world8);
+	free (tc_worldz);
+	tc_buffer = NULL;
+	tc_world8 = NULL;
+	tc_worldz = NULL;
+	tc_size = 0;
+	tc_tables_ok = false;
+}

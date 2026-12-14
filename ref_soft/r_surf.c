@@ -261,7 +261,7 @@ void R_InitCaches (void)
 		// 1920x1080), which is nothing for a modern machine.
 		pix = vid.width*vid.height;
 		if (pix > 64000)
-			size += (pix-64000)*12;
+			size += (pix-64000)*(r_tc_cachemode ? 40 : 12);	// 32-bit planes are 4x bigger
 	}		
 
 	// round up to page size
@@ -316,7 +316,7 @@ surfcache_t     *D_SCAlloc (int width, int size)
 	if ((width < 0) || (width > 256))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache width %d\n", width);
 
-	if ((size <= 0) || (size > 0x10000))
+	if ((size <= 0) || (size > 0x10000*5+4))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache size %d\n", size);
 	
 	size = (int)(offsetof(surfcache_t, data) + size);
@@ -481,8 +481,11 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 //
 	if (!cache)     // if a texture just animated, don't reallocate it
 	{
-		cache = D_SCAlloc (r_drawsurf.surfwidth,
-						   r_drawsurf.surfwidth * r_drawsurf.surfheight);
+		int pix = r_drawsurf.surfwidth * r_drawsurf.surfheight;
+		int tco = r_tc_cachemode ? ((pix + 3) & ~3) : 0;
+
+		cache = D_SCAlloc (r_drawsurf.surfwidth, tco ? tco + pix*4 : pix);
+		cache->tcoffset = tco;
 		surface->cachespots[miplevel] = cache;
 		cache->owner = &surface->cachespots[miplevel];
 		cache->mipscale = surfscale;
@@ -513,6 +516,9 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 	
 	// rasterize the surface into the cache
 	R_DrawSurface ();
+
+	if (cache->tcoffset)
+		R_TC_DrawSurface (cache);
 
 	return cache;
 }

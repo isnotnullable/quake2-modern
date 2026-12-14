@@ -1031,7 +1031,9 @@ void D_SolidSurf (surf_t *s)
 
 	D_CalcGradients (pface);
 
-	if (sw_texfilter->value)
+	if (r_tc_frame && pcurrentcache->tcoffset)
+		D_DrawSpans16_TC (s->spans, pcurrentcache);
+	else if (sw_texfilter->value == 2)
 		D_DrawSpans16_Dither (s->spans);
 	else
 		D_DrawSpans16 (s->spans);
