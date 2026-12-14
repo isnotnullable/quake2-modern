@@ -37,6 +37,7 @@ Ground rules for everything below:
 | Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
 | AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
 | Full settings menus | not started | Next |
+| Software true colour: glass shows what's behind it like GL (base1 window panel is too opaque) | not started | Found in the README side-by-side shots |
 
 ## Software renderer performance
 

@@ -508,6 +508,8 @@ replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 * Windows builds are 32-bit only (for mod compatibility).
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
+* Software renderer, true colour: some glass (the window panel at the start of
+  base1) is more opaque than in GL, so what's behind it doesn't show through.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
@@ -556,7 +558,8 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
   New `test_background` launch option so automated test runs don't take
   focus, cover the screen or grab the mouse while the PC is in use. Docs:
-  v24 fps (68.7 with the filter on, 123.2 off).
+  v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
+  side by side in software, OpenGL and Vulkan.
   - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
 - **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
