@@ -37,11 +37,11 @@ changes an item's state. In short:
 
 * **Done:** crash, sound and menu fixes; sharp UI scaling; widescreen and
   borderless display; modern defaults; SDL3 platform layer with 64-bit
-  macOS/Linux and CI; HD and AI-upscaled cinematics.
+  macOS/Linux and CI; HD and AI-upscaled cinematics; sound output device
+  selection and Enter on the quit screen.
 * **In progress:** true-colour, multithreaded software renderer with a
   built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
-  sound output device selection and Enter on the quit screen
-  ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)); full settings menus.
+  full settings menus.
 * **Planned, in order:** Vulkan renderer (Pascal-compatible), multiplayer (mod
   installer, invite links, server browser, Discord Rich Presence, bots),
   controller support with no extra aim assist, first-run setup, quality of
@@ -255,6 +255,13 @@ re-created after `vid_restart`.
   gives 44.1 kHz (id's code fell back to 11), and `s_khz 48` is accepted. The
   default is still 11.
 * `s_debug 1` prints the mixer state once a second.
+* **Output device:** Options > "sound device" picks the output device. It
+  takes the place of id's "sound compatibility" option, which only switched
+  DirectSound modes. "default" follows the system's default device, including
+  when it changes. In the console, `s_devices` lists the devices and
+  `s_device "<name>"` picks one (then `snd_restart`). If the chosen device is
+  unplugged, sound restarts on the default; a saved name that is not present
+  falls back to the default with a console note.
 * The game still goes quiet in the background, as before.
 
 ## Input and modern defaults
@@ -265,6 +272,7 @@ re-created after `vid_restart`.
   under Esc on any keyboard layout.
 * The mouse uses raw relative motion (no OS pointer acceleration). Mouse
   buttons 4 and 5 can be bound (`MOUSE4`, `MOUSE5`).
+* Enter confirms the quit screen, like Y.
 * CD audio is not supported (the commands are accepted and ignored).
   Joysticks and controllers are not read yet (see the roadmap).
 
@@ -301,8 +309,9 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
+| `s_device` | "" | sound output device name; "" = system default |
 
-Commands: `moderndefaults` (apply the modern defaults again).
+Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices).
 
 ## Open pull requests
 
@@ -332,16 +341,6 @@ These are not on `main` yet. Each pull request updates this file and
   writes `swprof.txt`; `+set sw_profile_auto N` starts one when a map loads.
 * Fixes the thin strips at the screen edges with UI scaling in every renderer.
 
-### PR #4: sound output device and quit screen
-
-[PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)
-
-* Options > "sound device" picks the output device (replaces the old
-  "sound compatibility" option). "default" follows the system default.
-* `s_devices` lists devices, `s_device "<name>"` picks one, then `snd_restart`.
-  An unplugged or missing device falls back to the default.
-* Enter confirms the quit screen, like Y.
-
 ## Known limitations
 
 * Windows builds are 32-bit only (for mod compatibility).
@@ -361,6 +360,7 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #4 | sound output device selection; Enter confirms quit |
 
 Commit history is on GitHub. Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
