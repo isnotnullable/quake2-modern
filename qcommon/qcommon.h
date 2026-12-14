@@ -27,47 +27,24 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #define	BASEDIRNAME	"baseq2"
 
-#ifdef WIN32
-
-#ifdef NDEBUG
-#define BUILDSTRING "Win32 RELEASE"
-#else
-#define BUILDSTRING "Win32 DEBUG"
-#endif
-
-#ifdef _M_IX86
-#define	CPUSTRING	"x86"
-#elif defined _M_ALPHA
-#define	CPUSTRING	"AXP"
-#endif
-
+#if defined _WIN32
+#define BUILDSTRING "Win32 SDL"
+#elif defined __APPLE__
+#define BUILDSTRING "macOS SDL"
 #elif defined __linux__
-
-#define BUILDSTRING "Linux"
-
-#ifdef __i386__
-#define CPUSTRING "i386"
-#elif defined __alpha__
-#define CPUSTRING "axp"
+#define BUILDSTRING "Linux SDL"
 #else
-#define CPUSTRING "Unknown"
+#define BUILDSTRING "SDL"
 #endif
 
-#elif defined __sun__
-
-#define BUILDSTRING "Solaris"
-
-#ifdef __i386__
-#define CPUSTRING "i386"
+#if defined _M_IX86 || defined __i386__
+#define	CPUSTRING	"x86"
+#elif defined _M_X64 || defined __x86_64__
+#define	CPUSTRING	"x86_64"
+#elif defined _M_ARM64 || defined __aarch64__ || defined __arm64__
+#define	CPUSTRING	"arm64"
 #else
-#define CPUSTRING "sparc"
-#endif
-
-#else	// !WIN32
-
-#define BUILDSTRING "NON-WIN32"
-#define	CPUSTRING	"NON-WIN32"
-
+#define	CPUSTRING	"Unknown"
 #endif
 
 //============================================================================
