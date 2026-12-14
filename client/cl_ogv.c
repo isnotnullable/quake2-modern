@@ -375,6 +375,14 @@ long OGV_NextFrame (ogv_t *v, unsigned char *rgba)
 			break;
 		// anything else (a stray header, a bad packet) is skipped
 	}
+	// the packet's own granule position, where the muxer gave it one (the
+	// last packet of each page), is authoritative: encoders such as ffmpeg's
+	// leave out the packets of unchanged frames, and only the granule shows
+	// the gap.  Other packets follow on from the previous frame.
+	if (op.granulepos >= 0)
+		gp = op.granulepos;
+	else
+		gp = -1;
 	frame = gp >= 0 ? (long)th_granule_frame (v->td, gp) : -1;
 	if (frame < 0)
 		frame = v->last_frame + 1;
