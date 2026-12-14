@@ -40,6 +40,8 @@ unsigned	tc_tag;
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
 byte		tc_fullbright[256];
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
+unsigned	tc_pal[256];
+unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
 static qboolean	tc_tables_ok;
 
 static int		tc_bl[3][1024];		// per-channel brightness factors, 8.8
@@ -65,6 +67,12 @@ void R_TC_InitTables (void)
 
 	if (!cmap)
 		return;
+
+	for (i=0 ; i<256 ; i++)
+	{
+		unsigned p = d_8to24table[i];
+		tc_pal[i] = ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
+	}
 
 	for (i=0 ; i<256 ; i++)
 	{
@@ -349,7 +357,7 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	tstep = 0;
 
 	pbase = (unsigned char *)p->cacheblock;
-	pbase32 = (unsigned *)(cache->data + cache->tcoffset);
+	pbase32 = p->cacheblock32 ? p->cacheblock32 : (unsigned *)(cache->data + cache->tcoffset);
 
 	sdivz16stepu = p->sdivzstepu * 16;
 	tdivz16stepu = p->tdivzstepu * 16;
@@ -491,6 +499,8 @@ void R_TC_SetupFrame (void)
 		&& !(r_newrefdef.rdflags & RDF_NOWORLDMODEL);
 	if (!r_tc_frame)
 		return;
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
 
 	if (size != tc_size)
 	{
@@ -636,8 +646,9 @@ unsigned *R_TC_SkinPixels (image_t *image)
 		return NULL;
 	for (i=0 ; i<n ; i++)
 	{
-		unsigned p = d_8to24table[image->pixels[0][i]];
-		image->pixels32[i] = ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
+		byte idx = image->pixels[0][i];
+		// alpha byte: 0 for the transparent index 255 (sprites, keyed pics)
+		image->pixels32[i] = tc_pal[idx] | (idx == 255 ? 0 : 0xFF000000u);
 	}
 	return image->pixels32;
 }

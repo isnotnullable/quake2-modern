@@ -406,6 +406,8 @@ typedef struct
 	float       viewer_position[3];
 	void       (*drawspanlet)( void );
 	int         stipple_parity;
+	unsigned	*pixels32;			// true-colour copy of pixels, or NULL
+	int			keyed;				// pixels has 255 = transparent texels
 } polydesc_t;
 
 // FIXME: compress, make a union if that will help
@@ -517,7 +519,9 @@ typedef struct
 	struct surfcache_s *cache;
 	int			mode;
 	espan_t		*spans;
+	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
 } spanparams_t;
+extern unsigned *r_turb_pbase32;
 
 void D_SpanParamsFromGlobals (spanparams_t *p);
 void D_DrawSpans16_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
@@ -551,6 +555,65 @@ extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
 extern byte		tc_fullbright[256];
 unsigned *R_TC_SkinPixels (struct image_s *image);
+extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
+
+// the colour currently shown at a pixel (true colour if valid, else palette)
+#define TC_CURRENT(ofs) ( ((tc_buffer[ofs] >> 24) == tc_tag && tc_index8[ofs] == vid.buffer[ofs]) \
+	? (tc_buffer[ofs] & 0xFFFFFF) : tc_pal[vid.buffer[ofs]] )
+
+static inline unsigned TC_Lerp (unsigned a, unsigned b, int f)	// f/256 of b
+{
+	unsigned rb = (((a & 0xFF00FF) * (256 - f) + (b & 0xFF00FF) * f) >> 8) & 0xFF00FF;
+	unsigned g  = (((a & 0x00FF00) * (256 - f) + (b & 0x00FF00) * f) >> 8) & 0x00FF00;
+	return rb | g;
+}
+
+static inline unsigned TC_Bilerp (unsigned c00, unsigned c01, unsigned c10, unsigned c11, int fx, int fy)
+{
+	return TC_Lerp (TC_Lerp (c00, c01, fx), TC_Lerp (c10, c11, fx), fy);
+}
+
+// bilinear sample of a w x h 32-bit image at 16.16 s,t (clamped); keyed
+// images treat alpha 0 texels as transparent and borrow the nearest colour
+static inline unsigned TC_Sample (const unsigned *p, int stride, int w, int h, int s, int t, int keyed)
+{
+	int			x0, y0, x1, y1, fx, fy;
+	unsigned	c00, c01, c10, c11, cn;
+
+	s -= 0x8000;	if (s < 0) s = 0;
+	t -= 0x8000;	if (t < 0) t = 0;
+	x0 = s >> 16;	y0 = t >> 16;
+	if (x0 >= w) x0 = w - 1;
+	if (y0 >= h) y0 = h - 1;
+	x1 = x0 + 1 < w ? x0 + 1 : x0;
+	y1 = y0 + 1 < h ? y0 + 1 : y0;
+	fx = (s >> 8) & 0xFF;
+	fy = (t >> 8) & 0xFF;
+	c00 = p[y0*stride + x0];	c01 = p[y0*stride + x1];
+	c10 = p[y1*stride + x0];	c11 = p[y1*stride + x1];
+	if (keyed)
+	{
+		cn = (fx < 128) ? ((fy < 128) ? c00 : c10) : ((fy < 128) ? c01 : c11);
+		if (!(c00 >> 24)) c00 = cn;
+		if (!(c01 >> 24)) c01 = cn;
+		if (!(c10 >> 24)) c10 = cn;
+		if (!(c11 >> 24)) c11 = cn;
+	}
+	return TC_Bilerp (c00, c01, c10, c11, fx, fy) & 0xFFFFFF;
+}
+
+// bilinear sample of a 64x64 wrapping (water) texture
+static inline unsigned TC_SampleWrap64 (const unsigned *p, int s, int t)
+{
+	int x0, y0, fx, fy;
+	s -= 0x8000;	t -= 0x8000;
+	x0 = (s >> 16) & 63;	y0 = (t >> 16) & 63;
+	fx = (s >> 8) & 0xFF;	fy = (t >> 8) & 0xFF;
+	return TC_Bilerp (p[(y0<<6) + x0], p[(y0<<6) + ((x0+1)&63)],
+		p[(((y0+1)&63)<<6) + x0], p[(((y0+1)&63)<<6) + ((x0+1)&63)], fx, fy) & 0xFFFFFF;
+}
+
+#define TC_PUT(ofs, c, idx)	( tc_buffer[ofs] = (c) | (tc_tag << 24), tc_index8[ofs] = (idx) )
 const int *R_TC_LightFactors (void);
 void R_TC_FillSurface (struct surfcache_s *cache, msurface_t *surf, image_t *mt, int mip,
 	int w, int h, const int *bl, int chanstride);

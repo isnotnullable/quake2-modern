@@ -145,7 +145,24 @@ void D_DrawTurbulent8Span (void)
 	const unsigned char	*pbase = r_turb_pbase;
 	unsigned char	*pdest = r_turb_pdest;
 	int				count = r_turb_spancount;
+	const unsigned	*pbase32 = r_turb_pbase32;
 
+	if (pbase32)
+	{
+		// true colour: bilinear on the warped coordinates
+		do
+		{
+			int ss = s + turb[(t>>16)&(CYCLE-1)];
+			int tt = t + turb[(s>>16)&(CYCLE-1)];
+			int ofs = pdest - (unsigned char *)d_viewbuffer;
+			byte idx = pbase[(((tt>>16)&63)<<6) + ((ss>>16)&63)];
+			*pdest++ = idx;
+			TC_PUT (ofs, TC_SampleWrap64 (pbase32, ss, tt), idx);
+			s += sstep;
+			t += tstep;
+		} while (--count > 0);
+	}
+	else
 	do
 	{
 		sturb = ((s + turb[(t>>16)&(CYCLE-1)])>>16)&63;
@@ -832,6 +849,7 @@ void D_SpanParamsFromGlobals (spanparams_t *p)
 	p->bbextents = bbextents;		p->bbextentt = bbextentt;
 	p->cacheblock = cacheblock;		p->cachewidth = cachewidth;
 	p->cache = NULL;
+	p->cacheblock32 = NULL;
 	p->mode = SPAN_PLAIN;
 	p->spans = NULL;
 }

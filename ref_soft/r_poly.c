@@ -503,6 +503,119 @@ void R_DrawSpanlet66Stipple( void )
 }
 
 /*
+** True-colour spanlets (sw_texfilter 1)
+**
+** Same 8-bit result as their classic counterparts (so translucency and the
+** HUD keep working against the 8-bit frame), plus a bilinear 32-bit pixel
+** blended with the true colour already on screen, as GL would.
+*/
+static int	s_tcalpha;		// source weight of the blended spanlets, of 256
+
+#define SPANLET_OFS		( s_spanletvars.pdest - (byte *)d_viewbuffer )
+
+static void R_DrawSpanletOpaque_TC( void )
+{
+	const unsigned	*p32 = r_polydesc.pixels32;
+	const int		w = r_polydesc.pixel_width, h = r_polydesc.pixel_height, keyed = r_polydesc.keyed;
+	unsigned		btemp;
+
+	do
+	{
+		btemp = *(s_spanletvars.pbase + (s_spanletvars.s >> 16) + (s_spanletvars.t >> 16) * cachewidth);
+		if (btemp != 255 && *s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		{
+			int ofs = SPANLET_OFS;
+			*s_spanletvars.pz    = s_spanletvars.izi >> 16;
+			*s_spanletvars.pdest = btemp;
+			TC_PUT (ofs, TC_Sample (p32, cachewidth, w, h, s_spanletvars.s, s_spanletvars.t, keyed), btemp);
+		}
+		s_spanletvars.izi += s_spanletvars.izistep;
+		s_spanletvars.pdest++;
+		s_spanletvars.pz++;
+		s_spanletvars.s += s_spanletvars.sstep;
+		s_spanletvars.t += s_spanletvars.tstep;
+	} while (--s_spanletvars.spancount > 0);
+}
+
+static void R_DrawSpanletBlend_TC( void )
+{
+	const unsigned	*p32 = r_polydesc.pixels32;
+	const int		w = r_polydesc.pixel_width, h = r_polydesc.pixel_height, keyed = r_polydesc.keyed;
+	const int		a = s_tcalpha;
+	unsigned		btemp;
+
+	do
+	{
+		btemp = *(s_spanletvars.pbase + (s_spanletvars.s >> 16) + (s_spanletvars.t >> 16) * cachewidth);
+		if (btemp != 255 && *s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		{
+			int			ofs = SPANLET_OFS;
+			unsigned	cur = TC_CURRENT (ofs);
+			byte		out = (a < 128) ? vid.alphamap[btemp + *s_spanletvars.pdest*256]
+										: vid.alphamap[btemp*256 + *s_spanletvars.pdest];
+			*s_spanletvars.pdest = out;
+			TC_PUT (ofs, TC_Lerp (cur, TC_Sample (p32, cachewidth, w, h, s_spanletvars.s, s_spanletvars.t, keyed), a), out);
+		}
+		s_spanletvars.izi += s_spanletvars.izistep;
+		s_spanletvars.pdest++;
+		s_spanletvars.pz++;
+		s_spanletvars.s += s_spanletvars.sstep;
+		s_spanletvars.t += s_spanletvars.tstep;
+	} while (--s_spanletvars.spancount > 0);
+}
+
+static void R_DrawSpanletTurbulentBlend_TC( void )
+{
+	const unsigned	*p32 = r_polydesc.pixels32;
+	const int		a = s_tcalpha;
+	unsigned		btemp;
+	int				sturb, tturb, ss, tt;
+
+	do
+	{
+		ss = s_spanletvars.s + r_turb_turb[(s_spanletvars.t>>16)&(CYCLE-1)];
+		tt = s_spanletvars.t + r_turb_turb[(s_spanletvars.s>>16)&(CYCLE-1)];
+		sturb = (ss>>16)&63;
+		tturb = (tt>>16)&63;
+		btemp = *( s_spanletvars.pbase + ( sturb ) + ( tturb << 6 ) );
+
+		if ( *s_spanletvars.pz <= ( s_spanletvars.izi >> 16 ) )
+		{
+			int			ofs = SPANLET_OFS;
+			unsigned	cur = TC_CURRENT (ofs);
+			byte		out = (a < 128) ? vid.alphamap[btemp + *s_spanletvars.pdest*256]
+										: vid.alphamap[btemp*256 + *s_spanletvars.pdest];
+			*s_spanletvars.pdest = out;
+			TC_PUT (ofs, TC_Lerp (cur, TC_SampleWrap64 (p32, ss, tt), a), out);
+		}
+		s_spanletvars.izi += s_spanletvars.izistep;
+		s_spanletvars.pdest++;
+		s_spanletvars.pz++;
+		s_spanletvars.s += s_spanletvars.sstep;
+		s_spanletvars.t += s_spanletvars.tstep;
+	} while ( --s_spanletvars.spancount > 0 );
+}
+
+static void R_DrawSpanletConstant_TC( void )
+{
+	const unsigned	src = tc_pal[r_polyblendcolor];
+	do
+	{
+		if (*s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		{
+			int			ofs = SPANLET_OFS;
+			unsigned	cur = TC_CURRENT (ofs);
+			byte		out = vid.alphamap[r_polyblendcolor + *s_spanletvars.pdest*256];
+			*s_spanletvars.pdest = out;
+			TC_PUT (ofs, TC_Lerp (cur, src, 85), out);
+		}
+		s_spanletvars.izi += s_spanletvars.izistep;
+		s_spanletvars.pdest++;
+		s_spanletvars.pz++;
+	} while (--s_spanletvars.spancount > 0);
+}
+
+/*
 ** R_ClipPolyFace
 **
 ** Clips the winding at clip_verts[clip_current] and changes clip_current
@@ -958,6 +1071,23 @@ void R_ClipAndDrawPoly ( float alpha, int isturbulent, qboolean textured )
 		}
 	}
 
+	// true colour: same choices, blended in 32 bits (not for stippled alpha)
+	if ( r_tc_frame && !( textured && alpha != 1 && sw_stipplealpha->value ) )
+	{
+		s_tcalpha = ( alpha > 0.33 ) ? 170 : 85;
+		if ( !textured )
+			r_polydesc.drawspanlet = R_DrawSpanletConstant_TC;
+		else if ( r_polydesc.pixels32 )
+		{
+			if ( alpha == 1 )
+				r_polydesc.drawspanlet = R_DrawSpanletOpaque_TC;
+			else if ( isturbulent )
+				r_polydesc.drawspanlet = R_DrawSpanletTurbulentBlend_TC;
+			else
+				r_polydesc.drawspanlet = R_DrawSpanletBlend_TC;
+		}
+	}
+
 	// clip to the frustum in worldspace
 	nump = r_polydesc.nump;
 	clip_current = 0;
@@ -1059,6 +1189,8 @@ void R_BuildPolygonFromSurface(msurface_t *fa)
 		r_polydesc.pixels       = fa->texinfo->image->pixels[0];
 		r_polydesc.pixel_width  = fa->texinfo->image->width;
 		r_polydesc.pixel_height = fa->texinfo->image->height;
+		r_polydesc.pixels32     = r_tc_frame ? R_TC_SkinPixels (fa->texinfo->image) : NULL;
+		r_polydesc.keyed        = 0;
 	}
 // PGM 09/16/98
 	else
@@ -1071,6 +1203,8 @@ void R_BuildPolygonFromSurface(msurface_t *fa)
 		r_polydesc.pixels       = scache->data;
 		r_polydesc.pixel_width  = scache->width;
 		r_polydesc.pixel_height = scache->height;
+		r_polydesc.pixels32     = (r_tc_frame && scache->tcoffset) ? (unsigned *)(scache->data + scache->tcoffset) : NULL;
+		r_polydesc.keyed        = 0;
 
 		tmins[0] = fa->texturemins[0];
 		tmins[1] = fa->texturemins[1];

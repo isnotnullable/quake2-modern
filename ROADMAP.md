@@ -30,7 +30,7 @@ Ground rules for everything below:
 |---|---|---|
 | SDL3 platform layer (Windows, macOS, Linux), 64-bit software renderer fixes, Windows/macOS CI | [PR #2](https://github.com/isnotnullable/quake2-modern/pull/2) | In review |
 | HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
-| Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | Draft, being tested on the owner's PC; merges after #2 and #1 |
+| Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | Draft, being tested on the owner's PC; merges after #2 and #1 |
 | Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
 | Full settings menus | not started | Next after sound device |
 

@@ -370,10 +370,10 @@ mixer state once a second.
 
 ## True-colour software world (sw_texfilter 1)
 
-`sw_texfilter 1` ("texture filter" in the software video menu) makes walls and
-floors look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
-cache and bilinear texture filtering. Sprites, particles, water, sky and the HUD
-stay classic 8-bit. `sw_texfilter 2` is the older ordered-dither
+`sw_texfilter 1` ("texture filter" in the software video menu) makes the 3D
+view look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
+cache, bilinear filtering and 32-bit blending for everything in the world.
+The HUD and 2D stay pixel-sharp 8-bit. `sw_texfilter 2` is the older ordered-dither
 look. Code: ref_soft/r_tc.c.
 
 - Each surface cache entry gets a 32-bit plane beside its 8-bit one. The
@@ -386,8 +386,14 @@ look. Code: ref_soft/r_tc.c.
   8-bit frame still holds that value, i.e. nothing 8-bit (particles,
   translucency, HUD) was drawn over it.
 - Alias models, including the view weapon, are drawn with a bilinear skin
-  and smooth light in true colour (opaque models; translucent and shell
-  effects stay 8-bit).
+  and smooth light in true colour. Translucent models and shells (quad,
+  pent) are blended in 32 bits.
+- Sprites (explosions, flares), beams, translucent windows and water,
+  opaque water/lava/slime and the sky are drawn bilinear in true colour, and
+  translucency is blended in 32 bits against what is already on screen.
+- Particles are round, soft-edged dots blended in 32 bits, like GL's particle
+  texture (the 8-bit frame keeps the classic squares).
+- Stippled translucency (sw_stipplealpha 1) and the HUD/2D stay 8-bit.
 - `screenshot` saves the composited true-colour frame as a .tga while the
   filter is on.
 - This is active only with the 32-bit DIB presenter (windowed or borderless).

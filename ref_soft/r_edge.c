@@ -888,6 +888,7 @@ void D_TurbulentSurf (surf_t *s)
 	miplevel = 0;
 	cacheblock = pface->texinfo->image->pixels[0];
 	cachewidth = 64;
+	r_turb_pbase32 = r_tc_frame ? R_TC_SkinPixels (pface->texinfo->image) : NULL;
 
 	if (s->insubmodel)
 	{
@@ -954,7 +955,18 @@ void D_SkySurf (surf_t *s)
 
 	D_CalcGradients (pface);
 
-	D_DrawSpans16 (s->spans);
+	if (r_tc_frame)
+	{
+		spanparams_t p;
+		D_SpanParamsFromGlobals (&p);
+		p.cacheblock32 = R_TC_SkinPixels (pface->texinfo->image);
+		if (p.cacheblock32)
+			D_DrawSpans16_TC_P (s->spans, &p, 0, 0x7FFFFFFF);
+		else
+			D_DrawSpans16 (s->spans);
+	}
+	else
+		D_DrawSpans16 (s->spans);
 
 // set up a gradient for the background surface that places it
 // effectively at infinity distance from the viewpoint

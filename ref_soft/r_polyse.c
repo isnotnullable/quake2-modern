@@ -813,6 +813,36 @@ void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage)
 }
 
 
+
+/*
+================
+R_AliasTCColor
+
+True-colour lit, bilinear skin sample for the translucent model drawers
+(the opaque drawer has its own copy in R_AliasSpans_S).
+================
+*/
+static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int llight)
+{
+	const unsigned	*skin32 = r_aliasskin32;
+	const int		skinwidth = r_affinetridesc.skinwidth;
+	const int		skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	int				i0 = lptex - (const byte *)r_affinetridesc.pskin, i1, i2, i3, fac;
+	unsigned		c, r8, g8, b8;
+
+	if ((unsigned)i0 > (unsigned)skinlast)
+		i0 = i0 < 0 ? 0 : skinlast;
+	i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
+	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+	c = TC_Bilerp (skin32[i0], skin32[i1], skin32[i2], skin32[i3], (lsfrac >> 8) & 0xFF, (ltfrac >> 8) & 0xFF);
+	fac = tc_fullbright[*lptex] ? 256 : tc_fac[(llight >> 4) & 1023];
+	r8 = (((c >> 16) & 0xFF) * fac) >> 8;	if (r8 > 255) r8 = 255;
+	g8 = (((c >> 8) & 0xFF) * fac) >> 8;	if (g8 > 255) g8 = 255;
+	b8 = ((c & 0xFF) * fac) >> 8;			if (b8 > 255) b8 = 255;
+	return (r8 << 16) | (g8 << 8) | b8;
+}
+
 /*
 ================
 R_PolysetDrawSpans8
@@ -860,7 +890,15 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 				{
 					int temp = vid.colormap[*lptex + ( llight & 0xFF00 )];
 
-					*lpdest = vid.alphamap[temp+ *lpdest*256];
+					if (r_tc_frame && r_aliasskin32)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[temp+ *lpdest*256];
+						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), 85), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[temp+ *lpdest*256];
 				}
 				lpdest++;
 				lzi += r_zistepx;
@@ -916,7 +954,15 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 			{
 				if ((lzi >> 16) >= *lpz)
 				{
-					*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
+					if (r_tc_frame)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], 85), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
 				}
 				lpdest++;
 				lzi += r_zistepx;
@@ -970,7 +1016,15 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 				{
 					int temp = vid.colormap[*lptex + ( llight & 0xFF00 )];
 
-					*lpdest = vid.alphamap[temp*256 + *lpdest];
+					if (r_tc_frame && r_aliasskin32)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[temp*256 + *lpdest];
+						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), 170), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[temp*256 + *lpdest];
 					*lpz = lzi >> 16;
 				}
 				lpdest++;
@@ -1027,7 +1081,15 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 			{
 				if ((lzi >> 16) >= *lpz)
 				{
-					*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
+					if (r_tc_frame)
+					{
+						int ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned cur = TC_CURRENT (ofs);
+						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], 170), *lpdest);
+					}
+					else
+						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
 				}
 				lpdest++;
 				lzi += r_zistepx;
