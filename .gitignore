@@ -14,3 +14,8 @@ build/
 *.pk3
 *.cin
 video/
+
+# Runtime data and object files
+baseq2/
+*.o
+*.ssv
