@@ -532,6 +532,7 @@ void R_ThreadsShutdown (void);
 void R_FlushAliasJobs (void);
 void R_Profile_f (void);
 void R_ProfileShutdown (void);
+void R_ProfileFrame (void);
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg);
 
 // r_edge.c: deferred, multithreaded solid surfaces

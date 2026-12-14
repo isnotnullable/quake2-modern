@@ -1125,6 +1125,7 @@ void R_BeginFrame( float camera_separation )
 	extern void Draw_BuildGammaTable( void );
 
 	R_ThreadsFrame ();
+	R_ProfileFrame ();
 	R_TC_BeginFrame ();
 
 	/*

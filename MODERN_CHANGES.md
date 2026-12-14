@@ -422,15 +422,18 @@ elsewhere).
   rights. It samples the main and render threads about every 1 ms and
   writes <gamedir>/swprof.txt (module bases plus an address histogram), which
   is symbolized offline against the same binaries.
+  `+set sw_profile_auto N` starts an N-second profile at the first frame
+  with a world, e.g. when a timedemo starts, with no key presses.
 - CPU topology (`sw_threadaffinity`, Windows 10+): the pool reads cores,
   last-level cache (CCX/CCD), NUMA node and efficiency class per logical CPU
   from GetSystemCpuSetInformation, and L3 sizes from
   GetLogicalProcessorInformationEx. Modes:
-  0 = auto: P-cores only on Intel hybrid, the larger-L3 CCD on AMD X3D, the
-  NUMA node with local memory on Threadripper / multi-socket, one thread per
-  physical core, pinned. 1 = unpinned, all logical CPUs. 2 = one L3 group.
-  3 = one NUMA node. 4 = all physical cores, pinned. 5 = all logical CPUs,
-  pinned. `sw_threads N` caps the count. The choice is printed to the console.
+  0 = auto: every logical CPU of the fastest efficiency class (leaves out
+  Intel E-cores; same as 1 elsewhere). On a Threadripper 2990WX at 1440p with
+  the filter on: 1 = 58.0 fps, 4 = 56.3, old auto (one NUMA node, physical
+  cores) = 46.9. This work is throughput-bound, so narrowing loses.
+  1 = unpinned, all logical CPUs. 2 = one L3 group. 3 = one NUMA node.
+  4 = all physical cores, pinned. 5 = all logical CPUs, pinned. `sw_threads N` caps the count. The choice is printed to the console.
 
 ## View edge strips fix
 

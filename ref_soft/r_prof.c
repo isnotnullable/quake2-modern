@@ -34,6 +34,7 @@ static volatile int	prof_stop;
 static HANDLE		prof_sampler;
 static int			prof_ms;
 static char			prof_path[MAX_OSPATH];
+static int			prof_auto_seconds;
 
 int RT_GetThreadHandles (HANDLE *out, int max);
 
@@ -149,7 +150,13 @@ void R_Profile_f (void)
 		Prof_Finish ();
 	}
 
-	prof_ms = ri.Cmd_Argc () > 1 ? atoi (ri.Cmd_Argv (1)) * 1000 : 10000;
+	if (prof_auto_seconds)
+	{
+		prof_ms = prof_auto_seconds * 1000;
+		prof_auto_seconds = 0;
+	}
+	else
+		prof_ms = ri.Cmd_Argc () > 1 ? atoi (ri.Cmd_Argv (1)) * 1000 : 10000;
 	if (prof_ms <= 0)
 		prof_ms = 10000;
 	Com_sprintf (prof_path, sizeof(prof_path), "%s/swprof.txt", ri.FS_Gamedir ());
@@ -175,6 +182,25 @@ void R_Profile_f (void)
 		prof_numthreads, prof_ms / 1000, prof_path);
 }
 
+/*
+** R_ProfileFrame: "+set sw_profile_auto N" starts an N-second profile at the
+** first frame that renders a world (e.g. when a timedemo starts), with no
+** key presses needed.
+*/
+void R_ProfileFrame (void)
+{
+	static cvar_t *sw_profile_auto;
+
+	if (!sw_profile_auto)
+		sw_profile_auto = ri.Cvar_Get ("sw_profile_auto", "0", 0);
+	if (sw_profile_auto->value <= 0 || !r_worldmodel || prof_sampler)
+		return;
+
+	prof_auto_seconds = (int)sw_profile_auto->value;
+	ri.Cvar_Set ("sw_profile_auto", "0");
+	R_Profile_f ();
+}
+
 void R_ProfileShutdown (void)
 {
 	if (!prof_sampler)
@@ -184,6 +210,10 @@ void R_ProfileShutdown (void)
 }
 
 #else
+
+void R_ProfileFrame (void)
+{
+}
 
 void R_Profile_f (void)
 {

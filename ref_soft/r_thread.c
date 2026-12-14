@@ -9,9 +9,11 @@
 **
 ** sw_threadaffinity picks which CPUs the pool runs on (Windows; elsewhere
 ** threads are left to the OS):
-**   0  auto: performance cores only (Intel hybrid), the CCD with the
-**      biggest L3 (AMD X3D), the NUMA node with local memory (Threadripper
-**      / multi-socket), one thread per physical core
+**   0  auto: every logical CPU of the fastest efficiency class, so the
+**      E-cores of Intel hybrid chips are left out; elsewhere this is the
+**      same as 1.  (Narrowing to one NUMA node, one CCD or physical cores
+**      only was measured slower on a 32-core Threadripper 2990WX: this
+**      work is throughput-bound and splits cleanly by screen rows.)
 **   1  no pinning: every logical CPU, scheduled by the OS (the old way)
 **   2  one L3 group (one CCX on Zen 1/2, one CCD on Zen 3+)
 **   3  one NUMA node
@@ -147,7 +149,7 @@ static int RT_Keep (int i, int mode, int bestllc, int bestnode, int besteff)
 
 	switch (mode)
 	{
-	case 0:	return t->eff == besteff && t->node == bestnode && (bestllc < 0 || t->llc == bestllc) && t->primary;
+	case 0:	return t->eff == besteff;
 	case 2:	return t->llc == bestllc;
 	case 3:	return t->node == bestnode;
 	case 4:	return t->primary;
@@ -367,6 +369,8 @@ void R_ThreadsFrame (void)
 	sel_count = 0;
 	if (mode != 1)
 		RT_SelectCPUs (mode);
+	if (mode == 0 && sel_count == topo_count)
+		sel_count = 0;		// nothing to exclude: leave scheduling to the OS
 	if (sel_count)
 		want = sel_count;
 #endif
