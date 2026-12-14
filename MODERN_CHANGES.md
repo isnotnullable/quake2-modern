@@ -288,7 +288,11 @@ Two options in the OpenGL video menu, both off ("original") by default:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites.
-* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics.
+* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics. On
+  screens wider than 4:3 the console background is a 16:9 version
+  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
+  1.5 inpainting) around the original, so it isn't stretched; with the option
+  off the original stretched background is kept.
 
 When an option is on, each texture of that kind is replaced by
 `<mod>/upscaled/<original path>.png` if it exists (e.g.
@@ -455,8 +459,10 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
-  from the original paks with `tools/upscale-textures`.
-  - `pending` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
+  from the original paks with `tools/upscale-textures`, plus an AI-extended
+  16:9 console background.
+  - `pending` isnotnullable (Opus 5.5): Widescreen console background painted by AI (16:9)
+  - `0dc3ba0` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
   - `6ab14c0` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
 - **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in

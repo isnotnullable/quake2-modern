@@ -9,6 +9,15 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       to <workdir>/in/<name>.png, listed in <workdir>/manifest.txt.  Images
       that already have a result in <outdir> are skipped (resume).
 
+  q2texprep wide-prep <conback.png> <canvas.png> <mask.png>
+      For the widescreen console background: puts the (upscaled) 4:3
+      conback in the middle of a 1024x576 (16:9) canvas and writes the mask
+      of the two side strips for an AI inpainting model to fill.
+
+  q2texprep wide-finish <filled.png> <conback.png> <out.png>
+      Scales the filled canvas to 16:9 at the conback's height and puts the
+      full-resolution conback back in the middle, blended at the seams.
+
   q2texprep finish <workdir> <outdir>
       Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,
       puts back the original transparency and writes
@@ -669,14 +678,165 @@ static int Finish (const char *workdir, const char *outdir)
 	return missing ? 2 : 0;
 }
 
+
+/* ------------------------------------------------- widescreen console */
+
+#define WIDE_W		1024		// canvas for the inpainting model (16:9,
+#define WIDE_H		576			// multiples of 64 for Stable Diffusion 1.5)
+#define WIDE_OVERLAP	16		// mask reaches this far into the original
+#define WIDE_FEATHER	48		// seam blend width at full resolution
+
+// RGBA resize: area average when shrinking, bilinear when growing
+static byte *Resize (const byte *in, int iw, int ih, int ow, int oh)
+{
+	byte	*out = malloc (ow * oh * 4);
+	int		x, y, c;
+	double	sx = (double)iw / ow, sy = (double)ih / oh;
+
+	for (y = 0 ; y < oh ; y++)
+		for (x = 0 ; x < ow ; x++)
+		{
+			byte	*d = out + (y*ow + x)*4;
+
+			if (sx > 1 || sy > 1)
+			{
+				int		x0 = (int)(x * sx), x1 = (int)((x + 1) * sx);
+				int		y0 = (int)(y * sy), y1 = (int)((y + 1) * sy);
+				double	sum[4] = {0, 0, 0, 0};
+				int		n = 0, xx, yy;
+
+				if (x1 <= x0) x1 = x0 + 1;
+				if (y1 <= y0) y1 = y0 + 1;
+				if (x1 > iw) x1 = iw;
+				if (y1 > ih) y1 = ih;
+				for (yy = y0 ; yy < y1 ; yy++)
+					for (xx = x0 ; xx < x1 ; xx++, n++)
+						for (c = 0 ; c < 4 ; c++)
+							sum[c] += in[(yy*iw + xx)*4 + c];
+				for (c = 0 ; c < 4 ; c++)
+					d[c] = (byte)(sum[c] / n + 0.5);
+			}
+			else
+			{
+				double	fx = (x + 0.5) * sx - 0.5, fy = (y + 0.5) * sy - 0.5;
+				int		x0, y0, x1, y1;
+				double	ax, ay;
+
+				if (fx < 0) fx = 0;
+				if (fy < 0) fy = 0;
+				x0 = (int)fx; y0 = (int)fy;
+				x1 = x0 + 1 < iw ? x0 + 1 : iw - 1;
+				y1 = y0 + 1 < ih ? y0 + 1 : ih - 1;
+				ax = fx - x0; ay = fy - y0;
+				for (c = 0 ; c < 4 ; c++)
+				{
+					double	t = in[(y0*iw + x0)*4 + c] * (1 - ax) + in[(y0*iw + x1)*4 + c] * ax;
+					double	b = in[(y1*iw + x0)*4 + c] * (1 - ax) + in[(y1*iw + x1)*4 + c] * ax;
+					d[c] = (byte)(t * (1 - ay) + b * ay + 0.5);
+				}
+			}
+		}
+	return out;
+}
+
+static int WidePrep (const char *conback, const char *canvaspath, const char *maskpath)
+{
+	int		w, h, comp, x, y, cw, left;
+	byte	*pic, *mid, *canvas, *mask;
+
+	pic = stbi_load (conback, &w, &h, &comp, 4);
+	if (!pic)
+	{
+		fprintf (stderr, "can't load %s\n", conback);
+		return 1;
+	}
+	cw = WIDE_H * w / h;		// 768 for a 4:3 conback
+	left = (WIDE_W - cw) / 2;
+	mid = Resize (pic, w, h, cw, WIDE_H);
+	canvas = malloc (WIDE_W * WIDE_H * 3);
+	mask = malloc (WIDE_W * WIDE_H);
+	for (y = 0 ; y < WIDE_H ; y++)
+		for (x = 0 ; x < WIDE_W ; x++)
+		{
+			// mirror the picture into the strips so the model starts from
+			// its colours; the mask has it repainted
+			int		sx = x - left;
+			byte	*s, *d = canvas + (y*WIDE_W + x)*3;
+
+			if (sx < 0)
+				sx = -sx - 1;
+			if (sx >= cw)
+				sx = 2*cw - sx - 1;
+			if (sx < 0) sx = 0;
+			if (sx >= cw) sx = cw - 1;
+			s = mid + (y*cw + sx)*4;
+			d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+			mask[y*WIDE_W + x] = (x < left + WIDE_OVERLAP || x >= left + cw - WIDE_OVERLAP) ? 255 : 0;
+		}
+	if (!stbi_write_png (canvaspath, WIDE_W, WIDE_H, 3, canvas, WIDE_W*3)
+		|| !stbi_write_png (maskpath, WIDE_W, WIDE_H, 1, mask, WIDE_W))
+	{
+		fprintf (stderr, "can't write %s or %s\n", canvaspath, maskpath);
+		return 1;
+	}
+	printf ("%s: %ix%i canvas, %i px strips to fill\n", canvaspath, WIDE_W, WIDE_H, left + WIDE_OVERLAP);
+	return 0;
+}
+
+static int WideFinish (const char *filledpath, const char *conback, const char *outpath)
+{
+	int		fw, fh, w, h, comp, x, y, c, ow, left;
+	byte	*filled, *pic, *wide;
+
+	filled = stbi_load (filledpath, &fw, &fh, &comp, 4);
+	pic = stbi_load (conback, &w, &h, &comp, 4);
+	if (!filled || !pic)
+	{
+		fprintf (stderr, "can't load %s or %s\n", filledpath, conback);
+		return 1;
+	}
+	if (fw * 9 != fh * 16)
+		fprintf (stderr, "warning: %s is %ix%i, not 16:9\n", filledpath, fw, fh);
+	ow = (h * 16 / 9 + 3) & ~3;	// 16:9 at the conback's height, a multiple of 4
+	left = (ow - w) / 2;
+	wide = Resize (filled, fw, fh, ow, h);
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			// the original, fading into the generated strips at its edges
+			int		edge = x < w - 1 - x ? x : w - 1 - x;
+			double	a = edge >= WIDE_FEATHER ? 1.0 : (double)edge / WIDE_FEATHER;
+			byte	*s = pic + (y*w + x)*4, *d = wide + (y*ow + left + x)*4;
+
+			for (c = 0 ; c < 3 ; c++)
+				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
+		}
+	for (x = 0 ; x < ow * h ; x++)
+		wide[x*4 + 3] = 255;
+	MakeDirs (outpath);
+	if (!stbi_write_png (outpath, ow, h, 4, wide, ow*4))
+	{
+		fprintf (stderr, "can't write %s\n", outpath);
+		return 1;
+	}
+	printf ("%s: %ix%i\n", outpath, ow, h);
+	return 0;
+}
+
 int main (int argc, char **argv)
 {
 	if (argc >= 5 && !strcmp (argv[1], "export"))
 		return Export (argv[2], argv[3], argv[4], argc >= 6 && !strcmp (argv[5], "--pics"));
 	if (argc == 4 && !strcmp (argv[1], "finish"))
 		return Finish (argv[2], argv[3]);
+	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
+		return WidePrep (argv[2], argv[3], argv[4]);
+	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
+		return WideFinish (argv[2], argv[3], argv[4]);
 	fprintf (stderr,
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
-		"       q2texprep finish <workdir> <outdir>\n");
+		"       q2texprep finish <workdir> <outdir>\n"
+		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
+		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
 	return 1;
 }

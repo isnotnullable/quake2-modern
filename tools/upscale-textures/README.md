@@ -23,7 +23,13 @@ Windows (any Vulkan GPU; downloads Real-ESRGAN on first run, or reuses the one i
 powershell -ExecutionPolicy Bypass -File tools\upscale-textures\upscale-textures.ps1 -GameDir G:\Games\q2modern
 ```
 
-Options: `-Pics` also upscales the menu, HUD and console pics; `-Mod xatrix` (or `rogue`,
+Options: `-Pics` also upscales the menu, HUD and console pics and makes a 16:9 console
+background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
+the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
+([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
+`outpaint.dgl`) paints the strips either side, Real-ESRGAN sharpens them, and
+`q2texprep wide-finish` puts the full-resolution original back in the middle. That step
+downloads stable-diffusion.cpp and the 4.3 GB inpainting model on first use; `-NoWide` skips it. `-Mod xatrix` (or `rogue`,
 etc.) does a mission pack; `-Tile 200` if the GPU runs out of memory. Re-running resumes.
 
 Other systems: `q2texprep export <gamedir>/baseq2 work <gamedir>/baseq2/upscaled`, then

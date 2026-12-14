@@ -1491,8 +1491,23 @@ static image_t *GL_LoadUpscaled (char *name, imagetype_t type)
 		return NULL;
 
 	// the original's size; a replacement whose original is gone (or that
-	// is smaller than it) is not used
-	if (!GL_OriginalSize (name, &origw, &origh) || width < origw || height < origh)
+	// is smaller than it) is not used.  The exception is the widescreen
+	// versions of full-screen pics (pics/conback_wide), which are made by
+	// extending the original and have no original of their own: they are
+	// 4x like every replacement.
+	if (!GL_OriginalSize (name, &origw, &origh))
+	{
+		int len = strlen (name);
+
+		if (type == it_pic && len > 9 && !strcmp (name+len-9, "_wide.pcx"))
+		{
+			origw = width / 4;
+			origh = height / 4;
+		}
+		else
+			origw = origh = 0;
+	}
+	if (origw <= 0 || origh <= 0 || width < origw || height < origh)
 	{
 		Upscaled_Free (pic);
 		return NULL;
