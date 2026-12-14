@@ -356,6 +356,84 @@ void Draw_Cinematic (int x, int y, int w, int h, int cols, int rows, byte *data,
 
 /*
 =============
+Draw_CinematicRGBA
+
+True-colour frames of the HD / AI-upscaled cinematics.  The 8-bit frame
+buffer gets a nearest-colour version (the game palette, through a 15-bit
+lookup table), which is what screenshots and 8-bit displays show; the
+platform layer can then present the real thing through
+sw_cinematic_rgba_hook.
+=============
+*/
+qboolean (*sw_cinematic_rgba_hook) (int x, int y, int w, int h, int cols, int rows, const byte *rgba);
+
+static byte		*sw_rgb15to8;
+
+static void Draw_BuildRGB15Table (void)
+{
+	int		r, g, b, i, best, bestdist;
+	const byte *pal = (const byte *)d_8to24table;
+
+	sw_rgb15to8 = malloc (32768);
+	if (!sw_rgb15to8)
+		return;
+	for (r = 0 ; r < 32 ; r++)
+		for (g = 0 ; g < 32 ; g++)
+			for (b = 0 ; b < 32 ; b++)
+			{
+				int rr = (r << 3) | (r >> 2), gg = (g << 3) | (g >> 2), bb = (b << 3) | (b >> 2);
+
+				best = 0;
+				bestdist = 0x7fffffff;
+				for (i = 0 ; i < 255 ; i++)		// 255 is the transparent colour
+				{
+					int dr = rr - pal[i*4+0], dg = gg - pal[i*4+1], db = bb - pal[i*4+2];
+					int d = dr*dr*3 + dg*dg*4 + db*db*2;
+					if (d < bestdist)
+					{
+						bestdist = d;
+						best = i;
+					}
+				}
+				sw_rgb15to8[(r << 10) | (g << 5) | b] = best;
+			}
+}
+
+void Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial)
+{
+	int		u, v, x0, y0, x1, y1;
+
+	if (!rgba || cols <= 0 || rows <= 0 || w <= 0 || h <= 0)
+		return;
+	if (!sw_rgb15to8)
+		Draw_BuildRGB15Table ();
+
+	x0 = x < 0 ? 0 : x;
+	y0 = y < 0 ? 0 : y;
+	x1 = x + w > vid.width ? vid.width : x + w;
+	y1 = y + h > vid.height ? vid.height : y + h;
+
+	if (sw_rgb15to8)
+	{
+		for (v = y0 ; v < y1 ; v++)
+		{
+			const byte	*src = rgba + ((v - y) * rows / h) * cols * 4;
+			byte		*dest = vid.buffer + v * vid.rowbytes;
+
+			for (u = x0 ; u < x1 ; u++)
+			{
+				const byte *p = src + ((u - x) * cols / w) * 4;
+				dest[u] = sw_rgb15to8[((p[0] >> 3) << 10) | ((p[1] >> 3) << 5) | (p[2] >> 3)];
+			}
+		}
+	}
+
+	if (sw_cinematic_rgba_hook)
+		sw_cinematic_rgba_hook (x, y, w, h, cols, rows, rgba);
+}
+
+/*
+=============
 Draw_Pic
 =============
 */
