@@ -21,6 +21,20 @@ Documentation:
   a cvar reference
 * [ROADMAP.md](ROADMAP.md): what's done, in progress and planned, kept current
 
+## Renderers side by side
+
+The same frame (base1, the start of the first level) at 2560x1440 in each
+renderer: software with the true-colour filter (`sw_texfilter 1`), OpenGL and
+Vulkan. Click an image for the full size.
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
+
+Known difference: the software renderer draws the glass panel on the right
+more opaque than GL and Vulkan, so the emblem behind it doesn't show through.
+Vulkan is still in review ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
+
 ## No support
 
 This is a personal project, shared as-is. Bug reports, feature requests and

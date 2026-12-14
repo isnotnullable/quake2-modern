@@ -35,6 +35,23 @@ See the GNU General Public License for more details.
 
 #define	SDLW_WINDOW_TITLE	"Quake 2"
 
+/*
+** Test runs in the background (test_background 1 or 2, set on the command
+** line).  The client sets this hint before any refresh library makes its
+** window, so every renderer sees it through the one shared SDL instance.
+**   1 = a borderless window at vid_xpos,vid_ypos that never takes focus,
+**       is never raised and never grabs the mouse
+**   2 = the same, hidden (for timedemos; nothing appears on screen)
+*/
+#define SDLW_HINT_TEST_BACKGROUND	"Q2_TEST_BACKGROUND"
+
+static int SDLW_TestBackground( void )
+{
+	const char *h = SDL_GetHint( SDLW_HINT_TEST_BACKGROUND );
+
+	return h ? SDL_atoi( h ) : 0;
+}
+
 static int VIDW_FullscreenMode( float value )
 {
 	int v = ( int ) value;
@@ -103,6 +120,15 @@ static SDL_Window *SDLW_CreateWindow( int width, int height, int fsmode, int xpo
 	SDL_PropertiesID props;
 	float			density = 1.0f;
 	const SDL_DisplayMode *dm;
+	int				bg = SDLW_TestBackground();
+
+	if ( bg )
+	{
+		// never cover the screen or take focus from whoever is using the PC
+		fsmode = VIDFS_WINDOWED;
+		extraflags |= SDL_WINDOW_BORDERLESS | SDL_WINDOW_NOT_FOCUSABLE;
+		SDL_SetHint( SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0" );
+	}
 
 	dm = SDL_GetDesktopDisplayMode( display );
 	if ( dm && dm->pixel_density > 0 )
@@ -159,9 +185,11 @@ static SDL_Window *SDLW_CreateWindow( int width, int height, int fsmode, int xpo
 		SDL_SetWindowFullscreen( win, true );
 	}
 
-	SDL_ShowWindow( win );
+	if ( bg != 2 )
+		SDL_ShowWindow( win );
 	SDL_SyncWindow( win );
-	SDL_RaiseWindow( win );
+	if ( !bg )
+		SDL_RaiseWindow( win );
 
 	SDL_GetWindowSizeInPixels( win, pw, ph );
 	return win;
