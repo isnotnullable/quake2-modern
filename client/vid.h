@@ -43,6 +43,7 @@ void	SCR_WrapRefresh (void);						// call after every refresh DLL load
 void	VID_Init (void);
 void	VID_Shutdown (void);
 void	VID_CheckChanges (void);
+float	VID_GetRefreshRate (void);	// Hz of the game window's monitor
 
 void	VID_MenuInit( void );
 void	VID_MenuDraw( void );

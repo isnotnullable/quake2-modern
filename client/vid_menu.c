@@ -22,9 +22,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #define REF_SOFT	0
 #define REF_OPENGL	1
-#define REF_3DFX	2
-#define REF_POWERVR	3
-#define REF_VERITE	4
+#define REF_VULKAN	2
+#define REF_3DFX	3
+#define REF_POWERVR	4
+#define REF_VERITE	5
 
 extern cvar_t *vid_ref;
 extern cvar_t *vid_fullscreen;
@@ -178,6 +179,10 @@ static void ApplyChanges( void *unused )
 		Cvar_Set( "vid_ref", "gl" );
 		Cvar_Set( "gl_driver", "opengl32" );
 		break;
+	case REF_VULKAN:
+		// ref_vk shares the OpenGL page: it runs the same scene code
+		Cvar_Set( "vid_ref", "vk" );
+		break;
 	case REF_3DFX:
 		Cvar_Set( "vid_ref", "gl" );
 		Cvar_Set( "gl_driver", "3dfxgl" );
@@ -196,7 +201,7 @@ static void ApplyChanges( void *unused )
 	** update appropriate stuff if we're running OpenGL and gamma
 	** has been modified
 	*/
-	if ( Q_stricmp( vid_ref->string, "gl" ) == 0 )
+	if ( Q_stricmp( vid_ref->string, "gl" ) == 0 || Q_stricmp( vid_ref->string, "vk" ) == 0 )
 	{
 		if ( vid_gamma->modified )
 		{
@@ -282,6 +287,7 @@ void VID_MenuInit( void )
 	{
 		"[software      ]",
 		"[default OpenGL]",
+		"[Vulkan        ]",
 		"[3Dfx OpenGL   ]",
 		"[PowerVR OpenGL]",
 //		"[Rendition OpenGL]",
@@ -356,6 +362,11 @@ void VID_MenuInit( void )
 		else
 //			s_ref_list[s_current_menu_index].curvalue = REF_VERITE;
 			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
+	}
+	else if ( strcmp( vid_ref->string, "vk" ) == 0 )
+	{
+		s_current_menu_index = OPENGL_MENU;
+		s_ref_list[s_current_menu_index].curvalue = REF_VULKAN;
 	}
 
 	s_software_menu.x = viddef.width * 0.50;

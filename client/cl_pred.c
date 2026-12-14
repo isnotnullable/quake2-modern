@@ -259,6 +259,19 @@ void CL_PredictMovement (void)
 		VectorCopy (pm.s.origin, cl.predicted_origins[frame]);
 	}
 
+	// cl_async: also run the move so far, not yet sent, so the view
+	// keeps up with the player between moves.  Its result isn't saved:
+	// the sent move is predicted in full on the next frame.
+	if (cl_partialcmd && cl_async->value)
+	{
+		cmd = &cl.cmds[current & (CMD_BACKUP-1)];
+		if (cmd->msec > 0)
+		{
+			pm.cmd = *cmd;
+			Pmove (&pm);
+		}
+	}
+
 	oldframe = (ack-2) & (CMD_BACKUP-1);
 	oldz = cl.predicted_origins[oldframe][2];
 	step = pm.s.origin[2] - oldz;

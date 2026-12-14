@@ -109,6 +109,31 @@ SDL_Window *VID_GetWindow( void )
 }
 
 /*
+** VID_GetRefreshRate
+**
+** Refresh rate of the monitor the game window is on, in Hz (60 when it
+** can't be read).  Used by vid_maxfps -1.
+*/
+float VID_GetRefreshRate( void )
+{
+	static Uint64		last;
+	static float		rate = 60;
+	SDL_Window			*w;
+	const SDL_DisplayMode	*dm;
+	Uint64				now = SDL_GetTicks();
+
+	// a mode lookup each frame is cheap, but there is no need for it
+	if ( last && now - last < 500 )
+		return rate;
+	last = now;
+
+	w = VID_GetWindow();
+	dm = SDL_GetCurrentDisplayMode( w ? SDL_GetDisplayForWindow( w ) : SDL_GetPrimaryDisplay() );
+	rate = ( dm && dm->refresh_rate > 1 ) ? dm->refresh_rate : 60;
+	return rate;
+}
+
+/*
 ** VID_ToggleFullscreen
 **
 ** Alt+Enter: switch between windowed and the last fullscreen style used
@@ -278,7 +303,7 @@ void VID_FreeReflib (void)
 ==============
 VID_LoadRefresh
 
-name is "soft" or "gl"; the library is ref_<name> next to the executable.
+name is "soft", "gl" or "vk"; the library is ref_<name> next to the executable.
 ==============
 */
 qboolean VID_LoadRefresh( char *name )
@@ -348,7 +373,8 @@ qboolean VID_LoadRefresh( char *name )
 	vidref_val = VIDREF_OTHER;
 	if(vid_ref)
 	{
-		if(!strcmp (vid_ref->string, "gl"))
+		// ref_vk draws with ref_gl's code, so the GL effect paths fit it
+		if(!strcmp (vid_ref->string, "gl") || !strcmp (vid_ref->string, "vk"))
 			vidref_val = VIDREF_GL;
 		else if(!strcmp(vid_ref->string, "soft"))
 			vidref_val = VIDREF_SOFT;
@@ -389,7 +415,11 @@ void VID_CheckChanges (void)
 		{
 			if ( strcmp (vid_ref->string, "soft") == 0 )
 				Com_Error (ERR_FATAL, "Couldn't fall back to software refresh!");
-			Cvar_Set( "vid_ref", "soft" );
+			// no Vulkan driver: OpenGL is the closest look, then software
+			if ( strcmp (vid_ref->string, "vk") == 0 )
+				Cvar_Set( "vid_ref", "gl" );
+			else
+				Cvar_Set( "vid_ref", "soft" );
 
 			/*
 			** drop the console if we fail to load a refresh

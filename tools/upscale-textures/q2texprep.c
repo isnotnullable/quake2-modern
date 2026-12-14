@@ -702,6 +702,9 @@ static int Luma (const byte *p)
 
 #define HYBRID_ERR		32	// AI block average this far from the original: AI changed it
 #define HYBRID_EDGE		48	// luma step that counts as text or an outline in text pics
+#define HYBRID_FAINT	20	// fainter luma step: counts where many of them cluster...
+#define HYBRID_WIN		3	// ...within this radius (a 7x7 window)...
+#define HYBRID_DENSE	8	// ...at least this many: a run of small or dim lettering
 
 /*
 Menu and HUD pics: the AI upscale (final, w*4 x h*4 RGBA) keeps its
@@ -753,6 +756,47 @@ static double HybridPic (byte *final, const byte *orig, int w, int h, int textpi
 							mask[y*w + x] = 1;
 					}
 		}
+	/*
+	Small or dim lettering (the help screen's "U.S. MARINE", the far end of
+	"SECRETS") has steps under HYBRID_EDGE, and the AI garbles it while
+	keeping its average colour.  In text pics, any 7x7 window dense with
+	fainter steps is treated as text: the whole of it is drawn with Scale4x.
+	*/
+	if (textpic)
+	{
+		byte	*faint = calloc (w * h, 1);
+		int		xx, yy;
+
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < w ; x++)
+			{
+				const byte	*o = orig + (y*w + x)*4;
+
+				if (!o[3])
+					continue;
+				if (x + 1 < w && abs (Luma (o) - Luma (o + 4)) > HYBRID_FAINT)
+					faint[y*w + x] = 1;
+				if (y + 1 < h && abs (Luma (o) - Luma (o + w*4)) > HYBRID_FAINT)
+					faint[y*w + x] = 1;
+			}
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < w ; x++)
+			{
+				int		count = 0;
+
+				for (yy = -HYBRID_WIN ; yy <= HYBRID_WIN ; yy++)
+					for (xx = -HYBRID_WIN ; xx <= HYBRID_WIN ; xx++)
+					{
+						int nx = x + xx, ny = y + yy;
+						if (nx >= 0 && ny >= 0 && nx < w && ny < h)
+							count += faint[ny*w + nx];
+					}
+				if (count >= HYBRID_DENSE && orig[(y*w + x)*4 + 3])
+					mask[y*w + x] = 1;
+			}
+		free (faint);
+	}
+
 	// one pixel of margin around each masked pixel
 	for (y = 0 ; y < h ; y++)
 		for (x = 0 ; x < w ; x++)
