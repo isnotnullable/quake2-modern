@@ -104,4 +104,11 @@ All rendering work comes first, then the other features.
 
 ## Backlog (not soon)
 
-Nothing right now: water reflections and the intrinsics pass moved into the plan above.
+- **64-bit Windows build with a 32-bit mod compatibility layer.** Run legacy
+  32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
+  engine: the mod's memory is mapped into the low 4 GB, and the game/engine
+  API calls are thunked across the 32/64-bit boundary.
+  - The emulator is a separate, reusable library in its own repository, under
+    a permissive licence (MIT or zlib), written without any GPL-derived code,
+    so it can be used in other projects and isn't tied to this GPL one.
+  - Until this lands, the Windows build stays 32-bit so every existing mod works.

@@ -428,10 +428,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Roadmap backlog: 64-bit Windows build with a 32-bit mod compatibility layer
+  (embedded x86-32 emulator as a separate, permissively licensed library).
+- **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
   Docs: the cinematics section describes the frame timing from PR #9 and the
   real upscale pipeline (ffmpeg encode), and the history lists PR #9.
-  - `pending` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
+  - `b04be79` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
 - **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
