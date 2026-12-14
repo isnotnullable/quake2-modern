@@ -278,6 +278,11 @@ void CL_PrepRefresh (void)
 
 	CL_RegisterTEntModels ();
 
+	// explosions, beams and lasers still on screen hold model pointers from
+	// the renderer that registered them; after a renderer switch
+	// (vid_restart) those point into the unloaded DLL ("Bad modeltype")
+	CL_ClearTEnts ();
+
 	num_cl_weaponmodels = 1;
 	strcpy(cl_weaponmodels[0], "weapon.md2");
 
