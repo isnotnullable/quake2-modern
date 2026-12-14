@@ -43,14 +43,18 @@ changes an item's state. In short:
   selection and Enter on the quit screen; id's 3.21 base; a true-colour,
   GL-like, multithreaded software renderer with a built-in profiler
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
-  renderer switching in a game.
-* **In progress:** full settings menus; Vulkan renderer.
+  renderer switching in a game; faster true-colour particles and HUD, and no
+  more sprites hidden behind translucent edges (PRs #14, #15).
+* **In progress:** Vulkan renderer (PR #13); uncapped frame rate with one
+  vsync setting and an fps counter (PR #8); AI-upscaled textures (PR #6);
+  full settings menus.
 * **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
   water reflections in every renderer; a SIMD pass on the software renderer),
   then multiplayer (mod installer, invite links, server browser, Discord Rich
   Presence, bots), controller support with no extra aim assist, first-run
   setup, quality of life (uncapped framerate, quicksave slots, subtitles,
-  colorblind HUD), macOS build.
+  colorblind HUD), macOS build. Backlog: a 64-bit Windows build that runs
+  32-bit mods through bridge32, a separate x86 emulator library.
 
 ## Building
 
@@ -82,7 +86,9 @@ Notes:
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
-  and a universal macOS binary on every push.
+  and a universal macOS binary on every push and pull request. GitHub often
+  leaves runs waiting in its queue for a long time, so builds are also checked
+  locally before merging.
 
 ## Base version: 3.21
 
@@ -446,7 +452,30 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
 
-None right now.
+### PR #13: Vulkan renderer (draft)
+
+`ref_vk`, picked under Video > driver or with `vid_ref vk`. Vulkan 1.1, so it
+runs on Pascal (GTX 10-series) and newer; without a Vulkan driver the game
+falls back to OpenGL. It runs the OpenGL renderer's own scene code on a Vulkan
+back end, so it looks the same and has the same features and `gl_*` settings.
+New cvars: `vk_validation`, `vk_device`. Still to test: more maps, cinematics,
+and a GTX 1080 Ti at 1440p.
+
+### PR #8: uncapped frame rate
+
+Frames are drawn at `vid_maxfps` (-1 = monitor refresh, the default; 0 = no
+limit; N = custom) while moves still go to the server at id's `cl_maxfps`, so
+movement and strafe-jumping are unchanged (`cl_async 1`; 0 restores id's
+loop, and timedemos always use it). `vid_vsync` (0 off, 1 on, 2 adaptive)
+replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
+
+### PR #6: AI-upscaled textures (draft)
+
+OpenGL video menu options **world graphics** (`r_upscaled`) and **menu and HUD
+art** (`r_upscaled_pics`), both off by default, load
+`<mod>/upscaled/<path>.png` made on your own PC from the original paks with
+`tools/upscale-textures` (Real-ESRGAN). Generated files are never committed.
+Software renderer support comes later.
 
 ## Known limitations
 
@@ -467,12 +496,14 @@ None right now.
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
-| PR #9 | HD/AI cinematics stay in sync with their audio when frames are skipped |
 | PR #4 | sound output device selection; Enter confirms quit |
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 | PR #5 | fix "Bad modeltype" after switching renderer mid-game |
 | PR #9 | HD/AI cinematic timing with skipped frames |
+| PR #12 | docs for the cinematic timing fix and upscale pipeline |
 | PR #3 (v9 to v20) | true-colour, GL-like software renderer; multithreaded, CPU-topology-aware; main thread on the fastest core; built-in profiler |
+| PR #14 (v22) | true colour: translucent edges no longer hide sprites; tint pass only when tinted |
+| PR #15 | threaded true-colour particles, faster scaled HUD blits, `test_label` |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -495,7 +526,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`e3ab6d8`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #15
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #pending
+  Docs refresh: every .md checked against `main`. Changelog completed (every
+  commit listed, times on every entry); roadmap, README feature list, open
+  PR summaries, History and CI notes brought up to date.
+  - `pending` isnotnullable (Opus 5.5): Docs: refresh all .md files against main
+- **`14fe2b8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5)
+  Changelog: PR #15 hashes filled in.
+- **`e3ab6d8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5) · merge of PR #15
   Software renderer: true-colour particles are drawn on the render threads
   with a lookup table for the soft edge instead of a square root per pixel;
   scaled 2D pictures and stretched pictures copy repeated rows. New
@@ -503,13 +541,15 @@ they were re-authored in UTC with the same content.)
   - `e2c05ac` isnotnullable (Opus 5.5): client: test_label cvar draws a label for automated test runs
   - `3a57ca6` isnotnullable (Opus 5.5): Docs: v22 fps, threaded particles, PR #14 hash
   - `fd91dc2` isnotnullable (Opus 5.5): ref_soft: thread true-colour particles, faster scaled 2D blits
-- **`0e1976a`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
+- **`0e1976a`** · 2026-12-14 21:33 · isnotnullable (Opus 5.5) · merge of PR #14
   Software renderer, true colour: particles and translucent models no longer
   write depth, so their transparent edges can't hide sprites behind them.
   The end-of-view pass for screen tints only runs while a tint is on screen.
   - `13ab4fb` isnotnullable (Opus 5.5): ref_soft: skip the end-of-view true-colour pass when nothing is tinted
   - `87467f2` isnotnullable (Opus 5.5): ref_soft: translucent edges no longer hide sprites behind them
-- **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
+  - `dae67f5` isnotnullable (Opus 5.5): Changelog: PR #14 view-pass commit
+  - `b2edd21` isnotnullable (Opus 5.5): Changelog: PR #14; fill in the PR #3 merge hash
+- **`0bb197b`** · 2026-12-14 21:10 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
   (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
   view; rendering is multithreaded and CPU-topology-aware, with the main thread
@@ -533,22 +573,26 @@ they were re-authored in UTC with the same content.)
   - `ed5dcbf` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
   - `8b8debb` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
   - `a56af62` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
-- **`8f676dc`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  - `6af49b0` isnotnullable (Opus 5.5): Changelog: PR #3 docs commit
+  - `33e8e54` isnotnullable (Opus 5.5): Changelog: PR #3 roadmap fps commit
+  - `38147f9` isnotnullable (Opus 5.5): Changelog: PR #3 entry on the rewritten history
+  - `ae46eb6` isnotnullable (Opus 5.5): Changelog: PR #3 polygon crash fix
+- **`8f676dc`** · 2026-12-14 21:09 · isnotnullable (Opus 5.5)
   Roadmap: the emulator library is named bridge32.
-- **`ca8b8c8`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`ca8b8c8`** · 2026-12-14 21:06 · isnotnullable (Opus 5.5)
   Roadmap backlog: 64-bit Windows build with a 32-bit mod compatibility layer
   (embedded x86-32 emulator as a separate, permissively licensed library).
-- **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
+- **`d5289ac`** · 2026-12-14 21:01 · isnotnullable (Opus 5.5) · merge of PR #12
   Docs: the cinematics section describes the frame timing from PR #9 and the
   real upscale pipeline (ffmpeg encode), and the history lists PR #9.
   - `b04be79` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
-- **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
   hashes updated to the new history.
 - **`6781930`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
   Docs: changelog notes on merges; merges are now done locally in UTC.
-- **`981775f`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
+- **`981775f`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
   Docs: added this per-commit changelog, backfilled for every commit on `main`.
 - **`daae689`** · 2026-12-14 20:45 · isnotnullable (Opus 5.5) · merge of PR #9
   HD/AI cinematics stay in sync with their audio when the video skips
