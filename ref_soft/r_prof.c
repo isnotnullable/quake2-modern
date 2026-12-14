@@ -14,6 +14,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <tlhelp32.h>
 
 #define PROF_HASH		(1 << 17)
 #define PROF_THREADS	(1 + 32)
@@ -73,6 +74,22 @@ static void Prof_Write (void)
 		prof_ms, prof_numthreads, sw_texfilter->value, r_numthreads, vid.width, vid.height);
 	fprintf (f, "module quake2.exe %08lx\n", (unsigned long)(size_t)GetModuleHandleA (NULL));
 	fprintf (f, "module ref_soft.dll %08lx\n", (unsigned long)(size_t)GetModuleHandleA ("ref_soft.dll"));
+	{
+		// every other module, so time in system DLLs (present, waits) can
+		// be told apart: "dll <name> <base> <size>"
+		HANDLE			snap = CreateToolhelp32Snapshot (TH32CS_SNAPMODULE, 0);
+		MODULEENTRY32	me;
+		if (snap != INVALID_HANDLE_VALUE)
+		{
+			me.dwSize = sizeof(me);
+			if (Module32First (snap, &me))
+				do
+					fprintf (f, "dll %s %08lx %08lx\n", me.szModule,
+						(unsigned long)(size_t)me.modBaseAddr, (unsigned long)me.modBaseSize);
+				while (Module32Next (snap, &me));
+			CloseHandle (snap);
+		}
+	}
 	for (i=0 ; i<prof_numthreads ; i++)
 		fprintf (f, "thread %d samples %lu\n", i, (unsigned long)prof_samples[i]);
 	fprintf (f, "misses %lu\n", (unsigned long)prof_misses);
