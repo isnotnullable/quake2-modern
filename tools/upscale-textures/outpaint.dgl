@@ -2,9 +2,12 @@
 # Inpaints the side strips of the widescreen console background canvas made
 # by `q2texprep wide-prep`. Based on dgl-templates/sd/sd1-5-inpainting.dgl
 # from stable-diffusion.cpp (MIT licence, Copyright (c) 2023 leejet),
-# changed to work at the canvas size instead of 512x512, and gentler on the
-# GPU: the VAE runs in 256x256-pixel tiles (one 1024x576 pass lost the
-# device on a GTX 1080 Ti) and the text encoder runs on the CPU.
+# changed to work at the canvas size instead of 512x512, and safe on slower
+# GPUs under Windows: one UNet step at 1024x576 is a single GPU submit that
+# ran past Windows' 2-second driver timeout (TDR, "device lost") on a
+# GTX 1080 Ti, so sampling runs on the CPU (a few minutes on a many-core
+# CPU, once per install), the text encoder too, and the VAE runs on the GPU
+# in 256x256-pixel tiles.
 
 var {
     weights = "sd-v1-5-inpainting.ckpt"
@@ -38,7 +41,7 @@ fn slice_sigmas_by_strength(sigmas, strength) {
 }
 
 fn main() {
-    unet = load_unet(weights)
+    unet = load_unet(weights, backend = "cpu")
     text = load_text_encoder(weights, backend = "cpu")
     vae = load_vae(weights)
     source = tensor::interpolate(image::load(input_path), size = [width, height], axes = [1, 2])
