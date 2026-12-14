@@ -19,6 +19,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 #include "gl_local.h"
+#include "../ref_shared/r_upscaled.h"
 
 image_t		gltextures[MAX_GLTEXTURES];
 int			numgltextures;
@@ -831,7 +832,7 @@ void GL_ResampleTexture (unsigned *in, int inwidth, int inheight, unsigned *out,
 	int		i, j;
 	unsigned	*inrow, *inrow2;
 	unsigned	frac, fracstep;
-	unsigned	p1[1024], p2[1024];
+	unsigned	p1[4096], p2[4096];	// outwidth <= GL_Upload32's 4096 cap
 	byte		*pix1, *pix2, *pix3, *pix4;
 
 	fracstep = inwidth*0x10000/outwidth;
@@ -970,8 +971,10 @@ qboolean uploaded_paletted;
 qboolean GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap)
 {
 	int			samples;
-	unsigned	scaled[256*256];
-	unsigned char paletted_texture[256*256];
+	static unsigned	*scaled;
+	static unsigned char *paletted_texture;
+	static int	scaled_size;
+	static int	max_size;
 	int			scaled_width, scaled_height;
 	int			i, c;
 	byte		*scan;
@@ -995,11 +998,21 @@ qboolean GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap)
 		scaled_height >>= (int)gl_picmip->value;
 	}
 
-	// don't ever bother with >256 textures
-	if (scaled_width > 256)
-		scaled_width = 256;
-	if (scaled_height > 256)
-		scaled_height = 256;
+	// the original textures are all 256 or smaller; AI-upscaled
+	// replacements (r_upscaled) go up to what the card takes, 4096 at most
+	if (!max_size)
+	{
+		GLint	gl_max = 0;
+
+		qglGetIntegerv (GL_MAX_TEXTURE_SIZE, &gl_max);
+		max_size = gl_max >= 256 ? gl_max : 256;
+		if (max_size > 4096)
+			max_size = 4096;
+	}
+	if (scaled_width > max_size)
+		scaled_width = max_size;
+	if (scaled_height > max_size)
+		scaled_height = max_size;
 
 	if (scaled_width < 1)
 		scaled_width = 1;
@@ -1009,8 +1022,21 @@ qboolean GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap)
 	upload_width = scaled_width;
 	upload_height = scaled_height;
 
-	if (scaled_width * scaled_height > sizeof(scaled)/4)
-		ri.Sys_Error (ERR_DROP, "GL_Upload32: too big");
+	if (scaled_width * scaled_height > scaled_size)
+	{
+		free (scaled);
+		free (paletted_texture);
+		scaled_size = scaled_width * scaled_height;
+		if (scaled_size < 256*256)
+			scaled_size = 256*256;
+		scaled = malloc (scaled_size * 4);
+		paletted_texture = malloc (scaled_size);
+		if (!scaled || !paletted_texture)
+		{
+			scaled_size = 0;
+			ri.Sys_Error (ERR_DROP, "GL_Upload32: out of memory for %ix%i", scaled_width, scaled_height);
+		}
+	}
 
 	// scan the texture for any non-255 alpha
 	c = width*height;
@@ -1389,6 +1415,99 @@ image_t *GL_LoadWal (char *name)
 
 /*
 ===============
+GL_LoadUpscaled
+
+Loads the AI-upscaled replacement of an image (see ref_shared/r_upscaled.h)
+when r_upscaled asks for this kind of image and the replacement exists.
+The image keeps the original's width and height, so texture coordinates,
+HUD layout and the 2D scaling do not change: only the uploaded texture is
+bigger.  Returns NULL to fall back to the original.
+===============
+*/
+static qboolean GL_OriginalSize (char *name, int *width, int *height)
+{
+	int		len = strlen (name);
+	byte	*raw;
+	int		rawlen;
+
+	*width = *height = 0;
+	if (!strcmp (name+len-4, ".wal"))
+	{
+		miptex_t	*mt;
+
+		ri.FS_LoadFile (name, (void **)&mt);
+		if (!mt)
+			return false;
+		*width = LittleLong (mt->width);
+		*height = LittleLong (mt->height);
+		ri.FS_FreeFile ((void *)mt);
+	}
+	else if (!strcmp (name+len-4, ".pcx"))
+	{
+		pcx_t	*pcx;
+
+		rawlen = ri.FS_LoadFile (name, (void **)&raw);
+		if (!raw)
+			return false;
+		if (rawlen >= sizeof(pcx_t))
+		{
+			pcx = (pcx_t *)raw;
+			*width = LittleShort (pcx->xmax) - LittleShort (pcx->xmin) + 1;
+			*height = LittleShort (pcx->ymax) - LittleShort (pcx->ymin) + 1;
+		}
+		ri.FS_FreeFile (raw);
+	}
+	else if (!strcmp (name+len-4, ".tga"))
+	{
+		rawlen = ri.FS_LoadFile (name, (void **)&raw);
+		if (!raw)
+			return false;
+		if (rawlen >= 18)
+		{
+			*width = raw[12] | (raw[13] << 8);
+			*height = raw[14] | (raw[15] << 8);
+		}
+		ri.FS_FreeFile (raw);
+	}
+	return *width > 0 && *height > 0;
+}
+
+static image_t *GL_LoadUpscaled (char *name, imagetype_t type)
+{
+	image_t	*image;
+	byte	*pic;
+	int		width, height, origw, origh;
+
+	if (type == it_pic)
+	{
+		if (!r_upscaled_pics || !r_upscaled_pics->value)
+			return NULL;
+	}
+	else if (!r_upscaled || !r_upscaled->value)
+		return NULL;
+
+	pic = Upscaled_Load (name, &width, &height);
+	if (!pic)
+		return NULL;
+
+	// the original's size; a replacement whose original is gone (or that
+	// is smaller than it) is not used
+	if (!GL_OriginalSize (name, &origw, &origh) || width < origw || height < origh)
+	{
+		Upscaled_Free (pic);
+		return NULL;
+	}
+
+	image = GL_LoadPic (name, pic, width, height, type, 32);
+	Upscaled_Free (pic);
+
+	image->width = origw;
+	image->height = origh;
+	return image;
+}
+
+/*
+===============
 GL_FindImage
 
 Finds or loads the given image
@@ -1416,6 +1535,13 @@ image_t	*GL_FindImage (char *name, imagetype_t type)
 			return image;
 		}
 	}
+
+	//
+	// AI-upscaled replacement, if wanted and present
+	//
+	image = GL_LoadUpscaled (name, type);
+	if (image)
+		return image;
 
 	//
 	// load the pic from disk

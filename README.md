@@ -8,6 +8,7 @@ keeps the original look, feel and gameplay:
 * A faster, crash-fixed software renderer
 * Sound fixes, including the long-standing missing sound effects
 * Classic, HD remaster or AI-upscaled cinematics
+* Optional AI-upscaled textures (OpenGL), off by default
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 
@@ -27,8 +28,9 @@ to fork it and make your own changes under the terms of the license.
 
 This repository contains source code only. To play, you need the game data
 (`baseq2/pak0.pak` etc.) from a copy of Quake 2 that you own. HD cinematics are
-read from your own copy of the remaster, and AI-upscaled cinematics are made
-on your own PC with `tools/upscale-cinematics`; neither is stored here.
+read from your own copy of the remaster. AI-upscaled cinematics and textures
+are made on your own PC from your own game files with `tools/upscale-cinematics`
+and `tools/upscale-textures`. None of these are stored here.
 
 ## License
 

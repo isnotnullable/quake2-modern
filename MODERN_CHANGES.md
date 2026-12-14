@@ -23,13 +23,14 @@ request is summarised under [Open pull requests](#open-pull-requests).
 6. [High-resolution UI](#high-resolution-ui)
 7. [Software renderer](#software-renderer)
 8. [Cinematics](#cinematics)
-9. [Sound](#sound)
-10. [Input and modern defaults](#input-and-modern-defaults)
-11. [New and changed cvars](#new-and-changed-cvars)
-12. [Open pull requests](#open-pull-requests)
-13. [Known limitations](#known-limitations)
-14. [History](#history)
-15. [Changelog](#changelog)
+9. [AI-upscaled textures](#ai-upscaled-textures)
+10. [Sound](#sound)
+11. [Input and modern defaults](#input-and-modern-defaults)
+12. [New and changed cvars](#new-and-changed-cvars)
+13. [Open pull requests](#open-pull-requests)
+14. [Known limitations](#known-limitations)
+15. [History](#history)
+16. [Changelog](#changelog)
 
 ## Roadmap at a glance
 
@@ -40,7 +41,8 @@ changes an item's state. In short:
 * **Done:** crash, sound and menu fixes; sharp UI scaling; widescreen and
   borderless display; modern defaults; SDL3 platform layer with 64-bit
   macOS/Linux and CI; HD and AI-upscaled cinematics; sound output device
-  selection and Enter on the quit screen.
+  selection and Enter on the quit screen; optional AI-upscaled
+  textures (OpenGL).
 * **In progress:** true-colour, multithreaded software renderer with a
   built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
   full settings menus.
@@ -280,6 +282,29 @@ number, are drawn in true colour by both renderers, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
+## AI-upscaled textures
+
+Two options in the OpenGL video menu, both off ("original") by default:
+
+* **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
+  skins, sprites.
+* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics.
+
+When an option is on, each texture of that kind is replaced by
+`<mod>/upscaled/<original path>.png` if it exists (e.g.
+`baseq2/upscaled/textures/e1u1/floor1_1.png`); anything without one keeps the
+original. The replacements are made on your own PC from your own pak files only,
+with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
+with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
+stored in this repository. Tiling textures get a wrapped border while being
+upscaled so they stay seamless, and cut-outs keep the original's crisp
+transparency. The engine keeps every texture's original size for texture
+coordinates and layout, so only the sharpness changes. GL textures may now be
+up to 4096 pixels (or the card's limit) instead of 256. Changing an option
+restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
+`stb_image`) is shared so the software renderer can use the same files once
+[PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) is merged.
+
 ## Sound
 
 * **Missing sound effects** (the root cause): id's portable C 8-bit mixer
@@ -346,6 +371,8 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
+| `r_upscaled` | 0 | OpenGL: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled_pics` | 0 | OpenGL: 1 = AI-upscaled menu, HUD and console pics |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
@@ -425,7 +452,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+  Optional AI-upscaled textures: two OpenGL video menu options (world
+  graphics; menu and HUD art), off by default, using replacements made locally
+  from the original paks with `tools/upscale-textures`.
+  - `pending` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
+- **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
   hashes updated to the new history.
