@@ -47,6 +47,7 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
 | v18 | less per-band overhead, main thread on the fastest core | 59.2 | 99.5 |
 | v20 | SDL3 present (GPU scaling instead of GDI), GL-parity fixes | 66.1 | 123.1 |
+| v22 | translucent edges no longer hide sprites ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)) | 61.4 | 120.3 |
 
 | CPU setup (v17) | Filter on | Filter off |
 |---|---|---|
