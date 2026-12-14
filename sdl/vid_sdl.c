@@ -34,6 +34,7 @@ cvar_t		*vid_ref;			// Name of Refresh DLL loaded
 cvar_t		*vid_xpos;			// X coordinate of window position
 cvar_t		*vid_ypos;			// Y coordinate of window position
 cvar_t		*vid_fullscreen;
+cvar_t		*test_background;	// test runs: never take focus (1) or stay hidden (2)
 
 // Global variables used internally by this module
 viddef_t	viddef;				// global video state; used by other modules
@@ -166,7 +167,7 @@ void VID_Front_f( void )
 {
 	SDL_Window *w = VID_GetWindow();
 
-	if ( w )
+	if ( w && !SDLW_TestBackground() )
 	{
 		SDL_SetWindowAlwaysOnTop( w, true );
 		SDL_RaiseWindow( w );
@@ -429,6 +430,12 @@ void VID_Init (void)
 	vid_ypos = Cvar_Get ("vid_ypos", "22", CVAR_ARCHIVE);
 	vid_fullscreen = Cvar_Get ("vid_fullscreen", "2", CVAR_ARCHIVE);
 	vid_gamma = Cvar_Get( "vid_gamma", "1", CVAR_ARCHIVE );
+
+	/* test runs: stay in the background (see sdl_shared.h); not archived,
+	   and only read here, so it has to be set on the command line */
+	test_background = Cvar_Get( "test_background", "0", CVAR_NOSET );
+	if ( test_background->value )
+		SDL_SetHint( SDLW_HINT_TEST_BACKGROUND, test_background->string );
 
 	/* Add some console commands that we want to handle */
 	Cmd_AddCommand ("vid_restart", VID_Restart_f);

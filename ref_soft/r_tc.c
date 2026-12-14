@@ -140,6 +140,16 @@ void R_TC_BuildLightMap (void)
 	if (size > 1024)
 		size = 1024;
 
+	// translucent surfaces (glass) aren't lit in GL: the texture shows at
+	// its own brightness, so what's behind it shows through the same way
+	if (surf->texinfo->flags & (SURF_TRANS33|SURF_TRANS66))
+	{
+		for (c=0 ; c<3 ; c++)
+			for (i=0 ; i<size ; i++)
+				tc_bl[c][i] = 256;
+		return;
+	}
+
 	memset (bl, 0, sizeof(bl[0][0])*3*1024);
 
 	if (r_fullbright->value || !r_worldmodel->lightdata_rgb)

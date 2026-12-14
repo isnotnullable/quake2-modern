@@ -301,7 +301,7 @@ straight into its streaming texture, across the render threads.
 
 The software renderer uses every CPU core. At 2560x1440 on a Threadripper
 2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
-single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 96 and 46 fps. Full numbers and charts, by build and by core count:
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
@@ -491,6 +491,7 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -569,9 +570,31 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #24
   The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
   legible with AI menu and HUD art on; the 16:9 console background step runs
-  the VAE in tiles and the text encoder on the CPU, after a GPU device loss.
+  Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
+  single long GPU steps tripped Windows' driver timeout.
   - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
   - `pending` isnotnullable (Opus 5.5): Changelog: PR #24 number
+  - `pending` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
+  - `pending` isnotnullable (Opus 5.5): Console outpaint: sample on the CPU
+- **`19cb9b2`** · 2026-12-14 23:12 · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: a custom railgun trail colour (`cl_railcolor`),
+  client-side only so stock game DLLs and servers still work. Changelog:
+  PR #23 hash and times filled in.
+- **`5823314`** · 2026-12-14 23:03 · isnotnullable (Opus 5.5) · merge of PR #23
+  Software renderer, true colour: glass is drawn at the texture's own
+  brightness like GL instead of lit by its lightmap, so its pattern and
+  what's behind it show through (base1's window panel).
+  - `b8792d3` isnotnullable (Opus 5.5): Docs: glass fix, PR #20 hash
+  - `da71c65` isnotnullable (Opus 5.5): ref_soft: true-colour glass is unlit, like GL
+- **`8084a84`** · 2026-12-14 23:01 · isnotnullable (Opus 5.5) · merge of PR #20
+  New `test_background` launch option so automated test runs don't take
+  focus, cover the screen or grab the mouse while the PC is in use. Docs:
+  v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
+  side by side in software, OpenGL and Vulkan.
+  - `db724a2` isnotnullable (Opus 5.5): README: the same frame in software, OpenGL and Vulkan
+  - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
+  - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
+  - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
 - **`b4d7774`** · 2026-12-14 22:52 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
@@ -590,12 +613,12 @@ they were re-authored in UTC with the same content.)
   console font) or whose detail it lost keep the original; the upscale
   script handles Windows PowerShell 5.1's stderr handling.
   - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
-- **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
+- **`4be9065`** · 2026-12-14 22:40 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops
   with a clear message if a video's frames or audio fail to extract.
   - `a33dfce` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
-- **`b3865b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+- **`b3865b0`** · 2026-12-14 22:20 · isnotnullable (Opus 5.5) · merge of PR #6
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
   from the original paks with `tools/upscale-textures`, plus an AI-extended
