@@ -477,6 +477,7 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -552,11 +553,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+  New `test_background` launch option so automated test runs don't take
+  focus, cover the screen or grab the mouse while the PC is in use.
+  - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
+- **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops
   with a clear message if a video's frames or audio fail to extract.
-  - `pending` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
+  - `a33dfce` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
 - **`b3865b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
