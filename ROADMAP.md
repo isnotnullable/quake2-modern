@@ -76,8 +76,14 @@ The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, w
 
 ## Planned, in this order
 
+All rendering work comes first, then the other features.
+
 1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs.
-2. **Multiplayer**
+2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan).
+3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
+   runtime detection, NEON on ARM Macs), keeping the plain C path as the
+   reference.
+4. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods.
@@ -85,19 +91,16 @@ The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, w
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
    - Bots.
-3. **Controller support**, with no aim assist beyond what the original game had.
-4. **First-run setup** (find the game data, pick display and controls).
-5. **Quality of life**
+5. **Controller support**, with no aim assist beyond what the original game had.
+6. **First-run setup** (find the game data, pick display and controls).
+7. **Quality of life**
    - Uncapped framerate
    - Multiple quicksave slots
    - Subtitles
    - Colorblind-friendly HUD options
    - Objective compass (maybe)
-6. **macOS build**, tested in CI only.
+8. **macOS build**, tested in CI only.
 
 ## Backlog (not soon)
 
-1. Modern water reflections in every renderer (software, OpenGL, Vulkan).
-2. After reflections land: a SIMD intrinsics optimization pass on the software
-   renderer (SSE/AVX2 on x86, NEON on ARM Macs), keeping the plain C path as
-   the reference.
+Nothing right now: water reflections and the intrinsics pass moved into the plan above.
