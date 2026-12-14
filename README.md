@@ -1,23 +1,34 @@
 # quake2-modern
 
-A modernized build of id Software's Quake 2 (3.21) GPL source release:
-borderless windowed fullscreen, widescreen modes with Hor+ field of view,
-software renderer speed-ups, sound fixes, and a CMake build. Window, input,
-OpenGL and audio go through SDL3, so it builds for Windows, macOS and Linux.
+A modernized build of id Software's Quake 2 (3.21) GPL source release that
+keeps the original look, feel and gameplay:
 
-See [MODERN_CHANGES.md](MODERN_CHANGES.md) for the full list of changes and
-build instructions.
+* Borderless and exclusive fullscreen, widescreen modes, Hor+ field of view
+* Pixel-sharp UI scaling at high resolutions
+* A faster, crash-fixed software renderer
+* Sound fixes, including the long-standing missing sound effects
+* Classic, HD remaster or AI-upscaled cinematics
+* WASD and mouselook defaults
+* SDL3 platform layer and CMake build for Windows, macOS and Linux
+
+Documentation:
+
+* [MODERN_CHANGES.md](MODERN_CHANGES.md): every change, build instructions and
+  a cvar reference
+* [ROADMAP.md](ROADMAP.md): what's done, in progress and planned, kept current
 
 ## No support
 
-This is a personal project, shared as-is. Issues are turned off, and bug
-reports, feature requests and pull requests are not being accepted. Feel free
+This is a personal project, shared as-is. Bug reports, feature requests and
+pull requests from outside the project are not being accepted. Feel free
 to fork it and make your own changes under the terms of the license.
 
 ## Game data
 
 This repository contains source code only. To play, you need the game data
-(`baseq2/pak0.pak` etc.) from a copy of Quake 2 that you own.
+(`baseq2/pak0.pak` etc.) from a copy of Quake 2 that you own. HD cinematics are
+read from your own copy of the remaster, and AI-upscaled cinematics are made
+on your own PC with `tools/upscale-cinematics`; neither is stored here.
 
 ## License
 

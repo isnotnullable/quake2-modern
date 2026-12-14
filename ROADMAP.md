@@ -1,7 +1,8 @@
 # Roadmap
 
 This file is kept current: every pull request that changes the state of an item
-also updates this file.
+also updates this file. [MODERN_CHANGES.md](MODERN_CHANGES.md) describes what is
+already on `main`, with a short summary of this roadmap.
 
 Ground rules for everything below:
 
@@ -26,7 +27,7 @@ Ground rules for everything below:
 | Item | Where | Status |
 |---|---|---|
 | Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
-| Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
+| Sound output device selection; quit screen accepts Enter | [PR #4](https://github.com/isnotnullable/quake2-modern/pull/4) | In review |
 | Full settings menus | not started | Next after sound device |
 
 ## Software renderer performance
@@ -74,4 +75,7 @@ A sweep from 1 to 32 cores at 1440p and 1080p is being measured, together with t
 
 ## Backlog (not soon)
 
-- Modern water reflections in every renderer (software, OpenGL, Vulkan).
+1. Modern water reflections in every renderer (software, OpenGL, Vulkan).
+2. After reflections land: a SIMD intrinsics optimization pass on the software
+   renderer (SSE/AVX2 on x86, NEON on ARM Macs), keeping the plain C path as
+   the reference.
