@@ -5,7 +5,7 @@ CSV columns: res,threads,affinity,texfilter,frames,seconds,fps[,...]
 Only rows with affinity 4 (physical cores, pinned) are plotted: one panel
 per resolution, one line each for the texture filter on and off.
 
-    python3 scripts/fps_chart.py sweep.csv docs/fps-by-threads.svg "CPU name"
+    python3 scripts/fps_chart.py sweep.csv docs/fps-by-threads.svg "CPU name" [build]
 """
 import csv
 import sys
@@ -40,6 +40,7 @@ def nice_max(v):
 def main():
     src, out = sys.argv[1], sys.argv[2]
     cpu = sys.argv[3] if len(sys.argv) > 3 else ""
+    build = (" " + sys.argv[4]) if len(sys.argv) > 4 else ""
     data = load(src)
     resolutions = sorted({k[0] for k in data}, key=lambda r: -int(r.split("x")[0]))
     threads = sorted({t for d in data.values() for t in d})
@@ -58,7 +59,7 @@ def main():
 .s1{stroke:#338ced}.s1f{fill:#338ced}.s2{stroke:#e76624}.s2f{fill:#e76624}.ring{stroke:#0d1117}}
 </style>""")
     o.append(f'<rect class="bg" width="{W}" height="{H}" rx="8"/>')
-    o.append(f'<text class="t1" x="24" y="30" font-size="17" font-weight="600">Software renderer: fps by thread count (timedemo demo1)</text>')
+    o.append(f'<text class="t1" x="24" y="30" font-size="17" font-weight="600">Software renderer{build}: fps by thread count (timedemo demo1)</text>')
     o.append(f'<text class="t2" x="24" y="50" font-size="12">One thread per physical core, pinned (sw_threadaffinity 4). Measured on {cpu}; other CPUs will differ.</text>')
 
     for pi, res in enumerate(resolutions[:2]):
