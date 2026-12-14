@@ -64,6 +64,22 @@
             66.1,
             123.1
           ]
+        },
+        {
+          "label": "v22",
+          "note": "edge fix",
+          "values": [
+            61.4,
+            120.3
+          ]
+        },
+        {
+          "label": "v24",
+          "note": "MT particles",
+          "values": [
+            68.7,
+            123.2
+          ]
         }
       ]
     },

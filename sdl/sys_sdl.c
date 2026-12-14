@@ -364,7 +364,7 @@ void Sys_AppActivate (void)
 {
 	SDL_Window *w = VID_GetWindow ();
 
-	if (w)
+	if (w && !SDL_GetHint ("Q2_TEST_BACKGROUND"))
 	{
 		SDL_RestoreWindow (w);
 		SDL_RaiseWindow (w);
