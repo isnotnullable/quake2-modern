@@ -520,6 +520,7 @@ typedef struct
 	int			mode;
 	espan_t		*spans;
 	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
+	int			vmin, vmax;			// rows the spans cover (queued jobs)
 } spanparams_t;
 extern unsigned *r_turb_pbase32;
 

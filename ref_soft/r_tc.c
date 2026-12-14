@@ -366,8 +366,10 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	do
 	{
 		int ofs;
-		if (pspan->v < v0 || pspan->v >= v1)
+		if (pspan->v >= v1)
 			continue;
+		if (pspan->v < v0)
+			break;		// spans are linked bottom row first
 		ofs = (screenwidth * pspan->v) + pspan->u;
 		pdest = viewbuffer + ofs;
 		pdest32 = tc_buffer + ofs;

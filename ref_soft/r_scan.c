@@ -492,8 +492,10 @@ void D_DrawSpans16_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 
 	do
 	{
-		if (pspan->v < v0 || pspan->v >= v1)
-			continue;	// another thread's rows
+		if (pspan->v >= v1)
+			continue;
+		if (pspan->v < v0)
+			break;		// spans are linked bottom row first
 		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
 
 		count = pspan->count;
@@ -645,8 +647,10 @@ void D_DrawSpans16_Dither_P (espan_t *pspan, const spanparams_t *p, int v0, int 
 
 	do
 	{
-		if (pspan->v < v0 || pspan->v >= v1)
-			continue;	// another thread's rows
+		if (pspan->v >= v1)
+			continue;
+		if (pspan->v < v0)
+			break;		// spans are linked bottom row first
 		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
 		px = pspan->u;
 		krow = (pspan->v & 1) << 1;
@@ -791,8 +795,10 @@ void D_DrawZSpans_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 
 	do
 	{
-		if (pspan->v < v0 || pspan->v >= v1)
+		if (pspan->v >= v1)
 			continue;
+		if (pspan->v < v0)
+			break;		// spans are linked bottom row first
 		pdest = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
 
 		count = pspan->count;

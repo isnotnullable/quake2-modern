@@ -440,6 +440,19 @@ elsewhere).
   cores) = 46.9. This work is throughput-bound, so narrowing loses.
   1 = unpinned, all logical CPUs. 2 = one L3 group. 3 = one NUMA node.
   4 = all physical cores, pinned. 5 = all logical CPUs, pinned. `sw_threads N` caps the count. The choice is printed to the console.
+- Main thread core (`sw_maincore`, Windows 10+): the main thread runs the
+  game, client, sound and its share of rendering, so it goes on the fastest
+  core. -1 = auto: the physical cores with the highest Windows
+  SchedulingClass are timed with a short benchmark when the pool is built
+  (about 0.1 s, once), the fastest wins (Intel favoured cores, AMD CPPC
+  preferred cores), and the render workers are kept off it. -2 = not
+  pinned (the old way). N = logical CPU N. The pick and the spread between
+  the fastest and slowest core are printed to the console.
+- Banded drawing skips work outside a band: each queued surface and model
+  triangle records the rows it covers, and span walks stop at the band's top
+  row (spans are linked bottom row first). Before this, each of the
+  threads x 4 bands walked every span of every surface, which made the
+  z-buffer span writer the top profile entry on 32 threads.
 
 ## View edge strips fix
 

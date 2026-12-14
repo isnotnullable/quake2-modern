@@ -19,6 +19,16 @@
 **   3  one NUMA node
 **   4  every physical core (no SMT siblings), pinned
 **   5  every logical CPU, pinned
+**
+** sw_maincore picks the CPU for the main thread, which runs the game,
+** client, sound and its own share of the rendering:
+**  -1  auto: the CPUs with the highest SchedulingClass (Windows' own
+**      ranking) are timed with a short benchmark the first time the pool is
+**      built, and the fastest core wins (one boosts higher on most chips:
+**      Intel's favoured cores, AMD's CPPC preferred cores).  The render
+**      workers are then kept off that core.
+**  -2  off: the main thread is not pinned to one core (the old way)
+**   N  logical CPU N (as Task Manager numbers them in the first group)
 ** The topology comes from GetSystemCpuSetInformation (cores, last-level
 ** cache, NUMA node and efficiency class per logical CPU) plus the L3 sizes
 ** from GetLogicalProcessorInformationEx, so new CPUs need no table.
@@ -64,6 +74,7 @@ typedef struct
 	BYTE	node;			// NumaNodeIndex
 	BYTE	eff;			// EfficiencyClass: higher = faster core
 	BYTE	primary;		// first logical CPU of its core
+	BYTE	sched;			// SchedulingClass: higher = preferred
 	DWORD	l3size;
 } topocpu_t;
 
@@ -106,6 +117,7 @@ static void RT_ReadTopology (void)
 			t->llc = c->CpuSet.LastLevelCacheIndex;
 			t->node = c->CpuSet.NumaNodeIndex;
 			t->eff = c->CpuSet.EfficiencyClass;
+			t->sched = c->CpuSet.SchedulingClass;
 			t->l3size = 0;
 		}
 	}
@@ -243,6 +255,86 @@ static void RT_PinThread (HANDLE h, int cpu)
 	SetThreadGroupAffinity (h, &ga, NULL);
 }
 
+/*
+** RT_BenchCPU: time a fixed, dependent integer/float loop on one CPU.
+** The best of a few runs, in QueryPerformanceCounter ticks.
+*/
+static LONGLONG RT_BenchCPU (int cpu)
+{
+	LARGE_INTEGER	t0, t1;
+	LONGLONG		best = 0x7FFFFFFFFFFFFFFFLL;
+	volatile unsigned	sink;
+	int				run, i;
+
+	RT_PinThread (GetCurrentThread (), cpu);
+	Sleep (0);		// let the scheduler move us
+	for (run=0 ; run<4 ; run++)
+	{
+		unsigned	x = 12345 + run;
+		float		f = 1.0f;
+		QueryPerformanceCounter (&t0);
+		for (i=0 ; i<300000 ; i++)
+		{
+			x = x * 1664525 + 1013904223;
+			f = f * 0.999f + (float)(x >> 24);
+		}
+		QueryPerformanceCounter (&t1);
+		sink = x + (unsigned)f;
+		if (run && t1.QuadPart - t0.QuadPart < best)	// run 0 warms the clock up
+			best = t1.QuadPart - t0.QuadPart;
+	}
+	(void)sink;
+	return best;
+}
+
+/*
+** RT_PickMainCore: the fastest physical core among cand[], or -1
+*/
+static int		rt_maincore = -1;		// topo index, -1 = none
+static char		rt_maindesc[128];
+
+static int RT_PickMainCore (const int *cand, int ncand)
+{
+	static int		cached = -2, cachedkey;
+	int				i, bestsched = -1, best = -1, key = 0, tested = 0;
+	LONGLONG		t, bestt = 0x7FFFFFFFFFFFFFFFLL, worstt = 0;
+	GROUP_AFFINITY	old;
+
+	for (i=0 ; i<ncand ; i++)
+	{
+		key = key * 31 + cand[i] + 1;
+		if (topo[cand[i]].sched > bestsched)
+			bestsched = topo[cand[i]].sched;
+	}
+	if (cached != -2 && cachedkey == key)
+		return cached;
+
+	GetThreadGroupAffinity (GetCurrentThread (), &old);
+	for (i=0 ; i<ncand ; i++)
+	{
+		int c = cand[i];
+		if (!topo[c].primary || topo[c].sched != bestsched)
+			continue;
+		t = RT_BenchCPU (c);
+		tested++;
+		if (t < bestt)
+		{
+			bestt = t;
+			best = c;
+		}
+		if (t > worstt)
+			worstt = t;
+	}
+	SetThreadGroupAffinity (GetCurrentThread (), &old, NULL);
+
+	if (best >= 0)
+		Com_sprintf (rt_maindesc, sizeof(rt_maindesc), "fastest of %i core(s), %.1f%% ahead of the slowest",
+			tested, worstt ? 100.0 * (double)(worstt - bestt) / (double)worstt : 0.0);
+	cached = best;
+	cachedkey = key;
+	return best;
+}
+
 static void RT_PinToSelection (HANDLE h)
 {
 	GROUP_AFFINITY ga;
@@ -348,18 +440,24 @@ void R_ThreadsShutdown (void)
 void R_ThreadsFrame (void)
 {
 	int want, i, mode;
-	static cvar_t *sw_threadaffinity;
+	static cvar_t *sw_threadaffinity, *sw_maincore;
+#ifdef _WIN32
+	int		order[MAX_TOPO_CPUS], norder = 0;
+	DWORD_PTR	workermask = 0;
+#endif
 
 	if (!sw_threads)
 	{
 		sw_threads = ri.Cvar_Get ("sw_threads", "0", CVAR_ARCHIVE);
 		sw_threadaffinity = ri.Cvar_Get ("sw_threadaffinity", "0", CVAR_ARCHIVE);
+		sw_maincore = ri.Cvar_Get ("sw_maincore", "-1", CVAR_ARCHIVE);
 		sw_threads->modified = true;
 	}
-	if (!sw_threads->modified && !sw_threadaffinity->modified)
+	if (!sw_threads->modified && !sw_threadaffinity->modified && !sw_maincore->modified)
 		return;
 	sw_threads->modified = false;
 	sw_threadaffinity->modified = false;
+	sw_maincore->modified = false;
 	mode = (int)sw_threadaffinity->value;
 
 	want = RT_NumCPUs ();
@@ -373,6 +471,61 @@ void R_ThreadsFrame (void)
 		sel_count = 0;		// nothing to exclude: leave scheduling to the OS
 	if (sel_count)
 		want = sel_count;
+
+	// the main thread's core
+	rt_maincore = -1;
+	rt_maindesc[0] = 0;
+	if (topo_count && sw_maincore->value >= 0)
+	{
+		for (i=0 ; i<topo_count ; i++)
+			if (topo[i].group == 0 && topo[i].index == (int)sw_maincore->value)
+				rt_maincore = i;
+		Com_sprintf (rt_maindesc, sizeof(rt_maindesc), "set by sw_maincore");
+	}
+	else if (topo_count && sw_maincore->value == -1)
+	{
+		int cand[MAX_TOPO_CPUS], ncand = 0, maxeff = 0;
+		if (sel_count)
+		{
+			memcpy (cand, sel, sel_count * sizeof(int));
+			ncand = sel_count;
+		}
+		else
+		{
+			for (i=0 ; i<topo_count ; i++)
+				if (topo[i].eff > maxeff)
+					maxeff = topo[i].eff;
+			for (i=0 ; i<topo_count ; i++)
+				if (topo[i].eff == maxeff)
+					cand[ncand++] = i;
+		}
+		rt_maincore = RT_PickMainCore (cand, ncand);
+	}
+
+	if (rt_maincore >= 0 && sel_count)
+	{
+		// workers: the selection minus the main core, its SMT sibling last
+		int sib = -1;
+		for (i=0 ; i<sel_count ; i++)
+		{
+			int c = sel[i];
+			if (c == rt_maincore)
+				continue;
+			if (topo[c].core == topo[rt_maincore].core && topo[c].group == topo[rt_maincore].group)
+				sib = c;
+			else
+				order[norder++] = c;
+		}
+		if (sib >= 0)
+			order[norder++] = sib;
+	}
+	else if (rt_maincore >= 0)
+	{
+		// unpinned workers: anywhere but the main core
+		DWORD_PTR proc, sys;
+		if (topo[rt_maincore].group == 0 && GetProcessAffinityMask (GetCurrentProcess (), &proc, &sys))
+			workermask = proc & ~((DWORD_PTR)1 << topo[rt_maincore].index);
+	}
 #endif
 	if (sw_threads->value > 0)
 		want = (int)sw_threads->value;
@@ -385,7 +538,9 @@ void R_ThreadsFrame (void)
 
 #ifdef _WIN32
 	// the main thread draws its share too, so it joins the chosen CPUs
-	if (sel_count)
+	if (rt_maincore >= 0)
+		RT_PinThread (GetCurrentThread (), rt_maincore);
+	else if (sel_count)
 		RT_PinToSelection (GetCurrentThread ());
 	else if (topo_count)
 	{
@@ -405,8 +560,12 @@ void R_ThreadsFrame (void)
 			rt_handles[i] = CreateThread (NULL, 256*1024, RT_Thread, NULL, CREATE_SUSPENDED, NULL);
 			if (!rt_handles[i])
 				break;
-			if (sel_count)
+			if (norder)
+				RT_PinThread (rt_handles[i], order[i % norder]);
+			else if (sel_count)
 				RT_PinThread (rt_handles[i], sel[(i + 1) % sel_count]);	// sel[0] is the main thread's
+			else if (workermask)
+				SetThreadAffinityMask (rt_handles[i], workermask);
 			ResumeThread (rt_handles[i]);
 #else
 			if (pthread_create (&rt_handles[i], NULL, RT_Thread, NULL))
@@ -422,6 +581,10 @@ void R_ThreadsFrame (void)
 		ri.Con_Printf (PRINT_ALL, "cpu topology: %s\n", topo_desc[0] ? topo_desc : "not used");
 	ri.Con_Printf (PRINT_ALL, "software renderer: %i thread(s), affinity mode %i%s\n", r_numthreads, mode,
 		sel_count ? ", pinned" : ", unpinned");
+	if (rt_maincore >= 0)
+		ri.Con_Printf (PRINT_ALL, "main thread: cpu %i (%s)\n", topo[rt_maincore].index, rt_maindesc);
+	else if (topo_count)
+		ri.Con_Printf (PRINT_ALL, "main thread: not pinned\n");
 #else
 	ri.Con_Printf (PRINT_ALL, "software renderer: %i thread(s)\n", r_numthreads);
 #endif

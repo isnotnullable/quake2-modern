@@ -1125,6 +1125,7 @@ typedef struct
 	const unsigned	*skin32;
 	int				first;		// index of its first span package
 	int				row0;		// screen row of the first package
+	int				rows;		// number of packages
 } aliasspanstate_t;
 
 static aliasspanstate_t	*aliasjobs;
@@ -1246,7 +1247,8 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 		}
 
 		pspanpackage++;
-		row++;
+		if (++row >= v1)
+			break;		// the rest belong to later bands
 	} while (pspanpackage->count != -999999);
 }
 
@@ -1258,7 +1260,8 @@ static void R_AliasBand (int band, void *arg)
 	int i;
 
 	for (i=0 ; i<num_aliasjobs ; i++)
-		R_AliasSpans_S (&aliasjobs[i], aliaspkgs + aliasjobs[i].first, v0, v1);
+		if (aliasjobs[i].row0 < v1 && aliasjobs[i].row0 + aliasjobs[i].rows > v0)
+			R_AliasSpans_S (&aliasjobs[i], aliaspkgs + aliasjobs[i].first, v0, v1);
 }
 
 void R_FlushAliasJobs (void)
@@ -1311,6 +1314,7 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 	}
 	memcpy (aliaspkgs + num_aliaspkgs, pspanpackage, n * sizeof(*aliaspkgs));
 	st.first = num_aliaspkgs;
+	st.rows = n - 1;
 	num_aliaspkgs += n;
 
 	if (num_aliasjobs == max_aliasjobs)

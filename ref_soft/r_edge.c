@@ -1011,7 +1011,8 @@ static void D_SolidBand (int band, void *arg)
 	int i;
 
 	for (i=0 ; i<num_solidjobs ; i++)
-		D_DrawSolidSpans (&solidjobs[i], v0, v1);
+		if (solidjobs[i].vmax >= v0 && solidjobs[i].vmin < v1)
+			D_DrawSolidSpans (&solidjobs[i], v0, v1);
 }
 
 void D_FlushSolidJobs (void)
@@ -1116,6 +1117,12 @@ void D_SolidSurf (surf_t *s)
 			}
 			job = &solidjobs[num_solidjobs++];
 			*job = p;
+			{
+				espan_t *sp = p.spans;	// bottom row first
+				job->vmax = job->vmin = sp ? sp->v : 0;
+				for ( ; sp ; sp = sp->pnext)
+					job->vmin = sp->v;
+			}
 			pcurrentcache->batch = sc_batch;	// must survive until flushed
 		}
 		else
