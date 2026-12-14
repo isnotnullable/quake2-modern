@@ -418,10 +418,17 @@ own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
 the real hash (for a pull request, the merge commit's).
 
-Authors: `isnotnullable` is a manual change or a merge by the owner.
-`isnotnullable (<model> <version>)` is a change made with an AI model.
+Authors: `isnotnullable (<model> <version>)` is a change made with an AI
+model; plain `isnotnullable` is a manual change by the owner. Exceptions: the
+merges of PRs #1, #2, #4, #5, #7 and #9 were made by AI sessions through
+GitHub's merge button, which signs them as plain `isnotnullable` and stamps
+them in UTC−5. From now on pull requests are merged locally with
+`git merge --no-ff`, authored `isnotnullable (<model> <version>)`, in UTC.
 
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Docs: changelog notes which merges were made through GitHub (plain author,
+  UTC−5) and that merges are now done locally in UTC.
+- **`b12bff9`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   Docs: added this per-commit changelog, backfilled for every commit on `main`.
 - **`07701c5`** · 2026-12-14 20:45 · isnotnullable · merge of PR #9
   HD/AI cinematics stay in sync with their audio when the video skips
