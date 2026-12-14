@@ -22,7 +22,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // id's mixer paints into a "DMA" ring buffer ahead of a play cursor.  Here
 // the ring buffer is ours, and SDL's audio callback copies out of it and
 // advances the cursor, so the cursor never jitters or steps back the way
-// DirectSound's did.  Sound output goes to the system default device.
+// DirectSound's did.
+//
+// s_device picks the output device by name ("" = the system default, which
+// follows the system when the default changes).  s_devices lists them.  If
+// the chosen device goes away, sound restarts on the default.
 
 #include "../client/client.h"
 #include "../client/snd_loc.h"
@@ -31,6 +35,106 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 static SDL_AudioStream	*snd_stream;
 static int				snd_dmapos;		// play cursor, in bytes into dma.buffer
 static int				snd_bufbytes;
+
+cvar_t					*s_device;
+
+#define MAX_SND_DEVICES		32
+#define SND_NAMELEN			64
+static char				snd_devnames[MAX_SND_DEVICES][SND_NAMELEN];
+static const char		*snd_devlist[MAX_SND_DEVICES + 2];
+
+/*
+** S_GetDeviceList
+**
+** Display list for the menu: entry 0 is "default", then the playback
+** devices SDL reports, NULL terminated.  Returns the number of entries.
+*/
+int S_GetDeviceList( const char ***list )
+{
+	SDL_AudioDeviceID	*ids;
+	int					i, count = 0, n = 0;
+
+	snd_devlist[n++] = "default";
+
+	if ( SDL_InitSubSystem( SDL_INIT_AUDIO ) )
+	{
+		ids = SDL_GetAudioPlaybackDevices( &count );
+		for ( i = 0; ids && i < count && n <= MAX_SND_DEVICES; i++ )
+		{
+			const char *name = SDL_GetAudioDeviceName( ids[i] );
+
+			if ( !name )
+				continue;
+			strncpy( snd_devnames[n - 1], name, SND_NAMELEN - 1 );
+			snd_devnames[n - 1][SND_NAMELEN - 1] = 0;
+			snd_devlist[n] = snd_devnames[n - 1];
+			n++;
+		}
+		SDL_free( ids );
+		SDL_QuitSubSystem( SDL_INIT_AUDIO );
+	}
+
+	snd_devlist[n] = NULL;
+	*list = snd_devlist;
+	return n;
+}
+
+static void S_Devices_f( void )
+{
+	const char	**list;
+	int			i, n = S_GetDeviceList( &list );
+
+	Com_Printf( "Sound output devices (set s_device to a name, \"\" = default):\n" );
+	for ( i = 1; i < n; i++ )
+		Com_Printf( "%s \"%s\"\n", !Q_stricmp( s_device->string, ( char * ) list[i] ) ? "*" : " ", list[i] );
+	if ( n == 1 )
+		Com_Printf( "  (none found)\n" );
+}
+
+/*
+** SNDDMA_FindDevice
+**
+** The device named by s_device, or the default device.
+*/
+static SDL_AudioDeviceID SNDDMA_FindDevice( void )
+{
+	SDL_AudioDeviceID	*ids, found = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+	int					i, count = 0;
+
+	if ( !s_device->string[0] || !Q_stricmp( s_device->string, "default" ) )
+		return found;
+
+	ids = SDL_GetAudioPlaybackDevices( &count );
+	for ( i = 0; ids && i < count; i++ )
+	{
+		const char *name = SDL_GetAudioDeviceName( ids[i] );
+
+		if ( name && !Q_stricmp( ( char * ) name, s_device->string ) )
+		{
+			found = ids[i];
+			break;
+		}
+	}
+	SDL_free( ids );
+
+	if ( found == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK )
+		Com_Printf( "Sound device \"%s\" not found, using the default\n", s_device->string );
+	return found;
+}
+
+/*
+** SNDDMA_DeviceRemoved
+**
+** Called by the event pump: if our device went away, restart on another.
+*/
+void SNDDMA_DeviceRemoved( SDL_AudioDeviceID which )
+{
+	if ( snd_stream && SDL_GetAudioStreamDevice( snd_stream ) == which )
+	{
+		Com_Printf( "Sound device removed, switching to the default\n" );
+		Cbuf_AddText( "snd_restart\n" );
+	}
+}
 
 /*
 ** SNDDMA_Callback
@@ -82,6 +186,12 @@ qboolean SNDDMA_Init( void )
 
 	memset( ( void * ) &dma, 0, sizeof( dma ) );
 
+	if ( !s_device )
+	{
+		s_device = Cvar_Get( "s_device", "", CVAR_ARCHIVE );
+		Cmd_AddCommand( "s_devices", S_Devices_f );
+	}
+
 	if ( !SDL_InitSubSystem( SDL_INIT_AUDIO ) )
 	{
 		Com_Printf( "SDL audio init failed: %s\n", SDL_GetError() );
@@ -123,7 +233,7 @@ qboolean SNDDMA_Init( void )
 	spec.channels = dma.channels;
 	spec.freq = dma.speed;
 
-	snd_stream = SDL_OpenAudioDeviceStream( SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, SNDDMA_Callback, NULL );
+	snd_stream = SDL_OpenAudioDeviceStream( SNDDMA_FindDevice(), &spec, SNDDMA_Callback, NULL );
 	if ( !snd_stream )
 	{
 		Com_Printf( "Couldn't open the sound device: %s\n", SDL_GetError() );
@@ -133,8 +243,13 @@ qboolean SNDDMA_Init( void )
 		return false;
 	}
 
-	Com_Printf( "SDL audio: %s, %d Hz, %d channels, %d sample ring\n",
-		SDL_GetCurrentAudioDriver(), dma.speed, dma.channels, dma.samples );
+	{
+		const char *devname = SDL_GetAudioDeviceName( SDL_GetAudioStreamDevice( snd_stream ) );
+
+		Com_Printf( "SDL audio: %s, %s, %d Hz, %d channels, %d sample ring\n",
+			SDL_GetCurrentAudioDriver(), s_device->string[0] && devname ? devname : "default device",
+			dma.speed, dma.channels, dma.samples );
+	}
 
 	// the play cursor starts again at 0
 	S_ResetSoundtime();
