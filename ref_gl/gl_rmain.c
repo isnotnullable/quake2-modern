@@ -112,6 +112,8 @@ cvar_t  *gl_monolightmap;
 cvar_t	*gl_modulate;
 cvar_t	*gl_nobind;
 cvar_t	*gl_round_down;
+cvar_t	*r_upscaled;
+cvar_t	*r_upscaled_pics;
 cvar_t	*gl_picmip;
 cvar_t	*gl_skymip;
 cvar_t	*gl_showtris;
@@ -1002,6 +1004,8 @@ void R_Register( void )
 	gl_dynamic = ri.Cvar_Get ("gl_dynamic", "1", 0);
 	gl_nobind = ri.Cvar_Get ("gl_nobind", "0", 0);
 	gl_round_down = ri.Cvar_Get ("gl_round_down", "1", 0);
+	r_upscaled = ri.Cvar_Get ("r_upscaled", "0", CVAR_ARCHIVE);
+	r_upscaled_pics = ri.Cvar_Get ("r_upscaled_pics", "0", CVAR_ARCHIVE);
 	gl_picmip = ri.Cvar_Get ("gl_picmip", "0", 0);
 	gl_skymip = ri.Cvar_Get ("gl_skymip", "0", 0);
 	gl_showtris = ri.Cvar_Get ("gl_showtris", "0", 0);

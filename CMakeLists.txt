@@ -158,7 +158,7 @@ target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})
 add_library(ref_gl MODULE
   ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
   ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
-  ref_gl/gl_warp.c
+  ref_gl/gl_warp.c ref_shared/r_upscaled.c
   sdl/glimp_sdl.c sdl/qgl_sdl.c ${PLATFORM_SH} ${SHARED})
 target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})
 
@@ -169,7 +169,7 @@ target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})
 add_library(ref_vk MODULE
   ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
   ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
-  ref_gl/gl_warp.c
+  ref_gl/gl_warp.c ref_shared/r_upscaled.c
   ref_vk/vk_backend.c ref_vk/qgl_vk.c
   sdl/vkimp_sdl.c ${PLATFORM_SH} ${SHARED})
 target_compile_definitions(ref_vk PRIVATE REF_VK)
@@ -187,6 +187,16 @@ else()
   target_link_libraries(ref_soft m)
   target_link_libraries(ref_gl m)
   target_link_libraries(ref_vk m)
+endif()
+
+# ------------------------------------------------- texture upscale helper
+# tools/upscale-textures: unpacks the game's textures for Real-ESRGAN and
+# assembles the results for the r_upscaled / r_upscaled_pics options
+add_executable(q2texprep tools/upscale-textures/q2texprep.c)
+if(WIN32 AND NOT MSVC)
+  target_link_libraries(q2texprep -static-libgcc)
+elseif(UNIX)
+  target_link_libraries(q2texprep m)
 endif()
 
 # ----------------------------------------------------------- game library

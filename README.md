@@ -5,10 +5,14 @@ keeps the original look, feel and gameplay:
 
 * Borderless and exclusive fullscreen, widescreen modes, Hor+ field of view
 * Pixel-sharp UI scaling at high resolutions
-* A faster, crash-fixed software renderer
+* A faster, crash-fixed software renderer, with an optional true-colour,
+  GL-like look, multithreading across every CPU core and a built-in profiler
+* id's final 3.21 fixes on top of the 3.19 source id published on GitHub
 * A Vulkan renderer that looks the same as OpenGL (in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13))
-* Sound fixes, including the long-standing missing sound effects
+* Sound fixes, including the long-standing missing sound effects, and a
+  sound output device choice
 * Classic, HD remaster or AI-upscaled cinematics
+* Optional AI-upscaled textures (OpenGL, and Vulkan with PR #13), off by default
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 
@@ -17,6 +21,22 @@ Documentation:
 * [MODERN_CHANGES.md](MODERN_CHANGES.md): every change, build instructions and
   a cvar reference
 * [ROADMAP.md](ROADMAP.md): what's done, in progress and planned, kept current
+
+## Renderers side by side
+
+The same frame (base1, the start of the first level) at 2560x1440 in each
+renderer: software with the true-colour filter (`sw_texfilter 1`), OpenGL and
+Vulkan. Click an image for the full size.
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
+
+These shots were taken before
+[PR #23](https://github.com/isnotnullable/quake2-modern/pull/23): in them the
+software renderer still lights the glass panel on the right, so its emblem
+doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
+Vulkan is still in review ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 
 ## No support
 
@@ -28,8 +48,9 @@ to fork it and make your own changes under the terms of the license.
 
 This repository contains source code only. To play, you need the game data
 (`baseq2/pak0.pak` etc.) from a copy of Quake 2 that you own. HD cinematics are
-read from your own copy of the remaster, and AI-upscaled cinematics are made
-on your own PC with `tools/upscale-cinematics`; neither is stored here.
+read from your own copy of the remaster. AI-upscaled cinematics and textures
+are made on your own PC from your own game files with `tools/upscale-cinematics`
+and `tools/upscale-textures`. None of these are stored here.
 
 ## License
 

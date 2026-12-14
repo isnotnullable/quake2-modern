@@ -583,8 +583,30 @@ void Con_DrawConsole (float frac)
 	if (lines > viddef.height)
 		lines = viddef.height;
 
-// draw the background
-	re.DrawStretchPic (0, -viddef.height+lines, viddef.width, viddef.height, "conback");
+// draw the background: with AI-upscaled menu and HUD art on, a widescreen
+// version of it (pics/conback_wide, made by AI from the original, see
+// tools/upscale-textures) fills wide screens instead of being stretched
+	{
+		static cvar_t	*r_upscaled_pics;
+		int				w = 0, h = 0;
+
+		if (!r_upscaled_pics)
+			r_upscaled_pics = Cvar_Get ("r_upscaled_pics", "0", CVAR_ARCHIVE);
+		if (r_upscaled_pics->value && viddef.width * 3 > viddef.height * 4)
+			re.DrawGetPicSize (&w, &h, "conback_wide");
+		if (w > 0 && h > 0)
+		{
+			// keep its aspect at the screen's height, centred; a screen
+			// wider than the picture stretches it to the full width
+			int		dw = viddef.height * w / h;
+
+			if (dw < viddef.width)
+				dw = viddef.width;
+			re.DrawStretchPic ((viddef.width - dw) / 2, -viddef.height+lines, dw, viddef.height, "conback_wide");
+		}
+		else
+			re.DrawStretchPic (0, -viddef.height+lines, viddef.width, viddef.height, "conback");
+	}
 	SCR_AddDirtyPoint (0,0);
 	SCR_AddDirtyPoint (viddef.width-1,lines-1);
 

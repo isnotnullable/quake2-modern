@@ -19,19 +19,26 @@ Ground rules for everything below:
 - Cinematics: correct aspect ratio and smoothing
 - Modern defaults: WASD movement and mouselook
 - Public source repository
-- SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); macOS builds are not run yet because GitHub has given the CI job no Mac runner
+- SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); the macOS build compiles in CI on every push to `main` (files under the run's Artifacts) but hasn't been run on a real Mac
 - Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
 - Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 - Base version brought up to id's final 3.21 (all portable 3.20/3.21 fixes); version shows `3.21 modern r<N> <hash>` ([PR #7](https://github.com/isnotnullable/quake2-modern/pull/7))
 - Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); fps numbers below
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
+- HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
+- Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL on six maps on a software Vulkan driver with the real game data, Windows builds pass CI; runs on the owner's GTX 1080 Ti; next, its uncapped frame rate |
-| Full settings menus | not started | After the rendering work |
+| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL on six maps with the real game data and runs on the owner's GTX 1080 Ti; next, its uncapped frame rate against OpenGL |
+| Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
+| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`); Vulkan gets them with [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) |
+| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
+| Full settings menus | not started | Next |
+| Software true colour: glass shows what's behind it like GL (base1 window panel was too opaque) | [PR #23](https://github.com/isnotnullable/quake2-modern/pull/23) | Fix in review |
 
 ## Software renderer performance
 
@@ -48,6 +55,8 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
 | v18 | less per-band overhead, main thread on the fastest core | 59.2 | 99.5 |
 | v20 | SDL3 present (GPU scaling instead of GDI), GL-parity fixes | 66.1 | 123.1 |
+| v22 | translucent edges no longer hide sprites ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)) | 61.4 | 120.3 |
+| v24 | true-colour particles on the render threads, faster HUD blits ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15)) | 68.7 | 123.2 |
 
 | CPU setup (v17) | Filter on | Filter off |
 |---|---|---|
@@ -104,7 +113,7 @@ All rendering work comes first, then the other features.
 5. **Controller support**, with no aim assist beyond what the original game had.
 6. **First-run setup** (find the game data, pick display and controls).
 7. **Quality of life**
-   - Uncapped framerate
+   - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
    - Subtitles
    - Colorblind-friendly HUD options

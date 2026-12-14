@@ -17,6 +17,10 @@ powershell -ExecutionPolicy Bypass -File tools\upscale-cinematics\upscale.ps1 -G
 Linux: `upscale.sh <dir with .cin files> <output dir>` with `realesrgan-ncnn-vulkan`,
 `rife-ncnn-vulkan` and an ffmpeg with libtheora/libvorbis.
 
+On a GTX 1080 Ti all 11 videos take about 31 minutes (the 3.5-minute intro about
+13 of them) and come to about 170 MB. If RIFE stops with an error partway through a
+video, run the script again: it resumes, and a re-run has always gone through.
+
 Options: `-Model realesrgan-x4plus` keeps more texture but is a still-image model (some
 shimmer, ~10x slower); `-Interp 0` keeps the original 14 fps.
 

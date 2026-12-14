@@ -185,18 +185,27 @@ void Draw_StretchPicImplementation (int x, int y, int w, int h, image_t	*pic)
 	else
 		skip = 0;
 
+	if (w <= 0 || height <= 0)
+		return;
+
 	dest = vid.buffer + y * vid.rowbytes + x;
 
+	fstep = pic->width*0x10000/w;
 	for (v=0 ; v<height ; v++, dest += vid.rowbytes)
 	{
 		sv = (skip + v)*pic->height/h;
+		if (v > 0 && sv == (skip + v - 1)*pic->height/h)
+		{
+			// same source row as the line above (magnified): copy it
+			memcpy (dest, dest - vid.rowbytes, w);
+			continue;
+		}
 		source = pic->pixels[0] + sv*pic->width;
 		if (w == pic->width)
 			memcpy (dest, source, w);
 		else
 		{
 			f = 0;
-			fstep = pic->width*0x10000/w;
 			for (u=0 ; u<w ; u+=4)
 			{
 				dest[u] = source[f>>16];
@@ -257,12 +266,13 @@ art stays pixel-sharp at high resolutions.
 */
 static void Draw_ScaledBlock (int x, int y, int s, byte *src, int w, int h, int srcstride, qboolean transparent)
 {
-	int		dw = w * s, dh = h * s;
-	int		u0 = 0, v0 = 0, u1 = dw, v1 = dh;
+	int		u0 = 0, v0 = 0, u1, v1;
 	int		u, v;
 
 	if (s < 1)
 		s = 1;
+	u1 = w * s;
+	v1 = h * s;
 	if (x < 0)
 		u0 = -x;
 	if (y < 0)
@@ -278,20 +288,25 @@ static void Draw_ScaledBlock (int x, int y, int s, byte *src, int w, int h, int 
 	{
 		byte	*srow = src + (v / s) * srcstride;
 		byte	*dest = vid.buffer + (y + v) * vid.rowbytes + x;
+		int		su = u0 / s, k = u0 % s;	// source column and step within it
 
-		if (transparent)
+		if (!transparent && v > v0 && v % s)
 		{
-			for (u = u0 ; u < u1 ; u++)
-			{
-				byte c = srow[u / s];
-				if (c != TRANSPARENT_COLOR)
-					dest[u] = c;
-			}
+			// same source row as the line above: copy it
+			memcpy (dest + u0, dest - vid.rowbytes + u0, u1 - u0);
+			continue;
 		}
-		else
+
+		for (u = u0 ; u < u1 ; u++)
 		{
-			for (u = u0 ; u < u1 ; u++)
-				dest[u] = srow[u / s];
+			byte c = srow[su];
+			if (!transparent || c != TRANSPARENT_COLOR)
+				dest[u] = c;
+			if (++k == s)
+			{
+				k = 0;
+				su++;
+			}
 		}
 	}
 }

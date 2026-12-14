@@ -37,6 +37,8 @@ static cvar_t *gl_driver;
 static cvar_t *gl_picmip;
 static cvar_t *gl_ext_palettedtexture;
 static cvar_t *gl_finish;
+static cvar_t *r_upscaled;
+static cvar_t *r_upscaled_pics;
 
 static cvar_t *sw_mode;
 static cvar_t *sw_stipplealpha;
@@ -69,6 +71,8 @@ static menulist_s  		s_stipple_box;
 static menulist_s  		s_texfilter_box;
 static menulist_s  		s_paletted_texture_box;
 static menulist_s  		s_finish_box;
+static menulist_s  		s_upscaled_box;
+static menulist_s  		s_upscaled_pics_box;
 static menuaction_s		s_cancel_action[2];
 static menuaction_s		s_defaults_action[2];
 
@@ -161,6 +165,8 @@ static void ApplyChanges( void *unused )
 	Cvar_SetValue( "vid_fullscreen", s_fs_box[s_current_menu_index].curvalue );
 	Cvar_SetValue( "gl_ext_palettedtexture", s_paletted_texture_box.curvalue );
 	Cvar_SetValue( "gl_finish", s_finish_box.curvalue );
+	Cvar_SetValue( "r_upscaled", s_upscaled_box.curvalue );
+	Cvar_SetValue( "r_upscaled_pics", s_upscaled_pics_box.curvalue );
 	Cvar_SetValue( "sw_mode", MenuToMode( s_mode_list[SOFTWARE_MENU].curvalue ) );
 	Cvar_SetValue( "gl_mode", MenuToMode( s_mode_list[OPENGL_MENU].curvalue ) );
 
@@ -219,6 +225,14 @@ static void ApplyChanges( void *unused )
 
 		if ( gl_driver->modified )
 			vid_ref->modified = true;
+
+		// textures are loaded once per renderer start
+		if ( r_upscaled->modified || r_upscaled_pics->modified )
+		{
+			r_upscaled->modified = false;
+			r_upscaled_pics->modified = false;
+			vid_ref->modified = true;
+		}
 	}
 
 	M_ForceMenuOff();
@@ -285,6 +299,12 @@ void VID_MenuInit( void )
 		"yes",
 		0
 	};
+	static const char *upscaled_names[] =
+	{
+		"original",
+		"AI upscaled",
+		0
+	};
 	static const char *fullscreen_names[] =
 	{
 		"windowed",
@@ -306,6 +326,10 @@ void VID_MenuInit( void )
 		gl_ext_palettedtexture = Cvar_Get( "gl_ext_palettedtexture", "1", CVAR_ARCHIVE );
 	if ( !gl_finish )
 		gl_finish = Cvar_Get( "gl_finish", "0", CVAR_ARCHIVE );
+	if ( !r_upscaled )
+		r_upscaled = Cvar_Get( "r_upscaled", "0", CVAR_ARCHIVE );
+	if ( !r_upscaled_pics )
+		r_upscaled_pics = Cvar_Get( "r_upscaled_pics", "0", CVAR_ARCHIVE );
 
 	if ( !sw_stipplealpha )
 		sw_stipplealpha = Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
@@ -392,13 +416,13 @@ void VID_MenuInit( void )
 		s_defaults_action[i].generic.type = MTYPE_ACTION;
 		s_defaults_action[i].generic.name = "reset to defaults";
 		s_defaults_action[i].generic.x    = 0;
-		s_defaults_action[i].generic.y    = 90;
+		s_defaults_action[i].generic.y    = i == OPENGL_MENU ? 110 : 90;
 		s_defaults_action[i].generic.callback = ResetDefaults;
 
 		s_cancel_action[i].generic.type = MTYPE_ACTION;
 		s_cancel_action[i].generic.name = "cancel";
 		s_cancel_action[i].generic.x    = 0;
-		s_cancel_action[i].generic.y    = 100;
+		s_cancel_action[i].generic.y    = i == OPENGL_MENU ? 120 : 100;
 		s_cancel_action[i].generic.callback = CancelChanges;
 	}
 
@@ -438,6 +462,21 @@ void VID_MenuInit( void )
 	s_finish_box.curvalue = gl_finish->value;
 	s_finish_box.itemnames = yesno_names;
 
+	// AI-upscaled replacement textures, made locally with tools/upscale-textures
+	s_upscaled_box.generic.type = MTYPE_SPINCONTROL;
+	s_upscaled_box.generic.x	= 0;
+	s_upscaled_box.generic.y	= 90;
+	s_upscaled_box.generic.name	= "world graphics";
+	s_upscaled_box.itemnames = upscaled_names;
+	s_upscaled_box.curvalue = r_upscaled->value ? 1 : 0;
+
+	s_upscaled_pics_box.generic.type = MTYPE_SPINCONTROL;
+	s_upscaled_pics_box.generic.x	= 0;
+	s_upscaled_pics_box.generic.y	= 100;
+	s_upscaled_pics_box.generic.name	= "menu and HUD art";
+	s_upscaled_pics_box.itemnames = upscaled_names;
+	s_upscaled_pics_box.curvalue = r_upscaled_pics->value ? 1 : 0;
+
 	Menu_AddItem( &s_software_menu, ( void * ) &s_ref_list[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_mode_list[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_screensize_slider[SOFTWARE_MENU] );
@@ -454,6 +493,8 @@ void VID_MenuInit( void )
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_tq_slider );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_paletted_texture_box );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_finish_box );
+	Menu_AddItem( &s_opengl_menu, ( void * ) &s_upscaled_box );
+	Menu_AddItem( &s_opengl_menu, ( void * ) &s_upscaled_pics_box );
 
 	Menu_AddItem( &s_software_menu, ( void * ) &s_defaults_action[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_cancel_action[SOFTWARE_MENU] );

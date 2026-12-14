@@ -23,13 +23,14 @@ request is summarised under [Open pull requests](#open-pull-requests).
 6. [High-resolution UI](#high-resolution-ui)
 7. [Software renderer](#software-renderer)
 8. [Cinematics](#cinematics)
-9. [Sound](#sound)
-10. [Input and modern defaults](#input-and-modern-defaults)
-11. [New and changed cvars](#new-and-changed-cvars)
-12. [Open pull requests](#open-pull-requests)
-13. [Known limitations](#known-limitations)
-14. [History](#history)
-15. [Changelog](#changelog)
+9. [AI-upscaled textures](#ai-upscaled-textures)
+10. [Sound](#sound)
+11. [Input and modern defaults](#input-and-modern-defaults)
+12. [New and changed cvars](#new-and-changed-cvars)
+13. [Open pull requests](#open-pull-requests)
+14. [Known limitations](#known-limitations)
+15. [History](#history)
+16. [Changelog](#changelog)
 
 ## Roadmap at a glance
 
@@ -43,16 +44,19 @@ changes an item's state. In short:
   selection and Enter on the quit screen; id's 3.21 base; a true-colour,
   GL-like, multithreaded software renderer with a built-in profiler
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
-  renderer switching in a game.
-* **In progress:** Vulkan renderer
-  ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); full
-  settings menus.
+  renderer switching in a game; faster true-colour particles and HUD, and no
+  more sprites hidden behind translucent edges (PRs #14, #15); optional
+  AI-upscaled textures and a 16:9 console background (OpenGL, PR #6).
+* **In progress:** Vulkan renderer (PR #13); uncapped frame rate with one
+  vsync setting and an fps counter (PR #8);
+  full settings menus.
 * **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
   water reflections in every renderer; a SIMD pass on the software renderer),
   then multiplayer (mod installer, invite links, server browser, Discord Rich
   Presence, bots), controller support with no extra aim assist, first-run
   setup, quality of life (uncapped framerate, quicksave slots, subtitles,
-  colorblind HUD), macOS build.
+  colorblind HUD), macOS build. Backlog: a 64-bit Windows build that runs
+  32-bit mods through bridge32, a separate x86 emulator library.
 
 ## Building
 
@@ -84,7 +88,11 @@ Notes:
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
-  and a universal macOS binary on every push.
+  for every pull request and every push to `main`, and a universal macOS
+  binary for pushes to `main` and on demand (Actions > build > Run workflow).
+  The built files are under each run's Artifacts. A newer push cancels the
+  older run of the same branch or PR, and the macOS upload is retried once if
+  GitHub's artifact service times out.
 
 ## Base version: 3.21
 
@@ -267,7 +275,9 @@ What it changes:
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
 * **Sprites, beams, particles:** explosions, flares and beams are filtered;
-  particles are round, soft-edged dots like GL's.
+  particles are round, soft-edged dots like GL's. As in GL, particles and
+  translucent models don't write depth, so their transparent edges never hide
+  sprites or particles behind them.
 * **Water, lava, slime, windows:** filtered and, where translucent, blended in
   32 bits.
 * **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the
@@ -292,7 +302,7 @@ straight into its streaming texture, across the render threads.
 
 The software renderer uses every CPU core. At 2560x1440 on a Threadripper
 2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
-single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 96 and 46 fps. Full numbers and charts, by build and by core count:
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
@@ -307,9 +317,11 @@ The chosen layout is printed to the console (`cpu topology:`,
 
 What runs in parallel, each thread taking bands of screen rows: world
 surface spans and z, surface cache texel fills, opaque models (replayed per
-triangle in the original order, so the z-buffer sees the same writes), and
-the present. Still serial: edge sorting, triangle setup, particles,
-translucent surfaces. The topology comes from GetSystemCpuSetInformation
+triangle in the original order, so the z-buffer sees the same writes),
+true-colour particles (they don't write z, so each band draws its rows of
+every dot in order), and the present. Still serial: edge sorting, triangle
+setup, 8-bit particles, translucent surfaces, the 2D interface (whose scaled
+blits copy repeated rows instead of redrawing them). The topology comes from GetSystemCpuSetInformation
 (cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
 from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 -1` times the top-ranked physical cores once (about 0.1 s) and pins the main
@@ -362,6 +374,46 @@ frame numbers in their Ogg granule positions (encoders, the remaster's included,
 leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
+
+## AI-upscaled textures
+
+Two options in the OpenGL video menu, both off ("original") by default:
+
+* **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
+  skins, sprites.
+* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
+  hybrid: the AI paints the background, but text, digits and outlines, and
+  anything the AI changed, are drawn from the original with the pixel-exact
+  Scale4x, so letters are never misspelt or smeared. On
+  screens wider than 4:3 the console background is a 16:9 version
+  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
+  1.5 inpainting) around the original, so it isn't stretched; with the option
+  off the original stretched background is kept.
+
+When an option is on, each texture of that kind is replaced by
+`<mod>/upscaled/<original path>.png` if it exists (e.g.
+`baseq2/upscaled/textures/e1u1/floor1_1.png`); anything without one keeps the
+original. The replacements are made on your own PC from your own pak files only,
+with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
+with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
+stored in this repository. Tiling textures get a wrapped border while being
+upscaled so they stay seamless, each keeps the original's average colour, and cut-outs keep the original's crisp
+transparency. Real-ESRGAN reads fine dither (diamond plate, rust, the
+console's grain) as noise and smooths it away, so when a result keeps less
+than 70% of the original's contrast at the original size, `q2texprep`
+restores it by back-projection: the difference between the original and the
+result shrunk back is grown and added, a few times over, which puts the
+original's grain back under the AI's sharper edges (the original is kept if
+that still falls short). A short list keeps the original outright, where the
+AI invents content: the armor, key, bandolier, help and commander's head HUD
+icons, the space sky (`env/space1*`, it loses faint stars), the rocket
+explosion skin, and warp liquids (water, lava, slime; found by their warp
+flag). The engine keeps every texture's original size for texture
+coordinates and layout, so only the sharpness changes. GL textures may now be
+up to 4096 pixels (or the card's limit) instead of 256. Changing an option
+restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
+`stb_image`) is shared so the software and Vulkan renderers can use the same
+files; they don't yet.
 
 ## Sound
 
@@ -433,9 +485,13 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
+| `r_upscaled` | 0 | OpenGL: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled_pics` | 0 | OpenGL: 1 = AI-upscaled menu, HUD and console pics |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
+| `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
 Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -479,8 +535,17 @@ These are not on `main` yet. Each pull request updates this file and
   the Vulkan SDK) and prints its messages to the console; `vk_device N`
   picks a GPU by its number in the console list (-1, the default, prefers a
   discrete GPU); `vk_speeds 1` prints, every 200 frames, the average frame
-  time split into GPU wait, swapchain wait, recording, submit and present,
-  and the number of draws and batches.
+  time split into GPU wait, swapchain wait, recording, submit, present,
+  frame-slot setup and time outside the renderer, plus draws, batches, new
+  images and upload size per frame.
+* While the window is minimized the swapchain is left alone. It used to be
+  recreated every frame after waiting for the GPU, which cost about 3 ms a
+  frame (the minimized 1080 Ti timedemos ran at 260 fps against 610 for
+  OpenGL because of it).
+* The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
+  work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
+  through the same `gl_image.c`, and the options are on the same video menu
+  page.
 * Fix (OpenGL and Vulkan): `vid_fullscreen 0` at startup came up as
   exclusive fullscreen, because the "no display mode changes on this
   driver" check ran before the driver was known and flipped 0 to 1. Only
@@ -488,6 +553,14 @@ These are not on `main` yet. Each pull request updates this file and
 * The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
   run time through SDL, so no SDK is needed to build. Shaders are in
   `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
+
+### PR #8: uncapped frame rate
+
+Frames are drawn at `vid_maxfps` (-1 = monitor refresh, the default; 0 = no
+limit; N = custom) while moves still go to the server at id's `cl_maxfps`, so
+movement and strafe-jumping are unchanged (`cl_async 1`; 0 restores id's
+loop, and timedemos always use it). `vid_vsync` (0 off, 1 on, 2 adaptive)
+replaces `sw_vsync` and `gl_swapinterval`. `scr_showfps 1` shows an fps counter.
 
 ## Known limitations
 
@@ -508,12 +581,15 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
-| PR #9 | HD/AI cinematics stay in sync with their audio when frames are skipped |
 | PR #4 | sound output device selection; Enter confirms quit |
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 | PR #5 | fix "Bad modeltype" after switching renderer mid-game |
 | PR #9 | HD/AI cinematic timing with skipped frames |
+| PR #12 | docs for the cinematic timing fix and upscale pipeline |
 | PR #3 (v9 to v20) | true-colour, GL-like software renderer; multithreaded, CPU-topology-aware; main thread on the fastest core; built-in profiler |
+| PR #14 (v22) | true colour: translucent edges no longer hide sprites; tint pass only when tinted |
+| PR #15 | threaded true-colour particles, faster scaled HUD blits, `test_label` |
+| PR #6 | AI-upscaled textures (OpenGL) and an AI-extended 16:9 console background, made locally |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -540,12 +616,91 @@ they were re-authored in UTC with the same content.)
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
-  - `pending` isnotnullable (Opus 5.5): ref_vk: vk_speeds timing; fix vid_fullscreen 0 at startup
+  - `pending` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
+  - `d25d5f5` isnotnullable (Opus 5.5): ref_vk: don't recreate the swapchain every frame while minimized
+  - `a5a8a34` isnotnullable (Opus 5.5): ref_vk: vk_speeds timing; fix vid_fullscreen 0 at startup
   - `0625462` isnotnullable (Opus 5.5): ref_vk: uncapped frame rate with gl_swapinterval 0
   - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
-- **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
+- **`5823314`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+  Software renderer, true colour: glass is drawn at the texture's own
+  brightness like GL instead of lit by its lightmap, so its pattern and
+  what's behind it show through (base1's window panel).
+  - `da71c65` isnotnullable (Opus 5.5): ref_soft: true-colour glass is unlit, like GL
+- **`8084a84`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+  New `test_background` launch option so automated test runs don't take
+  focus, cover the screen or grab the mouse while the PC is in use. Docs:
+  v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
+  side by side in software, OpenGL and Vulkan.
+  - `db724a2` isnotnullable (Opus 5.5): README: the same frame in software, OpenGL and Vulkan
+  - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
+  - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
+  - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
+- **`b4d7774`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+  AI textures keep their fine grain: results that lost over 30% of the
+  original's contrast get it back by back-projection. HUD icons where the AI
+  invents content, the space sky, the explosion skin and warp liquids keep
+  the original.
+  - `abf66f7` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
+- **`1d6f89b`** · 2026-12-14 22:48 · isnotnullable (Opus 5.5) · merge of PR #21
+  AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
+  background and the original's text, digits and outlines are drawn with
+  the pixel-exact Scale4x, so nothing falls back to the plain original.
+  - `f88b1b1` isnotnullable (Opus 5.5): AI menu and HUD art: text-safe hybrid instead of falling back
+  - `3e208df` isnotnullable (Opus 5.5): Changelog: PR #21 number
+- **`80d8528`** · 2026-12-14 22:44 · isnotnullable (Opus 5.5) · merge of PR #19
+  AI menu and HUD art: pics whose text the AI misspelt or smeared (quit
+  screen credits, help, inventory, menu banners and items, HUD digits,
+  console font) or whose detail it lost keep the original; the upscale
+  script handles Windows PowerShell 5.1's stderr handling.
+  - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
+- **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
+  The cinematics upscale script works under Windows PowerShell 5.1, which
+  stops a script when a tool like ffmpeg prints a warning. It now also stops
+  with a clear message if a video's frames or audio fail to extract.
+  - `a33dfce` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
+- **`b3865b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+  Optional AI-upscaled textures: two OpenGL video menu options (world
+  graphics; menu and HUD art), off by default, using replacements made locally
+  from the original paks with `tools/upscale-textures`, plus an AI-extended
+  16:9 console background.
+  - `89a3610` isnotnullable (Opus 5.5): upscale-textures.ps1: don't overwrite -Model with the SD model path
+  - `931ff28` isnotnullable (Opus 5.5): Widescreen console background painted by AI (16:9)
+  - `0dc3ba0` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
+  - `6ab14c0` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
+- **`6dd3f02`** · 2026-12-14 22:15 · isnotnullable (Opus 5.5) · merge of PR #17
+  CI: the macOS build uploads its files again (retry when GitHub's artifact
+  service times out), runs for `main` and on demand only, and a newer push
+  cancels the older run of the same branch, so the macOS queue no longer
+  clogs. Actions updated to checkout v6 and upload-artifact v7.
+  - `c123ec4` isnotnullable (Opus 5.5): CI: retry the macOS upload; macOS on main only; cancel superseded runs
+  - `ca76729` isnotnullable (Opus 5.5): Changelog: PR #17 number and commit hash
+- **`702a7b0`** · 2026-12-14 22:12 · isnotnullable (Opus 5.5) · merge of PR #16
+  Docs refresh: every .md checked against `main`. Changelog completed (every
+  commit listed, times on every entry); roadmap, README feature list, open
+  PR summaries, History and CI notes brought up to date.
+  - `688f3af` isnotnullable (Opus 5.5): Docs: refresh all .md files against main
+  - `45f4d96` isnotnullable (Opus 5.5): Changelog: PR #16 number and commit hash
+- **`14fe2b8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5)
+  Changelog: PR #15 hashes filled in.
+- **`e3ab6d8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5) · merge of PR #15
+  Software renderer: true-colour particles are drawn on the render threads
+  with a lookup table for the soft edge instead of a square root per pixel;
+  scaled 2D pictures and stretched pictures copy repeated rows. New
+  `test_label` cvar labels automated test runs on screen.
+  - `e2c05ac` isnotnullable (Opus 5.5): client: test_label cvar draws a label for automated test runs
+  - `3a57ca6` isnotnullable (Opus 5.5): Docs: v22 fps, threaded particles, PR #14 hash
+  - `fd91dc2` isnotnullable (Opus 5.5): ref_soft: thread true-colour particles, faster scaled 2D blits
+- **`0e1976a`** · 2026-12-14 21:33 · isnotnullable (Opus 5.5) · merge of PR #14
+  Software renderer, true colour: particles and translucent models no longer
+  write depth, so their transparent edges can't hide sprites behind them.
+  The end-of-view pass for screen tints only runs while a tint is on screen.
+  - `13ab4fb` isnotnullable (Opus 5.5): ref_soft: skip the end-of-view true-colour pass when nothing is tinted
+  - `87467f2` isnotnullable (Opus 5.5): ref_soft: translucent edges no longer hide sprites behind them
+  - `dae67f5` isnotnullable (Opus 5.5): Changelog: PR #14 view-pass commit
+  - `b2edd21` isnotnullable (Opus 5.5): Changelog: PR #14; fill in the PR #3 merge hash
+- **`0bb197b`** · 2026-12-14 21:10 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
   (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
   view; rendering is multithreaded and CPU-topology-aware, with the main thread
@@ -569,22 +724,26 @@ they were re-authored in UTC with the same content.)
   - `ed5dcbf` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
   - `8b8debb` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
   - `a56af62` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
-- **`8f676dc`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  - `6af49b0` isnotnullable (Opus 5.5): Changelog: PR #3 docs commit
+  - `33e8e54` isnotnullable (Opus 5.5): Changelog: PR #3 roadmap fps commit
+  - `38147f9` isnotnullable (Opus 5.5): Changelog: PR #3 entry on the rewritten history
+  - `ae46eb6` isnotnullable (Opus 5.5): Changelog: PR #3 polygon crash fix
+- **`8f676dc`** · 2026-12-14 21:09 · isnotnullable (Opus 5.5)
   Roadmap: the emulator library is named bridge32.
-- **`ca8b8c8`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`ca8b8c8`** · 2026-12-14 21:06 · isnotnullable (Opus 5.5)
   Roadmap backlog: 64-bit Windows build with a 32-bit mod compatibility layer
   (embedded x86-32 emulator as a separate, permissively licensed library).
-- **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
+- **`d5289ac`** · 2026-12-14 21:01 · isnotnullable (Opus 5.5) · merge of PR #12
   Docs: the cinematics section describes the frame timing from PR #9 and the
   real upscale pipeline (ffmpeg encode), and the history lists PR #9.
   - `b04be79` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
-- **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
   hashes updated to the new history.
 - **`6781930`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
   Docs: changelog notes on merges; merges are now done locally in UTC.
-- **`981775f`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
+- **`981775f`** · 2026-12-14 20:52 · isnotnullable (Opus 5.5)
   Docs: added this per-commit changelog, backfilled for every commit on `main`.
 - **`daae689`** · 2026-12-14 20:45 · isnotnullable (Opus 5.5) · merge of PR #9
   HD/AI cinematics stay in sync with their audio when the video skips
