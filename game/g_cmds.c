@@ -356,6 +356,93 @@ void Cmd_Notarget_f (edict_t *ent)
 
 /*
 ==================
+Cmd_Hurt_f
+
+argv(0) hurt [damage]
+
+Cheat for reproducible test scenes: damages the player (never below 1
+health) with the blood puff just in front of the eye, so the pain flash and
+the blood both show on screen.
+==================
+*/
+void Cmd_Hurt_f (edict_t *ent)
+{
+	vec3_t	forward, point, normal;
+	int		damage;
+
+	if (deathmatch->value && !sv_cheats->value)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "You must run the server with '+set cheats 1' to enable this command.\n");
+		return;
+	}
+
+	damage = (gi.argc() > 1) ? atoi (gi.argv(1)) : 20;
+	if (damage >= ent->health)
+		damage = ent->health - 1;
+	if (damage <= 0)
+		return;
+
+	AngleVectors (ent->client->v_angle, forward, NULL, NULL);
+	VectorCopy (ent->s.origin, point);
+	point[2] += ent->viewheight;
+	VectorMA (point, 32, forward, point);
+	VectorNegate (forward, normal);
+	T_Damage (ent, world, world, forward, point, normal, damage, 0, DAMAGE_NO_ARMOR, MOD_HIT);
+}
+
+/*
+==================
+Cmd_SetViewPos_f
+
+argv(0) setviewpos x y z [pitch yaw [roll]]
+
+Cheat for reproducible test scenes: puts the player's eye (as the client's
+"viewpos" command prints it) at x,y,z looking along pitch,yaw.  Use with
+noclip to hold a camera in mid-air.
+==================
+*/
+void Cmd_SetViewPos_f (edict_t *ent)
+{
+	vec3_t	eye, angles;
+	int		i;
+
+	if (deathmatch->value && !sv_cheats->value)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "You must run the server with '+set cheats 1' to enable this command.\n");
+		return;
+	}
+	if (gi.argc() < 4)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "usage: setviewpos x y z [pitch yaw [roll]]\n");
+		return;
+	}
+
+	for (i=0 ; i<3 ; i++)
+	{
+		eye[i] = atof (gi.argv(1+i));
+		angles[i] = (gi.argc() > 4+i) ? atof (gi.argv(4+i)) : ent->client->v_angle[i];
+	}
+
+	gi.unlinkentity (ent);
+	VectorCopy (eye, ent->s.origin);
+	ent->s.origin[2] -= ent->viewheight;
+	VectorCopy (ent->s.origin, ent->s.old_origin);
+	VectorClear (ent->velocity);
+	ent->client->ps.pmove.pm_time = 160>>3;		// hold still for a moment
+	ent->client->ps.pmove.pm_flags |= PMF_TIME_TELEPORT;
+
+	for (i=0 ; i<3 ; i++)
+		ent->client->ps.pmove.delta_angles[i] = ANGLE2SHORT(angles[i] - ent->client->resp.cmd_angles[i]);
+	VectorCopy (angles, ent->s.angles);
+	ent->s.angles[PITCH] = 0;
+	VectorCopy (angles, ent->client->ps.viewangles);
+	VectorCopy (angles, ent->client->v_angle);
+
+	gi.linkentity (ent);
+}
+
+/*
+==================
 Cmd_Noclip_f
 
 argv(0) noclip
@@ -955,6 +1042,10 @@ void ClientCommand (edict_t *ent)
 		Cmd_Notarget_f (ent);
 	else if (Q_stricmp (cmd, "noclip") == 0)
 		Cmd_Noclip_f (ent);
+	else if (Q_stricmp (cmd, "setviewpos") == 0)
+		Cmd_SetViewPos_f (ent);
+	else if (Q_stricmp (cmd, "hurt") == 0)
+		Cmd_Hurt_f (ent);
 	else if (Q_stricmp (cmd, "inven") == 0)
 		Cmd_Inven_f (ent);
 	else if (Q_stricmp (cmd, "invnext") == 0)

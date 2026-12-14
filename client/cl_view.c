@@ -592,6 +592,10 @@ void V_Viewpos_f (void)
 	Com_Printf ("(%i %i %i) : %i\n", (int)cl.refdef.vieworg[0],
 		(int)cl.refdef.vieworg[1], (int)cl.refdef.vieworg[2], 
 		(int)cl.refdef.viewangles[YAW]);
+	// the same spot as a command, for scripted test scenes
+	Com_Printf ("setviewpos %.1f %.1f %.1f %.1f %.1f\n", cl.refdef.vieworg[0],
+		cl.refdef.vieworg[1], cl.refdef.vieworg[2],
+		cl.refdef.viewangles[PITCH], cl.refdef.viewangles[YAW]);
 }
 
 /*
