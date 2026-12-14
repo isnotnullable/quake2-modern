@@ -2,8 +2,8 @@
 
 A modernized build of id Software's Quake 2 (3.21) GPL source release:
 borderless windowed fullscreen, widescreen modes with Hor+ field of view,
-software renderer speed-ups, sound fixes, and a CMake build for current
-Visual Studio and MinGW-w64.
+software renderer speed-ups, sound fixes, and a CMake build. Window, input,
+OpenGL and audio go through SDL3, so it builds for Windows, macOS and Linux.
 
 See [MODERN_CHANGES.md](MODERN_CHANGES.md) for the full list of changes and
 build instructions.

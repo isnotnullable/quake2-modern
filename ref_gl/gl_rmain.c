@@ -1641,7 +1641,7 @@ refexport_t GetRefAPI (refimport_t rimp )
 	re.DrawCharScaled = Draw_CharScaled;
 	re.DrawPicScaled = Draw_PicScaled;
 
-	re.Init = R_Init;
+	re.Init = ( qboolean (*)( void *, void * ) ) R_Init;	// returns -1 on failure
 	re.Shutdown = R_Shutdown;
 
 	re.CinematicSetPalette = R_SetPalette;
