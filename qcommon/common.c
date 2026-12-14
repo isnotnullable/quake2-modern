@@ -19,7 +19,25 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // common.c -- misc functions used in client and server
 #include "qcommon.h"
+#include "q2_buildinfo.h"
 #include <setjmp.h>
+
+/*
+================
+Com_VersionString
+
+"3.21 modern r142 1a2b3c4": id's base version, then this build's git
+commit count and hash.  Shown in the console corner.
+================
+*/
+char *Com_VersionString (void)
+{
+	static char	str[64];
+
+	if (!str[0])
+		Com_sprintf (str, sizeof(str), "%4.2f modern %s", VERSION, Q2M_BUILD);
+	return str;
+}
 
 #define	MAXPRINTMSG	4096
 
@@ -131,7 +149,10 @@ void Com_Printf (char *fmt, ...)
 		if (!logfile)
 		{
 			Com_sprintf (name, sizeof(name), "%s/qconsole.log", FS_Gamedir ());
-			logfile = fopen (name, "w");
+			if (logfile_active->value > 2)
+				logfile = fopen (name, "a");
+			else
+				logfile = fopen (name, "w");
 		}
 		if (logfile)
 			fprintf (logfile, "%s", msg);
@@ -1506,7 +1527,8 @@ void Qcommon_Init (int argc, char **argv)
 	dedicated = Cvar_Get ("dedicated", "0", CVAR_NOSET);
 #endif
 
-	s = va("%4.2f %s %s %s", VERSION, CPUSTRING, __DATE__, BUILDSTRING);
+	// id's fields first (server browsers read the leading number), then ours
+	s = va("%4.2f %s %s %s modern %s", VERSION, CPUSTRING, __DATE__, BUILDSTRING, Q2M_BUILD);
 	Cvar_Get ("version", s, CVAR_SERVERINFO|CVAR_NOSET);
 
 

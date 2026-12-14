@@ -17,6 +17,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: the build id counts commits
 
       - name: Get SDL3
         shell: pwsh
@@ -42,6 +44,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: the build id counts commits
 
       - name: Install MinGW
         run: sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build
@@ -75,6 +79,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: the build id counts commits
 
       # SDL is built from source so that it is universal (Apple Silicon and
       # Intel) and is found next to the executable (@rpath), not in Homebrew
