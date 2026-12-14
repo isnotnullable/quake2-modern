@@ -23,7 +23,10 @@ Windows (any Vulkan GPU; downloads Real-ESRGAN on first run, or reuses the one i
 powershell -ExecutionPolicy Bypass -File tools\upscale-textures\upscale-textures.ps1 -GameDir G:\Games\q2modern
 ```
 
-Options: `-Pics` also upscales the menu, HUD and console pics and makes a 16:9 console
+Options: `-Pics` also upscales the menu, HUD and console pics (except those whose text or
+pixel detail the AI made worse, such as the quit, help and inventory screens, menu banners
+and items, HUD digits and the console font: these keep the original, see
+`keep_original_pics` in `q2texprep.c`) and makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
 the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
