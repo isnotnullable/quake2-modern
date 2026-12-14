@@ -383,7 +383,8 @@ Two options in the OpenGL video menu, both off ("original") by default:
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
   anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. On
+  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
   1.5 inpainting) around the original, so it isn't stretched; with the option
@@ -566,7 +567,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #24
+  The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
+  legible with AI menu and HUD art on; the 16:9 console background step runs
+  Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
+  single long GPU steps tripped Windows' driver timeout.
+  - `12b2179` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
+  - `e191fcc` isnotnullable (Opus 5.5): Changelog: PR #24 number
+  - `008b0f8` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
+  - `e19f04d` isnotnullable (Opus 5.5): Console outpaint: sample on the CPU
+  - `17f482d` isnotnullable (Opus 5.5): Merge main into the PR #24 branch again
+- **`a730f43`** · 2026-12-14 23:15 · isnotnullable (Opus 5.5)
   Roadmap: scope rule (no gameplay changes, no scope creep; risky features
   get cut); bots, per-player rail colours, the mod installer, the objective
   compass and subtitles flagged for review.
