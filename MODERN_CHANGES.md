@@ -566,12 +566,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: a custom railgun trail colour (`cl_railcolor`),
+  client-side only so stock game DLLs and servers still work. Changelog:
+  PR #23 hash and times filled in.
+- **`5823314`** · 2026-12-14 23:03 · isnotnullable (Opus 5.5) · merge of PR #23
   Software renderer, true colour: glass is drawn at the texture's own
   brightness like GL instead of lit by its lightmap, so its pattern and
   what's behind it show through (base1's window panel).
+  - `b8792d3` isnotnullable (Opus 5.5): Docs: glass fix, PR #20 hash
   - `da71c65` isnotnullable (Opus 5.5): ref_soft: true-colour glass is unlit, like GL
-- **`8084a84`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #20
+- **`8084a84`** · 2026-12-14 23:01 · isnotnullable (Opus 5.5) · merge of PR #20
   New `test_background` launch option so automated test runs don't take
   focus, cover the screen or grab the mouse while the PC is in use. Docs:
   v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
@@ -580,7 +585,7 @@ they were re-authored in UTC with the same content.)
   - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
   - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
   - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
-- **`b4d7774`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+- **`b4d7774`** · 2026-12-14 22:52 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
   invents content, the space sky, the explosion skin and warp liquids keep
@@ -598,12 +603,12 @@ they were re-authored in UTC with the same content.)
   console font) or whose detail it lost keep the original; the upscale
   script handles Windows PowerShell 5.1's stderr handling.
   - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
-- **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
+- **`4be9065`** · 2026-12-14 22:40 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops
   with a clear message if a video's frames or audio fail to extract.
   - `a33dfce` isnotnullable (Opus 5.5): upscale.ps1: run under Windows PowerShell 5.1
-- **`b3865b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #6
+- **`b3865b0`** · 2026-12-14 22:20 · isnotnullable (Opus 5.5) · merge of PR #6
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
   from the original paks with `tools/upscale-textures`, plus an AI-extended

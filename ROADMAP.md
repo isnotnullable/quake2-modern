@@ -106,6 +106,16 @@ All rendering work comes first, then the other features.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
    - Bots.
+   - **Custom railgun trail colour** (for railgun/instagib matches): a
+     setting such as `cl_railcolor`, with a menu option, that recolours rail
+     trails on your own screen. Client-side only: the client recolours the
+     `TE_RAILTRAIL` effect locally in `cl_tent.c`, with no game DLL
+     (`gamex86`) or network protocol change, so it works with the stock game
+     DLLs, mods and servers, and other players see their own setting.
+     Open question: one colour for every trail, or your colour for your own
+     trail and a separate colour for others. The rail message carries only
+     start and end points, so "your own" would be told apart by the trail
+     starting at your gun.
 5. **Controller support**, with no aim assist beyond what the original game had.
 6. **First-run setup** (find the game data, pick display and controls).
 7. **Quality of life**
