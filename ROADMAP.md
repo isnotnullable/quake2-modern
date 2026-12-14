@@ -141,7 +141,16 @@ All rendering work comes first, then the other features.
      - On stock or third-party servers, which don't relay colours, rail
        trails fall back to your own local `cl_railcolor` setting.
 5. **Controller support**, with no aim assist beyond what the original game had.
-6. **First-run setup** (find the game data, pick display and controls).
+6. **First-run setup** (find the game data, pick display and controls). Its
+   first question is the **Pure Q2 / Modern** choice below.
+   - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
+     menus. **Pure Q2** turns off every optional modern feature (true colour
+     and texture filtering, AI-upscaled art, HD/AI cinematics, objective
+     compass, rail trail colours and the like) for the original experience.
+     **Modern** turns on the recommended set. Either way, each option can
+     still be changed on its own afterwards. Per the [scope rule](#scope-rule),
+     every feature must be optional and covered by this switch; anything that
+     can't be turned off this way doesn't ship.
 7. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots

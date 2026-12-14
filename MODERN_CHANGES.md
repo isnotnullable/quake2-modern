@@ -568,6 +568,9 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · pending · isnotnullable (Opus 5.5)
+  Roadmap: "Pure Q2" / "Modern" preset, asked first in first-run setup and
+  in the settings menus; every feature must be covered by it.
+- **`b767acc`** · 2026-12-14 23:19 · isnotnullable (Opus 5.5)
   Changelog: entries for the two commits below.
 - **`8001f9c`** · 2026-12-14 23:18 · isnotnullable (Opus 5.5)
   Changelog: PR #24 merge hash and time filled in.
