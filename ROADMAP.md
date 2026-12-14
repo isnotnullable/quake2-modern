@@ -116,8 +116,14 @@ All rendering work comes first, then the other features.
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
-   - Bots. **⚠ review:** bots are game-side AI, which means game DLL or mod
-     code and new opponents to play against; could be scope creep.
+   - Bots (optional, nice to have). Prefer existing Quake 2 bots (for
+     example ACE bot, Eraser, Gladiator, 3rd Zigock) over writing new ones,
+     offered as optional downloads through the mod installer. Check each
+     one's licence and GPL compatibility before anything is bundled; a bot
+     whose licence doesn't allow that is offered only as a separate download
+     from its original source.
+     - Research stretch goal: train bots by imitation learning from old
+       recorded demos of mods being played.
    - **Per-player railgun trail colours** (for railgun/instagib matches).
      **⚠ review:** cosmetic only, but it needs an engine protocol extension,
      so it is scope to weigh.
@@ -142,8 +148,8 @@ All rendering work comes first, then the other features.
    - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
      an accessibility option if it only transcribes what is said.
    - Colorblind-friendly HUD options
-   - Objective compass (maybe). **⚠ review:** shows the player where to go,
-     which the original never did; a gameplay change.
+   - Objective compass: off by default, single player and co-op only, never
+     available in deathmatch.
 8. **macOS build**, tested in CI only.
 
 ## Backlog (not soon)
