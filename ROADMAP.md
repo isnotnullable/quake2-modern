@@ -19,12 +19,12 @@ Ground rules for everything below:
 - Modern defaults: WASD movement and mouselook
 - Public source repository
 - SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); macOS builds are not run yet because GitHub has given the CI job no Mac runner
+- Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
-| HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
 | Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review |
 | Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
 | Full settings menus | not started | Next after sound device |
