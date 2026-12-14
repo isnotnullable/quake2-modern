@@ -182,8 +182,8 @@ pixel_t			*cacheblock;
 int				cachewidth;
 pixel_t			*d_viewbuffer;
 short			*d_pzbuffer;
-unsigned int	d_zrowbytes;
-unsigned int	d_zwidth;
+int			d_zrowbytes;
+int			d_zwidth;
 
 
 #endif	// !id386
