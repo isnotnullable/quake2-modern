@@ -567,6 +567,10 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · pending · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: railgun trail colours are per player (userinfo,
+  relayed by the engine's server, matched to the shooter by the client), still
+  with no game DLL change; local colour as the fallback on other servers.
+- **`19cb9b2`** · 2026-12-14 23:12 · isnotnullable (Opus 5.5)
   Roadmap, multiplayer: a custom railgun trail colour (`cl_railcolor`),
   client-side only so stock game DLLs and servers still work. Changelog:
   PR #23 hash and times filled in.
