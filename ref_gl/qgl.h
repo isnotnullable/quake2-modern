@@ -382,6 +382,9 @@ extern	void ( APIENTRY * qglUnlockArraysEXT) (void);
 extern	void ( APIENTRY * qglMTexCoord2fSGIS)( GLenum, GLfloat, GLfloat );
 extern	void ( APIENTRY * qglSelectTextureSGIS)( GLenum );
 
+extern	void ( APIENTRY * qglActiveTextureARB)( GLenum );
+extern	void ( APIENTRY * qglClientActiveTextureARB)( GLenum );
+
 
 
 /*
@@ -400,5 +403,9 @@ extern	void ( APIENTRY * qglSelectTextureSGIS)( GLenum );
 
 #define GL_TEXTURE0_SGIS					0x835E
 #define GL_TEXTURE1_SGIS					0x835F
+#define GL_TEXTURE0_ARB						0x84C0
+#define GL_TEXTURE1_ARB						0x84C1
+
+extern int QGL_TEXTURE0, QGL_TEXTURE1;
 
 #endif
