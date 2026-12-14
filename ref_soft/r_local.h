@@ -68,6 +68,7 @@ typedef struct image_s
 	qboolean        transparent;    // true if any 255 pixels in image
 	int             registration_sequence;  // 0 = free
 	byte		*pixels[4];				// mip levels
+	unsigned	*pixels32;				// true-colour copy of mip 0 (model skins, sw_texfilter 1)
 } image_t;
 
 
@@ -539,6 +540,13 @@ extern int		sw_tc_supported;
 extern int		r_tc_cachemode;
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);
+extern unsigned	*tc_buffer;
+extern byte		*tc_index8;
+extern unsigned	tc_tag;
+extern unsigned	*r_aliasskin32;
+extern int		tc_fac[1024];
+extern byte		tc_fullbright[256];
+unsigned *R_TC_SkinPixels (struct image_s *image);
 const int *R_TC_LightFactors (void);
 void R_TC_FillSurface (struct surfcache_s *cache, msurface_t *surf, image_t *mt, int mip,
 	int w, int h, const int *bl, int chanstride);

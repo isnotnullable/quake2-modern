@@ -579,6 +579,7 @@ void R_FreeUnusedImages (void)
 			continue;		// don't free pics
 		// free it
 		free (image->pixels[0]);	// the other mip levels just follow
+		free (image->pixels32);
 		memset (image, 0, sizeof(*image));
 	}
 }
@@ -611,6 +612,7 @@ void	R_ShutdownImages (void)
 			continue;		// free texture
 		// free it
 		free (image->pixels[0]);	// the other mip levels just follow
+		free (image->pixels32);
 		memset (image, 0, sizeof(*image));
 	}
 }

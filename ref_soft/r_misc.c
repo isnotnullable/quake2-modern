@@ -619,6 +619,81 @@ void WritePCXfile (char *filename, byte *data, int width, int height,
 R_ScreenShot_f
 ================== 
 */  
+/*
+==================
+R_TC_ScreenShot
+
+With the true-colour world on, save what is actually on screen (composited,
+32-bit) as a 24-bit TGA instead of the 8-bit frame as a PCX.
+==================
+*/
+qboolean R_TC_ScreenShot (void)
+{
+	unsigned	pal32[256], *frame;
+	byte		header[18], *row;
+	char		name[MAX_OSPATH];
+	FILE		*f;
+	int			i, x, y;
+
+	if (!r_tc_cachemode)
+		return false;
+
+	for (i=0 ; i<256 ; i++)
+		pal32[i] = (sw_state.currentpalette[i*4+0] << 16) | (sw_state.currentpalette[i*4+1] << 8) | sw_state.currentpalette[i*4+2];
+
+	frame = malloc (vid.width * vid.height * 4);
+	row = malloc (vid.width * 3);
+	if (!frame || !row || !R_ComposeFrame32 (frame, vid.width, pal32))
+	{
+		free (frame);
+		free (row);
+		return false;
+	}
+
+	for (i=0 ; i<=99 ; i++)
+	{
+		Com_sprintf (name, sizeof(name), "%s/scrnshot/quake%02i.tga", ri.FS_Gamedir(), i);
+		f = fopen (name, "rb");
+		if (!f)
+			break;
+		fclose (f);
+	}
+	f = (i == 100) ? NULL : fopen (name, "wb");
+	if (!f)
+	{
+		ri.Con_Printf (PRINT_ALL, "R_ScreenShot_f: couldn't create a TGA\n");
+		free (frame);
+		free (row);
+		return true;
+	}
+
+	memset (header, 0, sizeof(header));
+	header[2] = 2;		// uncompressed true colour
+	header[12] = vid.width & 255;
+	header[13] = vid.width >> 8;
+	header[14] = vid.height & 255;
+	header[15] = vid.height >> 8;
+	header[16] = 24;
+	fwrite (header, 1, sizeof(header), f);
+
+	for (y=vid.height-1 ; y>=0 ; y--)	// TGA rows go bottom-up
+	{
+		unsigned *src = frame + y*vid.width;
+		for (x=0 ; x<vid.width ; x++)
+		{
+			row[x*3+0] = src[x] & 0xFF;			// B
+			row[x*3+1] = (src[x] >> 8) & 0xFF;	// G
+			row[x*3+2] = (src[x] >> 16) & 0xFF;	// R
+		}
+		fwrite (row, 1, vid.width*3, f);
+	}
+	fclose (f);
+	free (frame);
+	free (row);
+	ri.Con_Printf (PRINT_ALL, "Wrote %s\n", name);
+	return true;
+}
+
 void R_ScreenShot_f (void) 
 { 
 	int			i; 
@@ -630,6 +705,9 @@ void R_ScreenShot_f (void)
 	// create the scrnshots directory if it doesn't exist
 	Com_sprintf (checkname, sizeof(checkname), "%s/scrnshot", ri.FS_Gamedir());
 	Sys_Mkdir (checkname);
+
+	if (R_TC_ScreenShot ())
+		return;	// the true-colour frame went out as a .tga
 
 // 
 // find a file name to save it to 

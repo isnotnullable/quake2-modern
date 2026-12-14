@@ -14,10 +14,11 @@
 **   - D_DrawSpans16_TC draws the normal 8-bit pixel (translucent effects,
 **     water and the HUD still blend against it) and also writes a bilinear
 **     32-bit pixel, tagged with the frame number, to tc_buffer;
-**   - right after the world pass the 8-bit frame and the z-buffer are
-**     copied; at present time a pixel shows the 32-bit colour only if its
-**     tag is current and neither its 8-bit colour nor its depth changed
-**     since the world pass, i.e. nothing was drawn over it.
+**   - every true-colour writer (world spans, alias models) also records the
+**     8-bit value it wrote in tc_index8; at present time a pixel shows the
+**     32-bit colour only if its tag is current and the 8-bit frame still
+**     holds that value, i.e. nothing 8-bit (particles, translucency, HUD)
+**     was drawn over it since.
 **
 ** Only the 32-bit DIB presenter (windowed / borderless) composes; exclusive
 ** DirectDraw 8-bit modes fall back to the classic look.  The underwater
@@ -32,13 +33,13 @@ qboolean	r_tc_frame;			// the world of this frame is drawn in true colour
 qboolean	r_tc_present;		// compose at present time
 
 unsigned	*tc_buffer;
-static byte		*tc_world8;
-static short	*tc_worldz;
+byte		*tc_index8;		// the 8-bit value written beside each 32-bit pixel
 static int		tc_size;
 unsigned	tc_tag;
 
-static int		tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
-static byte		tc_fullbright[256];
+int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
+byte		tc_fullbright[256];
+unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 static qboolean	tc_tables_ok;
 
 static int		tc_bl[3][1024];		// per-channel brightness factors, 8.8
@@ -332,6 +333,7 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	int				count, spancount;
 	unsigned char	*pbase, *pdest;
 	unsigned		*pbase32, *pdest32;
+	byte			*pindex8;
 	fixed16_t		s, t, snext, tnext, sstep, tstep;
 	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
@@ -361,6 +363,7 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 		ofs = (screenwidth * pspan->v) + pspan->u;
 		pdest = viewbuffer + ofs;
 		pdest32 = tc_buffer + ofs;
+		pindex8 = tc_index8 + ofs;
 
 		count = pspan->count;
 
@@ -421,7 +424,7 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 				int			ss, tt, x0, y0, x1, y1, fx, fy;
 				unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g;
 
-				*pdest++ = pbase[(s >> 16) + (t >> 16) * cw];
+				*pdest++ = *pindex8++ = pbase[(s >> 16) + (t >> 16) * cw];
 
 				// bilinear: texel centres sit at +0.5
 				ss = s - 0x8000;	if (ss < 0) ss = 0;
@@ -492,14 +495,12 @@ void R_TC_SetupFrame (void)
 	if (size != tc_size)
 	{
 		free (tc_buffer);
-		free (tc_world8);
-		free (tc_worldz);
+		free (tc_index8);
 		tc_buffer = calloc (size, 4);
-		tc_world8 = malloc (size);
-		tc_worldz = malloc (size * 2);
+		tc_index8 = malloc (size);
 		tc_size = size;
 		tc_tag = 0;
-		if (!tc_buffer || !tc_world8 || !tc_worldz)
+		if (!tc_buffer || !tc_index8)
 		{
 			tc_size = 0;
 			r_tc_frame = false;
@@ -518,8 +519,6 @@ void R_TC_WorldDone (void)
 {
 	if (!r_tc_frame)
 		return;
-	memcpy (tc_world8, vid.buffer, tc_size);
-	memcpy (tc_worldz, d_pzbuffer, tc_size * 2);
 	r_tc_present = true;
 }
 
@@ -564,15 +563,13 @@ static void TC_ComposeBand (int band, void *arg)
 		}
 		else
 		{
-			const byte		*w8 = tc_world8 + y*w;
-			const short		*z = d_pzbuffer + y*w;
-			const short		*wz = tc_worldz + y*w;
+			const byte		*i8 = tc_index8 + y*w;
 			const unsigned	*tc = tc_buffer + y*w;
 
 			for (x=0 ; x<w ; x++)
 			{
 				unsigned v = tc[x];
-				if ((v >> 24) == tag && s8[x] == w8[x] && z[x] == wz[x])
+				if ((v >> 24) == tag && s8[x] == i8[x])
 					d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
 				else
 					d[x] = pal[s8[x]];
@@ -617,14 +614,40 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
 	return true;
 }
 
+/*
+=================
+R_TC_SkinPixels
+
+Unlit 0x00RRGGBB copy of a model skin, made on first use.
+=================
+*/
+unsigned *R_TC_SkinPixels (image_t *image)
+{
+	int i, n;
+
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
+	if (image->pixels32 || !image->pixels[0])
+		return image->pixels32;
+
+	n = image->width * image->height;
+	image->pixels32 = malloc (n * 4);
+	if (!image->pixels32)
+		return NULL;
+	for (i=0 ; i<n ; i++)
+	{
+		unsigned p = d_8to24table[image->pixels[0][i]];
+		image->pixels32[i] = ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
+	}
+	return image->pixels32;
+}
+
 void R_TC_Shutdown (void)
 {
 	free (tc_buffer);
-	free (tc_world8);
-	free (tc_worldz);
+	free (tc_index8);
 	tc_buffer = NULL;
-	tc_world8 = NULL;
-	tc_worldz = NULL;
+	tc_index8 = NULL;
 	tc_size = 0;
 	tc_tables_ok = false;
 }

@@ -1047,6 +1047,11 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 	const int	ststepxwhole = a_ststepxwhole;
 	const int	sstepxfrac = a_sstepxfrac, tstepxfrac = a_tstepxfrac;
 	const int	skinwidth = r_affinetridesc.skinwidth;
+	// true-colour path (sw_texfilter 1): bilinear skin * smooth light
+	const unsigned	*skin32 = (r_tc_frame && !irmode) ? r_aliasskin32 : NULL;
+	const byte		*skin8 = (const byte *)r_affinetridesc.pskin;
+	const int		skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	const unsigned	tag = tc_tag << 24;
 
 	do
 	{
@@ -1091,6 +1096,40 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 						*lpdest = colormap[*lptex + (llight & 0xFF00)];
 //PGM
 					*lpz = lzi >> 16;
+
+					if (skin32)
+					{
+						int			i0 = lptex - skin8, i1, i2, i3, fx, fy, fac;
+						int			ofs = lpdest - (byte *)d_viewbuffer;
+						unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g, r8, g8, b8;
+
+						if ((unsigned)i0 > (unsigned)skinlast)
+							i0 = i0 < 0 ? 0 : skinlast;
+						i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
+						i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+						i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+						fx = (lsfrac >> 8) & 0xFF;
+						fy = (ltfrac >> 8) & 0xFF;
+						c00 = skin32[i0];	c01 = skin32[i1];
+						c10 = skin32[i2];	c11 = skin32[i3];
+						rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+						g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+						rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+						g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+						rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
+						g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+
+						if (tc_fullbright[*lptex])
+							fac = 256;
+						else
+							fac = tc_fac[(llight >> 4) & 1023];
+						r8 = ((rb >> 16) * fac) >> 8;	if (r8 > 255) r8 = 255;
+						g8 = ((g >> 8) * fac) >> 8;		if (g8 > 255) g8 = 255;
+						b8 = ((rb & 0xFF) * fac) >> 8;	if (b8 > 255) b8 = 255;
+
+						tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;
+						tc_index8[ofs] = *lpdest;
+					}
 				}
 				lpdest++;
 				lzi += zistepx;

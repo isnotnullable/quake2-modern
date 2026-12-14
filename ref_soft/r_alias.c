@@ -866,6 +866,7 @@ static qboolean R_AliasSetupSkin (void)
 		return false;
 
 	r_affinetridesc.pskin = pskindesc->pixels[0];
+	r_aliasskin32 = r_tc_frame ? R_TC_SkinPixels (pskindesc) : NULL;
 	r_affinetridesc.skinwidth = pskindesc->width;
 	r_affinetridesc.skinheight = pskindesc->height;
 
