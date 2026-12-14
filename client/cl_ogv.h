@@ -34,10 +34,12 @@ double	OGV_FrameRate (ogv_t *v);
 int		OGV_AudioRate (ogv_t *v);	// 0 if there is no audio
 int		OGV_AudioChannels (ogv_t *v);
 
-// Decodes the next video frame.  When rgba is not NULL the picture is
-// converted into it as width*height pixels, bytes R,G,B,255.  Returns 0 at
-// the end of the stream.
-int		OGV_NextFrame (ogv_t *v, unsigned char *rgba);
+// Decodes the next video frame into rgba (width*height pixels, bytes
+// R,G,B,255; may be NULL to skip the conversion) and returns its frame
+// number, counting from 0, or -1 at the end of the stream.  Frame numbers
+// can jump: encoders leave out repeated pictures, and the previous picture
+// stays up for the missing frames.
+long	OGV_NextFrame (ogv_t *v, unsigned char *rgba);
 
 // Decodes up to maxframes audio sample frames (interleaved signed 16 bit,
 // OGV_AudioChannels per frame) into out.  Returns the number of frames,
