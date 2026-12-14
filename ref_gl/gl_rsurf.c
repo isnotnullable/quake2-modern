@@ -757,9 +757,23 @@ dynamic:
 
 			R_BuildLightMap( surf, (void *)temp, smax*4 );
 
+#ifdef REF_VK
+			// ref_vk runs all of a frame's texture uploads before its draws,
+			// so the shared scratch lightmap (texture 0) can't hold several
+			// surfaces' light at the same spot.  Write the surface's own
+			// lightmap instead; one that holds a dynamic light is rebuilt
+			// without it the next time it is drawn.
+			if ( surf->dlightframe == r_framecount )
+				surf->cached_light[0] = -1;
+			else
+				R_SetCacheState( surf );
+			lmtex = surf->lightmaptexturenum;
+			GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + lmtex );
+#else
 			GL_MBind( GL_TEXTURE1_SGIS, gl_state.lightmap_textures + 0 );
 
 			lmtex = 0;
+#endif
 
 			qglTexSubImage2D( GL_TEXTURE_2D, 0,
 							  surf->light_s, surf->light_t, 

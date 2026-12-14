@@ -28,7 +28,8 @@ Ground rules for everything below:
 |---|---|---|
 | Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
 | Sound output device selection; quit screen accepts Enter | [PR #4](https://github.com/isnotnullable/quake2-modern/pull/4) | In review |
-| Full settings menus | not started | Next after sound device |
+| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #10](https://github.com/isnotnullable/quake2-modern/pull/10) | In review; tested on a software Vulkan driver, to be tested on the owner's GTX 1080 Ti |
+| Full settings menus | not started | After the rendering work below |
 
 ## Software renderer performance
 
@@ -76,8 +77,18 @@ The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, w
 
 ## Planned, in this order
 
-1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs.
-2. **Multiplayer**
+All rendering work comes first, then the other features.
+
+1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs (in
+   progress, see above).
+2. **Modern water reflections in every renderer** (software, OpenGL, Vulkan):
+   one shared description of the reflection (water plane, mirrored view,
+   clip plane) at the refdef level, so each renderer draws the mirrored view
+   its own way and blends it into its water surfaces. Optional, classic water
+   stays the default.
+3. **SIMD intrinsics pass on the software renderer** (SSE/AVX2 on x86, NEON
+   on ARM Macs), keeping the plain C path as the reference.
+4. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods.
@@ -85,19 +96,17 @@ The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, w
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
    - Bots.
-3. **Controller support**, with no aim assist beyond what the original game had.
-4. **First-run setup** (find the game data, pick display and controls).
-5. **Quality of life**
+5. **Controller support**, with no aim assist beyond what the original game had.
+6. **First-run setup** (find the game data, pick display and controls).
+7. **Quality of life**
    - Uncapped framerate
    - Multiple quicksave slots
    - Subtitles
    - Colorblind-friendly HUD options
    - Objective compass (maybe)
-6. **macOS build**, tested in CI only.
+8. **macOS build**, tested in CI only.
 
 ## Backlog (not soon)
 
-1. Modern water reflections in every renderer (software, OpenGL, Vulkan).
-2. After reflections land: a SIMD intrinsics optimization pass on the software
-   renderer (SSE/AVX2 on x86, NEON on ARM Macs), keeping the plain C path as
-   the reference.
+Nothing at the moment: water reflections and the SIMD pass moved up into
+the plan.

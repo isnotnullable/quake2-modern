@@ -41,13 +41,15 @@ changes an item's state. In short:
 * **In progress:** true-colour, multithreaded software renderer with a
   built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
   sound output device selection and Enter on the quit screen
-  ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)); full settings menus.
-* **Planned, in order:** Vulkan renderer (Pascal-compatible), multiplayer (mod
-  installer, invite links, server browser, Discord Rich Presence, bots),
-  controller support with no extra aim assist, first-run setup, quality of
-  life (uncapped framerate, quicksave slots, subtitles, colorblind HUD),
-  macOS build.
-* **Backlog:** modern water reflections in every renderer.
+  ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4)); Vulkan
+  renderer ([PR #10](https://github.com/isnotnullable/quake2-modern/pull/10));
+  full settings menus.
+* **Planned, in order:** rendering first: finish the Vulkan renderer, water
+  reflections in every renderer, a SIMD pass on the software renderer. Then
+  multiplayer (mod installer, invite links, server browser, Discord Rich
+  Presence, bots), controller support with no extra aim assist, first-run
+  setup, quality of life (uncapped framerate, quicksave slots, subtitles,
+  colorblind HUD), macOS build.
 
 ## Building
 
@@ -96,6 +98,7 @@ tree but are no longer built.
 | `sdl/snd_sdl.c` | sound output |
 | `sdl/rw_sdl.c` | software renderer window and present path |
 | `sdl/glimp_sdl.c`, `sdl/qgl_sdl.c` | OpenGL window, context and function pointers |
+| `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` (PR #10) |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
 * **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
@@ -308,6 +311,34 @@ Commands: `moderndefaults` (apply the modern defaults again).
 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
+
+### PR #10: Vulkan renderer
+
+[PR #10](https://github.com/isnotnullable/quake2-modern/pull/10)
+
+* New renderer `ref_vk` next to `ref_soft` and `ref_gl`: pick **Vulkan** under
+  Video > driver, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GTX 600 and
+  newer, Radeon HD 7000 and newer, recent Intel); without one the game falls
+  back to OpenGL.
+* It draws with ref_gl's own scene code (the ref_gl sources built a second
+  time with `REF_VK`), so it looks the same as OpenGL and has everything
+  OpenGL has: the sharp integer UI scaling, smooth and true-colour
+  cinematics, and the same `gl_*` settings. Underneath, `ref_vk/qgl_vk.c`
+  turns those OpenGL 1.1 calls into Vulkan draws and
+  `ref_vk/vk_backend.c` does the Vulkan work: swapchain, two frames in
+  flight, a pipeline cache, texture uploads ahead of each frame's draws, and
+  batching of draws with the same state into one indexed draw.
+* The frame is drawn into an offscreen image that is copied to the window,
+  so it keeps its contents between frames like the old GL back buffer,
+  screenshots read it directly, and the water reflections that come next can
+  render into other targets mid-frame.
+* `vk_validation 1` turns on the Khronos validation layer (Vulkan SDK
+  needed) and prints its messages to the console; `vk_device N` picks a GPU
+  by its number in the console list (-1, the default, prefers a discrete GPU).
+* Vulkan headers are vendored in `third_party/vulkan` (C headers only); the
+  driver is loaded at run time through SDL, so no SDK is needed to build.
+  Shaders are in `ref_vk/shaders` with their compiled SPIR-V committed;
+  `compile.sh` rebuilds them.
 
 ### PR #3: true-colour, multithreaded software renderer
 
