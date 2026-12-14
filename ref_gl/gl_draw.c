@@ -483,10 +483,19 @@ every screen refresh.
 */
 #define TEXNUM_CINEMATIC	(TEXNUM_IMAGES + MAX_GLTEXTURES)
 
+static int	cin_tex_w, cin_tex_h, cin_last_serial = -1;
+static const byte *cin_last_rgba;
+
+// the texture is gone after a vid_restart: GL_InitImages calls this
+void Draw_ResetCinematicRGBA (void)
+{
+	cin_tex_w = cin_tex_h = 0;
+	cin_last_serial = -1;
+	cin_last_rgba = NULL;
+}
+
 void Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial)
 {
-	static int	tex_w, tex_h, last_serial = -1;
-	static const byte *last_rgba;
 	int			tw, th, maxsize = 0;
 	float		s1, t1;
 
@@ -502,18 +511,18 @@ void Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const b
 		return;		// the client checks this and falls back to the original video
 
 	GL_Bind (TEXNUM_CINEMATIC);
-	if (tw != tex_w || th != tex_h)
+	if (tw != cin_tex_w || th != cin_tex_h)
 	{
 		qglTexImage2D (GL_TEXTURE_2D, 0, gl_tex_solid_format, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-		tex_w = tw;
-		tex_h = th;
-		last_serial = -1;
+		cin_tex_w = tw;
+		cin_tex_h = th;
+		cin_last_serial = -1;
 	}
-	if (serial != last_serial || rgba != last_rgba)
+	if (serial != cin_last_serial || rgba != cin_last_rgba)
 	{
 		qglTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-		last_serial = serial;
-		last_rgba = rgba;
+		cin_last_serial = serial;
+		cin_last_rgba = rgba;
 	}
 	qglTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	qglTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
