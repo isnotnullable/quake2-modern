@@ -567,7 +567,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #25
+  The 16:9 console background step is back to sampling on the GPU: on the
+  CPU it ran without errors but painted the sides almost black-maroon with a
+  hard seam, worse than the GPU result.
+  - `pending` isnotnullable (Opus 5.5): Console outpaint: back to GPU sampling
+- **`e307249`** · 2026-12-14 23:27 · isnotnullable (Opus 5.5)
   Roadmap backlog: native-resolution generative cinematic upscale, with
   copyright-safe style references only.
 - **`7235bf6`** · 2026-12-14 23:19 · isnotnullable (Opus 5.5)
@@ -585,7 +590,7 @@ they were re-authored in UTC with the same content.)
   The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
   legible with AI menu and HUD art on; the 16:9 console background step runs
   Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
-  single long GPU steps tripped Windows' driver timeout.
+  single long GPU steps tripped Windows' driver timeout (undone in PR #25).
   - `12b2179` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
   - `e191fcc` isnotnullable (Opus 5.5): Changelog: PR #24 number
   - `008b0f8` isnotnullable (Opus 5.5): Merge main into the PR #24 branch

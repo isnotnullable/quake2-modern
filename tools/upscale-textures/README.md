@@ -37,9 +37,10 @@ the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
 `outpaint.dgl`) paints the strips either side, Real-ESRGAN sharpens them, and
 `q2texprep wide-finish` puts the full-resolution original back in the middle. That step
-samples on the CPU (one full-size UNet step on the GPU outran Windows' 2-second driver
-timeout on a GTX 1080 Ti and reset the driver) and runs the VAE on the GPU in 256-pixel
-tiles; it takes a few minutes on a many-core CPU. It
+runs on the GPU. On a GTX 1080 Ti one full-size sampling step can outrun Windows'
+2-second driver timeout ("device lost", nvlddmkm event 153); if so, rerun it, or raise
+Windows' `TdrDelay`. Sampling on the CPU avoided that but painted the sides almost black
+with a hard seam, so it isn't used. It
 downloads stable-diffusion.cpp and the 4.3 GB inpainting model on first use; `-NoWide` skips it. `-Mod xatrix` (or `rogue`,
 etc.) does a mission pack; `-Tile 200` if the GPU runs out of memory. Re-running resumes.
 

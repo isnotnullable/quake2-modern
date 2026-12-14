@@ -46,7 +46,7 @@ Ground rules for everything below:
 | Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal and newer) | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL pixel for pixel on base1, more maps and the GTX 1080 Ti still to test |
 | Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
 | AI-upscaled textures in the software and Vulkan renderers | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
+| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
 | Software true colour: glass shows what's behind it like GL (base1 window panel was too opaque) | [PR #23](https://github.com/isnotnullable/quake2-modern/pull/23) | Fix in review |
 
