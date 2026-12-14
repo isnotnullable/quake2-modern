@@ -42,6 +42,17 @@ Other systems: `q2texprep export <gamedir>/baseq2 work <gamedir>/baseq2/upscaled
 `realesrgan-ncnn-vulkan -i work/in -o work/out -n realesrgan-x4plus -s 4 -f png`, then
 `q2texprep finish work <gamedir>/baseq2/upscaled`.
 
+`finish` checks each result's contrast at the original size: Real-ESRGAN smooths fine dither
+(diamond plate, rust, grain) as if it were noise, so anything left with under 70% of the
+original's luma standard deviation is back-projected (the original minus the shrunk result,
+grown bilinearly and added, three passes) and reported as "contrast 0.16x, restored to
+0.9x"; if it still falls short the original is kept. `keep_original` in `q2texprep.c` lists
+images that keep the original outright because the AI invents content (armor, key and
+bandolier HUD icons, `env/space1*`, the explosion skin); warp liquids are skipped by their
+SURF_WARP flag. `export` removes an earlier upscale of any of these. To apply a newer
+`q2texprep` to textures already made, delete `upscaled` (keep the work folder) and run the
+script again: only the finish step is redone for images Real-ESRGAN already did.
+
 The outputs are derived from id Software's data. Keep them on your own machine; never
 commit or share them.
 

@@ -397,7 +397,17 @@ with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
 with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
 stored in this repository. Tiling textures get a wrapped border while being
 upscaled so they stay seamless, each keeps the original's average colour, and cut-outs keep the original's crisp
-transparency. The engine keeps every texture's original size for texture
+transparency. Real-ESRGAN reads fine dither (diamond plate, rust, the
+console's grain) as noise and smooths it away, so when a result keeps less
+than 70% of the original's contrast at the original size, `q2texprep`
+restores it by back-projection: the difference between the original and the
+result shrunk back is grown and added, a few times over, which puts the
+original's grain back under the AI's sharper edges (the original is kept if
+that still falls short). A short list keeps the original outright, where the
+AI invents content: the armor, key, bandolier, help and commander's head HUD
+icons, the space sky (`env/space1*`, it loses faint stars), the rocket
+explosion skin, and warp liquids (water, lava, slime; found by their warp
+flag). The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
@@ -555,11 +565,18 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #21
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+  AI textures keep their fine grain: results that lost over 30% of the
+  original's contrast get it back by back-projection. HUD icons where the AI
+  invents content, the space sky, the explosion skin and warp liquids keep
+  the original.
+  - `pending` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
+- **`1d6f89b`** · 2026-12-14 22:48 · isnotnullable (Opus 5.5) · merge of PR #21
   AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
   background and the original's text, digits and outlines are drawn with
   the pixel-exact Scale4x, so nothing falls back to the plain original.
-  - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: text-safe hybrid instead of falling back
+  - `f88b1b1` isnotnullable (Opus 5.5): AI menu and HUD art: text-safe hybrid instead of falling back
+  - `3e208df` isnotnullable (Opus 5.5): Changelog: PR #21 number
 - **`80d8528`** · 2026-12-14 22:44 · isnotnullable (Opus 5.5) · merge of PR #19
   AI menu and HUD art: pics whose text the AI misspelt or smeared (quit
   screen credits, help, inventory, menu banners and items, HUD digits,

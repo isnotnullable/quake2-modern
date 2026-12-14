@@ -30,6 +30,7 @@ Software's data: keep them on your own machine, never commit or share them.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <errno.h>
 #include <sys/stat.h>
 
@@ -404,6 +405,57 @@ static int TextPic (const char *name)
 	}
 	return 0;
 }
+/*
+Images where the AI's version reads worse than the original even with the
+fixes below, from a side-by-side review of the owner's set: HUD icons where
+it invents content (armor and key icons, the commander's head), the space
+sky's faint stars and asteroids, and the rocket explosion's skin.  These
+keep the original: export skips them and removes an earlier upscale.  Warp
+liquids (water, lava, slime) are found by their SURF_WARP flag instead.
+'*' matches any run of characters.  Names have no extension.
+*/
+static const char *keep_original[] =
+{
+	"pics/k_comhead", "pics/i_combatarmor", "pics/i_bodyarmor", "pics/i_jacketarmor",
+	"pics/k_security", "pics/k_bluekey", "pics/k_redkey", "pics/p_bandolier", "pics/i_help",
+	"env/space1*", "models/objects/r_explode/*",
+	NULL
+};
+
+static int Glob (const char *p, const char *s)
+{
+	if (*p == '*')
+	{
+		for ( ; ; s++)
+		{
+			if (Glob (p + 1, s))
+				return 1;
+			if (!*s)
+				return 0;
+		}
+	}
+	if (!*p)
+		return !*s;
+	return *p == *s && Glob (p + 1, s + 1);
+}
+
+// "env/space1ft.tga" -> true if it is in keep_original
+static int KeepOriginal (const char *name)
+{
+	char		base[256];
+	const char	*dot = strrchr (name, '.');
+	int			i, len = dot ? (int)(dot - name) : (int)strlen (name);
+
+	if (len >= (int)sizeof(base))
+		return 0;
+	memcpy (base, name, len);
+	base[len] = 0;
+	for (i = 0 ; keep_original[i] ; i++)
+		if (Glob (keep_original[i], base))
+			return 1;
+	return 0;
+}
+
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
 
 static int Kind (const char *name, int pics)
@@ -471,13 +523,26 @@ static byte *LoadOriginal (const entry_t *e, int kind, int *w, int *h)
 	return rgba;
 }
 
+// water, lava and slime: the warp effect makes upscaled detail look busier
+static int WarpWall (const entry_t *e)
+{
+	byte	*raw = ReadEntry (e);
+	int		warp = 0;
+
+	// miptex_t: name[32], width, height, offsets[4], animname[32], flags
+	if (raw && e->len >= 100)
+		warp = (LE32 (raw + 88) & 8) != 0;		// SURF_WARP
+	free (raw);
+	return warp;
+}
+
 static int Export (const char *gamedir, const char *workdir, const char *outdir, int pics)
 {
 	char	path[1024], work[256];
 	FILE	*manifest;
 	entry_t	*e;
 	byte	*raw, *pic;
-	int		i, n = 0, skipped = 0, w, h;
+	int		i, n = 0, skipped = 0, kept = 0, removed = 0, w, h;
 
 	if (!OpenPaks (gamedir))
 	{
@@ -514,6 +579,13 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		if (kind < 0)
 			continue;
 		OutputPath (path, sizeof(path), outdir, entries[i].name);
+		if (KeepOriginal (entries[i].name) || (kind == K_WALL && WarpWall (&entries[i])))
+		{
+			if (FileExists (path) && !remove (path))
+				removed++;
+			kept++;
+			continue;
+		}
 		if (FileExists (path))
 		{
 			skipped++;
@@ -569,7 +641,10 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		free (rgba);
 	}
 	fclose (manifest);
-	printf ("%i images to upscale, %i already done\n", n, skipped);
+	printf ("%i images to upscale, %i already done, %i kept original", n, skipped, kept);
+	if (removed)
+		printf (" (%i earlier upscales removed)", removed);
+	printf ("\n");
 
 	// finish reads the originals again for their transparency
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
@@ -727,11 +802,107 @@ static double HybridPic (byte *final, const byte *orig, int w, int h, int textpi
 
 /* -------------------------------------------------------------- finish */
 
+/* ------------------------------------------------- contrast restore */
+
+#define MIN_STD_RATIO	0.7		// downscaled AI must keep this much of the original's contrast
+#define BACKPROJECT_PASSES	3
+
+// std of luma over opaque pixels; with scale > 1, of scale x scale block averages
+static double LumaStd (const byte *rgba, int w, int h, int scale)
+{
+	double	sum = 0, sum2 = 0;
+	int		n = 0, x, y, i, j;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			double	l = 0;
+
+			for (j = 0 ; j < scale ; j++)
+				for (i = 0 ; i < scale ; i++)
+				{
+					const byte *p = rgba + ((y*scale + j) * w*scale + x*scale + i) * 4;
+					l += 0.299*p[0] + 0.587*p[1] + 0.114*p[2];
+				}
+			l /= scale * scale;
+			if (!rgba[((y*scale) * w*scale + x*scale) * 4 + 3])
+				continue;
+			sum += l;
+			sum2 += l * l;
+			n++;
+		}
+	if (n < 2)
+		return 0;
+	sum /= n;
+	sum2 = sum2 / n - sum * sum;
+	return sum2 > 0 ? sqrt (sum2) : 0;
+}
+
+/*
+Real-ESRGAN reads fine dither (diamond plate, rust, the console's grain) as
+noise and smooths it away: a few percent of the walls come out with a
+fifth of their contrast.  Back-projection puts the lost detail back without
+giving up the upscale: shrink the result to the original size, take the
+difference from the original, grow that bilinearly and add it.  A few
+passes make the result shrink back to (almost) exactly the original, so it
+keeps the original's grain at its scale and the AI's sharper edges above it.
+Returns the contrast ratio afterwards.
+*/
+static double BackProject (byte *final, const byte *orig, int w, int h, int wrap)
+{
+	int		pass, x, y, c, i, j, W = w*SCALE;
+	float	*res = malloc (w * h * 3 * sizeof(float));
+
+	for (pass = 0 ; pass < BACKPROJECT_PASSES ; pass++)
+	{
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < w ; x++)
+				for (c = 0 ; c < 3 ; c++)
+				{
+					int		sum = 0;
+
+					for (j = 0 ; j < SCALE ; j++)
+						for (i = 0 ; i < SCALE ; i++)
+							sum += final[((y*SCALE + j) * W + x*SCALE + i) * 4 + c];
+					res[(y*w + x)*3 + c] = orig[(y*w + x)*4 + c] - (float)sum / (SCALE*SCALE);
+				}
+		for (y = 0 ; y < h*SCALE ; y++)
+			for (x = 0 ; x < W ; x++)
+			{
+				float	fx = (x + 0.5f) / SCALE - 0.5f, fy = (y + 0.5f) / SCALE - 0.5f;
+				int		x0 = (int)floorf (fx), y0 = (int)floorf (fy), x1, y1;
+				float	ax = fx - x0, ay = fy - y0;
+				byte	*d = final + (y*W + x)*4;
+
+				if (wrap)
+				{
+					x1 = (x0 + 1) % w; y1 = (y0 + 1) % h;
+					x0 = (x0 + w) % w; y0 = (y0 + h) % h;
+				}
+				else
+				{
+					x1 = x0 + 1 >= w ? w - 1 : x0 + 1; y1 = y0 + 1 >= h ? h - 1 : y0 + 1;
+					x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0;
+				}
+				for (c = 0 ; c < 3 ; c++)
+				{
+					float	r = (1-ay) * ((1-ax) * res[(y0*w + x0)*3 + c] + ax * res[(y0*w + x1)*3 + c])
+							  + ay * ((1-ax) * res[(y1*w + x0)*3 + c] + ax * res[(y1*w + x1)*3 + c]);
+					int		v = (int)floorf (d[c] + r + 0.5f);
+
+					d[c] = v < 0 ? 0 : v > 255 ? 255 : v;
+				}
+			}
+	}
+	free (res);
+	return LumaStd (final, w, h, SCALE) / LumaStd (orig, w, h, 1);
+}
+
 static int Finish (const char *workdir, const char *outdir)
 {
 	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
 	FILE	*manifest, *f;
-	int		w, h, pad, done = 0, missing = 0;
+	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0;
 
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
 	f = fopen (path, "r");
@@ -859,6 +1030,29 @@ static int Finish (const char *workdir, const char *outdir)
 		}
 
 		OutputPath (path, sizeof(path), outdir, name);
+		{
+			double	ostd = LumaStd (orig, w, h, 1), ratio;
+
+			ratio = ostd > 2 ? LumaStd (final, w, h, SCALE) / ostd : 1;
+			if (ratio < MIN_STD_RATIO)
+			{
+				double	after = BackProject (final, orig, w, h, k == K_WALL);
+
+				printf ("%s: contrast %.2fx, restored to %.2fx%s\n", name, ratio, after,
+					after < MIN_STD_RATIO ? ": keeping the original" : "");
+				restored++;
+				if (after < MIN_STD_RATIO)
+				{
+					if (FileExists (path))
+						remove (path);
+					kept++;
+					free (final);
+					free (orig);
+					stbi_image_free (up);
+					continue;
+				}
+			}
+		}
 		MakeDirs (path);
 		if (!stbi_write_png (path, w*SCALE, h*SCALE, 4, final, w*SCALE*4))
 			fprintf (stderr, "can't write %s\n", path);
@@ -870,6 +1064,10 @@ static int Finish (const char *workdir, const char *outdir)
 	}
 	fclose (manifest);
 	printf ("%i upscaled textures written to %s", done, outdir);
+	if (restored)
+		printf (", %i had their contrast restored", restored);
+	if (kept)
+		printf (", %i kept the original", kept);
 	if (missing)
 		printf (", %i not upscaled yet", missing);
 	printf ("\n");
