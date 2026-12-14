@@ -572,10 +572,15 @@ they were re-authored in UTC with the same content.)
   legible with AI menu and HUD art on; the 16:9 console background step runs
   Stable Diffusion's sampling on the CPU (VAE tiled on the GPU), after
   single long GPU steps tripped Windows' driver timeout.
-  - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #24 number
-  - `pending` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
-  - `pending` isnotnullable (Opus 5.5): Console outpaint: sample on the CPU
+  - `12b2179` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
+  - `e191fcc` isnotnullable (Opus 5.5): Changelog: PR #24 number
+  - `008b0f8` isnotnullable (Opus 5.5): Merge main into the PR #24 branch
+  - `e19f04d` isnotnullable (Opus 5.5): Console outpaint: sample on the CPU
+  - `pending` isnotnullable (Opus 5.5): Merge main into the PR #24 branch again
+- **`01986e6`** · 2026-12-14 23:13 · isnotnullable (Opus 5.5)
+  Roadmap, multiplayer: railgun trail colours are per player (userinfo,
+  relayed by the engine's server, matched to the shooter by the client), still
+  with no game DLL change; local colour as the fallback on other servers.
 - **`19cb9b2`** · 2026-12-14 23:12 · isnotnullable (Opus 5.5)
   Roadmap, multiplayer: a custom railgun trail colour (`cl_railcolor`),
   client-side only so stock game DLLs and servers still work. Changelog:
