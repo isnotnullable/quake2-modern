@@ -261,7 +261,7 @@ void R_InitCaches (void)
 		// 1920x1080), which is nothing for a modern machine.
 		pix = vid.width*vid.height;
 		if (pix > 64000)
-			size += (pix-64000)*12;
+			size += (pix-64000)*(r_tc_cachemode ? 40 : 12);	// 32-bit planes are 4x bigger
 	}		
 
 	// round up to page size
@@ -276,6 +276,7 @@ void R_InitCaches (void)
 	sc_base->next = NULL;
 	sc_base->owner = NULL;
 	sc_base->size = sc_size;
+	sc_base->batch = 0;
 }
 
 
@@ -301,6 +302,7 @@ void D_FlushCaches (void)
 	sc_base->next = NULL;
 	sc_base->owner = NULL;
 	sc_base->size = sc_size;
+	sc_base->batch = 0;
 }
 
 /*
@@ -316,7 +318,7 @@ surfcache_t     *D_SCAlloc (int width, int size)
 	if ((width < 0) || (width > 256))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache width %d\n", width);
 
-	if ((size <= 0) || (size > 0x10000))
+	if ((size <= 0) || (size > 0x10000*5+4))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache size %d\n", size);
 	
 	size = (int)(offsetof(surfcache_t, data) + size);
@@ -336,6 +338,25 @@ surfcache_t     *D_SCAlloc (int width, int size)
 		sc_rover = sc_base;
 	}
 		
+// blocks about to be reused may still be needed by queued span jobs
+	if (sc_rover->batch == sc_batch && sc_rover->owner)
+		D_FlushSolidJobs ();
+	else
+	{
+		surfcache_t *b = sc_rover->next;
+		int got = sc_rover->size;
+		while (b && got < size)
+		{
+			if (b->batch == sc_batch && b->owner)
+			{
+				D_FlushSolidJobs ();
+				break;
+			}
+			got += b->size;
+			b = b->next;
+		}
+	}
+
 // colect and free surfcache_t blocks until the rover block is large enough
 	new = sc_rover;
 	if (sc_rover->owner)
@@ -362,6 +383,7 @@ surfcache_t     *D_SCAlloc (int width, int size)
 		sc_rover->next = new->next;
 		sc_rover->width = 0;
 		sc_rover->owner = NULL;
+		sc_rover->batch = 0;
 		new->next = sc_rover;
 		new->size = size;
 	}
@@ -441,6 +463,8 @@ int D_log2 (int num)
 D_CacheSurface
 ================
 */
+void R_QueueCacheJob (surfcache_t *cache);
+
 surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 {
 	surfcache_t     *cache;
@@ -481,13 +505,20 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 //
 	if (!cache)     // if a texture just animated, don't reallocate it
 	{
-		cache = D_SCAlloc (r_drawsurf.surfwidth,
-						   r_drawsurf.surfwidth * r_drawsurf.surfheight);
+		int pix = r_drawsurf.surfwidth * r_drawsurf.surfheight;
+		int tco = r_tc_cachemode ? ((pix + 3) & ~3) : 0;
+
+		cache = D_SCAlloc (r_drawsurf.surfwidth, tco ? tco + pix*4 : pix);
+		cache->tcoffset = tco;
+		cache->height = r_drawsurf.surfheight;	// D_SCAlloc derives it from the size, which includes the 32-bit plane
 		surface->cachespots[miplevel] = cache;
 		cache->owner = &surface->cachespots[miplevel];
 		cache->mipscale = surfscale;
 	}
 	
+	if (cache->batch == sc_batch)
+		D_FlushSolidJobs ();	// a queued job still reads this block
+
 	if (surface->dlightframe == r_framecount)
 		cache->dlight = 1;
 	else
@@ -510,11 +541,182 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 
 	// calculate the lightings
 	R_BuildLightMap ();
-	
+
+	if (r_numthreads > 1)
+	{
+		// lighting is done here, serially (it reads shared state); the
+		// texel work is queued and done in parallel by D_FlushCacheJobs
+		R_QueueCacheJob (cache);
+		return cache;
+	}
+
 	// rasterize the surface into the cache
 	R_DrawSurface ();
 
+	if (cache->tcoffset)
+		R_TC_DrawSurface (cache);
+
 	return cache;
+}
+
+/*
+================
+Parallel surface cache filling
+================
+*/
+typedef struct
+{
+	surfcache_t	*cache;
+	msurface_t	*surf;
+	image_t		*image;
+	int			mip, w, h;
+	int			size;			// lightmap samples
+	int			light8;			// arena offsets
+	int			lighttc;		// -1 = no 32-bit plane
+} cachejob_t;
+
+static cachejob_t	*cachejobs;
+static int			num_cachejobs, max_cachejobs;
+static int			*cj_arena;
+static int			cj_used, cj_size;
+
+static int CJ_Alloc (int n)
+{
+	int ofs = cj_used;
+	if (cj_used + n > cj_size)
+	{
+		cj_size = (cj_used + n) * 2;
+		cj_arena = realloc (cj_arena, cj_size * sizeof(int));
+	}
+	cj_used += n;
+	return ofs;
+}
+
+void R_QueueCacheJob (surfcache_t *cache)
+{
+	cachejob_t	*j;
+	msurface_t	*surf = r_drawsurf.surf;
+	int			size = ((surf->extents[0]>>4)+1) * ((surf->extents[1]>>4)+1);
+
+	if (size > 1024)
+		size = 1024;
+
+	if (num_cachejobs == max_cachejobs)
+	{
+		max_cachejobs = max_cachejobs ? max_cachejobs * 2 : 512;
+		cachejobs = realloc (cachejobs, max_cachejobs * sizeof(*cachejobs));
+	}
+	j = &cachejobs[num_cachejobs++];
+	j->cache = cache;
+	j->surf = surf;
+	j->image = r_drawsurf.image;
+	j->mip = r_drawsurf.surfmip;
+	j->w = r_drawsurf.surfwidth;
+	j->h = r_drawsurf.surfheight;
+	j->size = size;
+	j->light8 = CJ_Alloc (size);
+	memcpy (cj_arena + j->light8, blocklights, size * sizeof(int));
+	if (cache->tcoffset)
+	{
+		const int *bl = R_TC_LightFactors ();
+		int c;
+		j->lighttc = CJ_Alloc (size * 3);
+		for (c=0 ; c<3 ; c++)
+			memcpy (cj_arena + j->lighttc + c*size, bl + c*1024, size * sizeof(int));
+	}
+	else
+		j->lighttc = -1;
+
+	cache->batch = sc_batch;
+}
+
+/*
+================
+R_FillSurface8
+
+R_DrawSurface + R_DrawSurfaceBlock8_mipN with all state in locals.
+================
+*/
+static void R_FillSurface8 (const cachejob_t *j)
+{
+	image_t			*mt = j->image;
+	int				mip = j->mip;
+	byte			*src = mt->pixels[mip];
+	int				texwidth = mt->width >> mip;
+	int				tmax = mt->height >> mip;
+	int				bshift = 4 - mip, bs = 1 << bshift;
+	int				lightwidth = (j->surf->extents[0]>>4)+1;
+	int				nh = j->w >> bshift, nv = j->h >> bshift;
+	int				rowbytes = j->w;
+	int				soffset, u, v, i, b;
+	byte			*basetptr, *sourcemax;
+	int				stepback = tmax * texwidth;
+	const byte		*colormap = (const byte *)vid.colormap;
+	const unsigned	*lights = (const unsigned *)(cj_arena + j->light8);
+
+	sourcemax = src + tmax * texwidth;
+	soffset = ((j->surf->texturemins[0] >> mip) + (texwidth << 16)) % texwidth;
+	basetptr = &src[(((j->surf->texturemins[1] >> mip) + (tmax << 16)) % tmax) * texwidth];
+
+	for (u=0 ; u<nh ; u++)
+	{
+		const unsigned	*lightptr = lights + u;
+		byte			*prowdest = j->cache->data + u * bs;
+		byte			*psource = basetptr + soffset;
+
+		for (v=0 ; v<nv ; v++)
+		{
+			int lleft = lightptr[0];
+			int lright = lightptr[1];
+			int lleftstep, lrightstep;
+
+			lightptr += lightwidth;
+			lleftstep = ((int)lightptr[0] - lleft) >> bshift;
+			lrightstep = ((int)lightptr[1] - lright) >> bshift;
+
+			for (i=0 ; i<bs ; i++)
+			{
+				int lightstep = (lleft - lright) >> bshift;
+				int light = lright;
+
+				for (b=bs-1 ; b>=0 ; b--)
+				{
+					prowdest[b] = colormap[(light & 0xFF00) + psource[b]];
+					light += lightstep;
+				}
+				psource += texwidth;
+				lright += lrightstep;
+				lleft += lleftstep;
+				prowdest += rowbytes;
+			}
+
+			if (psource >= sourcemax)
+				psource -= stepback;
+		}
+
+		soffset += bs;
+		if (soffset >= texwidth)
+			soffset = 0;
+	}
+}
+
+static void R_CacheJob (int n, void *arg)
+{
+	const cachejob_t *j = &cachejobs[n];
+
+	R_FillSurface8 (j);
+	if (j->lighttc >= 0)
+		R_TC_FillSurface (j->cache, j->surf, j->image, j->mip, j->w, j->h,
+			cj_arena + j->lighttc, j->size);
+}
+
+void D_FlushCacheJobs (void)
+{
+	if (!num_cachejobs)
+		return;
+	R_RunJobs (R_CacheJob, num_cachejobs, NULL);
+	num_cachejobs = 0;
+	cj_used = 0;
 }
 
 

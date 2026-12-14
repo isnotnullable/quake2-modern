@@ -40,16 +40,17 @@ changes an item's state. In short:
 * **Done:** crash, sound and menu fixes; sharp UI scaling; widescreen and
   borderless display; modern defaults; SDL3 platform layer with 64-bit
   macOS/Linux and CI; HD and AI-upscaled cinematics; sound output device
-  selection and Enter on the quit screen.
-* **In progress:** true-colour, multithreaded software renderer with a
-  built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
-  full settings menus.
-* **Planned, in order:** Vulkan renderer (Pascal-compatible), multiplayer (mod
-  installer, invite links, server browser, Discord Rich Presence, bots),
-  controller support with no extra aim assist, first-run setup, quality of
-  life (uncapped framerate, quicksave slots, subtitles, colorblind HUD),
-  macOS build.
-* **Backlog:** modern water reflections in every renderer.
+  selection and Enter on the quit screen; id's 3.21 base; a true-colour,
+  GL-like, multithreaded software renderer with a built-in profiler
+  ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
+  renderer switching in a game.
+* **In progress:** full settings menus; Vulkan renderer.
+* **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
+  water reflections in every renderer; a SIMD pass on the software renderer),
+  then multiplayer (mod installer, invite links, server browser, Discord Rich
+  Presence, bots), controller support with no extra aim assist, first-run
+  setup, quality of life (uncapped framerate, quicksave slots, subtitles,
+  colorblind HUD), macOS build.
 
 ## Building
 
@@ -232,6 +233,10 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
 * **Underwater warp** overflowed its tables above 1280 px wide. The view is now
   warped at full resolution, with wave period and amplitude scaled to the screen
   height, so it looks like the original but sharp.
+* **Crash on thin sprites and beams at the view edge** (for example
+  hyperblaster bolts): a polygon whose right edge clamped to no rows at all
+  made `R_PolygonDrawSpans` walk past the end of its span list. It now
+  returns early.
 * **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
   with "Bad modeltype": explosions, beams and lasers still on screen kept
   model pointers from the renderer that had just been unloaded. They are now
@@ -260,13 +265,88 @@ Micro-benchmark of the C paths, 32-bit gcc -O2, 1920x1080 frame:
 Full-game numbers (timedemo, by build and CPU setup) are in
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
-### Texture filter
+### Texture filter: true colour, like GL (sw_texfilter 1)
 
-`sw_texfilter 1` ("texture filter" in Options > Video > software) gives world
-textures an ordered-dither "bilinear" look, like Unreal's software renderer. Off
-by default; about +2 ms at 1080p. It is registered before the cfg files run, so
-a `sw_texfilter 1` line in `autoexec.cfg` works.
-[PR #3](#open-pull-requests) replaces this with a true-colour, GL-like look.
+`sw_texfilter 1` ("texture filter" in Options > Video, software) makes the
+software renderer's 3D view look like the OpenGL renderer. It is off by
+default; 0 is the classic 8-bit look, and `sw_texfilter 2` keeps the older
+ordered-dither smoothing. The HUD, console and menus stay pixel-sharp 8-bit in
+every mode.
+
+What it changes:
+
+* **World:** coloured RGB lightmaps and coloured dynamic lights, bilinear
+  filtered textures, the same brightness as the 8-bit renderer (the curve is
+  measured from `colormap.pcx`).
+* **Models and the view weapon:** bilinear skins, smooth light that takes the
+  colour of the light around them; translucent models and quad/pent shells
+  blend with their real alpha.
+* **Sprites, beams, particles:** explosions, flares and beams are filtered;
+  particles are round, soft-edged dots like GL's. As in GL, particles and
+  translucent models don't write depth, so their transparent edges never hide
+  sprites or particles behind them.
+* **Water, lava, slime, windows:** filtered and, where translucent, blended in
+  32 bits.
+* **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the
+  posterized `.pcx`.
+* **Screen tints** (quad, damage, pickups, underwater) cover the 3D view only,
+  as in GL.
+* **Screenshots** (`screenshot`, F12) save the true-colour frame as
+  `quake_YYYYMMDD_HHMMSS_N.tga`, written in the background.
+
+Not covered: stippled translucency (`sw_stipplealpha 1`) and the underwater
+warp fall back to 8-bit. The surface cache grows from 12 to 40 bytes per
+screen pixel while the filter is on.
+
+How it works (ref_soft/r_tc.c): each surface cache entry has a 32-bit plane
+beside its 8-bit one. Every true-colour writer also writes the 8-bit pixel and
+records it; at present a pixel shows its 32-bit colour only if its frame tag is
+current and the 8-bit frame still holds the recorded value, so anything drawn
+later in 8-bit (HUD, menus) wins. The SDL3 presenter composes the frame
+straight into its streaming texture, across the render threads.
+
+### Multithreading (sw_threads, sw_threadaffinity, sw_maincore)
+
+The software renderer uses every CPU core. At 2560x1440 on a Threadripper
+2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
+single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+96 and 46 fps. Full numbers and charts, by build and by core count:
+[ROADMAP.md](ROADMAP.md#software-renderer-performance).
+
+| cvar | default | meaning |
+|---|---|---|
+| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
+| `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
+| `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
+
+The chosen layout is printed to the console (`cpu topology:`,
+`software renderer:`, `main thread:`).
+
+What runs in parallel, each thread taking bands of screen rows: world
+surface spans and z, surface cache texel fills, opaque models (replayed per
+triangle in the original order, so the z-buffer sees the same writes), and
+the present. Still serial: edge sorting, triangle setup, particles,
+translucent surfaces. The topology comes from GetSystemCpuSetInformation
+(cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
+from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
+-1` times the top-ranked physical cores once (about 0.1 s) and pins the main
+thread (game, client, sound and its share of drawing) to the fastest; on the
+2990WX that gained about 4%.
+
+### Profiler (sw_profile)
+
+`sw_profile [seconds]` samples the main and render threads about every 1 ms
+and writes `<gamedir>/swprof.txt` (every loaded module plus an address
+histogram), to be symbolized offline against the same binaries. It needs no
+admin rights. `+set sw_profile_auto N` starts an N-second profile at the first
+frame with a world (for example when a timedemo starts), with no key presses.
+
+### View edge strips fix
+
+SCR_CalcVrect rounds the view width down to a multiple of 8 virtual pixels.
+With UI scaling (e.g. 3x at 1440p) that left 6 and 10 pixel strips at the
+screen edges with no 3D view in every renderer. A full-size view is now
+snapped to the real screen edges, keeping the vertical FOV.
 
 ## Cinematics
 
@@ -289,12 +369,14 @@ Options > cinematics picks which version plays (`cin_mode`):
   folder), or from `baseq2/video/hd/<name>.ogv`. Nothing is copied or changed.
 * **AI upscaled** (2): `baseq2/video/ai/<name>.ogv`, made only from the
   original `.cin` files with [`tools/upscale-cinematics`](tools/upscale-cinematics)
-  (Real-ESRGAN plus RIFE frame interpolation, encoded with Xiph's encoder).
+  (Real-ESRGAN `realesr-animevideov3` 4x to 1280x960, RIFE 14 to 28 fps,
+  Theora/Vorbis via ffmpeg).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
-the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by frame
-number, are drawn in true colour by both renderers, and their audio is resampled
+the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by the
+frame numbers in their Ogg granule positions (encoders, the remaster's included,
+leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
@@ -360,7 +442,11 @@ All are saved to `config.cfg` unless noted.
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
 | `scr_showfps` | 0 | frame rate counter |
-| `sw_texfilter` | 0 | software: 1 = ordered-dither texture smoothing |
+| `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
+| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
+| `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
+| `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
+| `sw_profile_auto` | 0 | software: N-second profile when a map starts (not saved) |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
@@ -372,35 +458,14 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 
-Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices).
+Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Open pull requests
 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
 
-### PR #3: true-colour, multithreaded software renderer
-
-[PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)
-
-* `sw_texfilter 1` becomes a true-colour, GL-like look: coloured RGB
-  lightmaps, a 32-bit surface cache and bilinear filtering for the world, alias
-  models and the view weapon, sprites, beams, water, sky, particles (round,
-  soft dots) and translucency. The HUD and 2D stay pixel-sharp 8-bit.
-  `sw_texfilter 2` keeps the ordered-dither look. Screenshots save the
-  true-colour frame as `.tga`.
-* Multithreaded rendering (`sw_threads`, 0 = every logical CPU up to 32,
-  1 = single-threaded): world spans, surface caches, opaque models and the
-  present run in parallel by screen-row bands.
-* CPU-topology-aware thread placement (`sw_threadaffinity`, Windows 10+):
-  reads cores, L3 groups (CCX/CCD), NUMA nodes and efficiency classes; auto
-  uses every logical CPU of the fastest class (leaves out Intel E-cores).
-* Main thread on the fastest core (`sw_maincore`, Windows 10+): -1 = auto
-  (times the top-ranked cores once and picks the fastest), -2 = not pinned,
-  N = logical CPU N.
-* Built-in sampling profiler that needs no admin rights: `sw_profile [seconds]`
-  writes `swprof.txt`; `+set sw_profile_auto N` starts one when a map loads.
-* Fixes the thin strips at the screen edges with UI scaling in every renderer.
+None right now.
 
 ## Known limitations
 
@@ -415,17 +480,19 @@ These are not on `main` yet. Each pull request updates this file and
 | build | change |
 |---|---|
 | v1 | CMake build, borderless fullscreen, widescreen modes, Hor+, software performance pass |
-| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, texture filter |
+| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, ordered-dither texture filter (now `sw_texfilter 2`) |
 | v6 | sound kept working after cinematics (jitter history reset) |
 | v7 | `sw_texfilter` works from cfg files; menu option |
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #9 | HD/AI cinematics stay in sync with their audio when frames are skipped |
 | PR #4 | sound output device selection; Enter confirms quit |
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 | PR #5 | fix "Bad modeltype" after switching renderer mid-game |
 | PR #9 | HD/AI cinematic timing with skipped frames |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
+| PR #3 (v9 to v20) | true-colour, GL-like software renderer; multithreaded, CPU-topology-aware; main thread on the fastest core; built-in profiler |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -455,6 +522,45 @@ they were re-authored in UTC with the same content.)
   - `a450c75` isnotnullable (Opus 5.5): Uncapped frame rate: draw rate separate from the move rate
   - `f99ca0a` isnotnullable (Opus 5.5): README: 3.21 base, uncapped frame rate, sound device
   - `pending` isnotnullable (Opus 5.5): Changelog entry for PR #8
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
+  Software renderer, true colour: particles and translucent models no longer
+  write depth, so their transparent edges can't hide sprites behind them.
+  The end-of-view pass for screen tints only runs while a tint is on screen.
+  - `13ab4fb` isnotnullable (Opus 5.5): ref_soft: skip the end-of-view true-colour pass when nothing is tinted
+  - `87467f2` isnotnullable (Opus 5.5): ref_soft: translucent edges no longer hide sprites behind them
+- **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
+  Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
+  (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
+  view; rendering is multithreaded and CPU-topology-aware, with the main thread
+  on the fastest core; built-in profiler. timedemo demo1 at 1440p on a 2990WX:
+  123 fps with the filter off (52.7 before) and 66 fps with it on.
+  - `27f257c` isnotnullable (Opus 5.5): Docs: rewrite the software renderer texture filter and threading notes
+  - `31344b0` isnotnullable (Opus 5.5): Roadmap: v18/v20 fps and the v18 core-count sweep
+  - `df1a3c4` isnotnullable (Opus 5.5): ref_soft: fix crash on polygons whose right edge clamps to no rows
+  - `7cd9ec0` isnotnullable (Opus 5.5): ref_soft: view blend on the 3D view only; keyed texels in translucent models
+  - `758b5fc` isnotnullable (Opus 5.5): Roadmap: software renderer (PR #3) and renderer-switch fix (PR #5) done
+  - `c14cc36` isnotnullable (Opus 5.5): sw_profile: list every loaded module
+  - `f9b4616` isnotnullable (Opus 5.5): ref_soft: GL parity for view blend, model light colour, alpha, sky
+  - `a0b05d0` isnotnullable (Opus 5.5): ref_soft: skip spans outside a band; pin main thread to the fastest core
+  - `e50b97d` isnotnullable (Opus 5.5): ref_soft: true colour for sprites, beams, water, sky, particles, translucency
+  - `0866914` isnotnullable (Opus 5.5): ref_soft: auto affinity uses all fast cores; sw_profile_auto
+  - `48cfe06` isnotnullable (Opus 5.5): ROADMAP: PR #3 status
+  - `4c4e54b` isnotnullable (Opus 5.5): ref_soft: write true-colour screenshots in the background
+  - `1674815` isnotnullable (Opus 5.5): ref_soft: parallel opaque alias spans; built-in sampling profiler
+  - `a939625` isnotnullable (Opus 5.5): ref_soft: topology-aware render thread pool (sw_threadaffinity)
+  - `37ca71a` isnotnullable (Opus 5.5): ref_soft: true-colour alias models and screenshots
+  - `ed5dcbf` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
+  - `8b8debb` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
+  - `a56af62` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
+- **`8f676dc`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Roadmap: the emulator library is named bridge32.
+- **`ca8b8c8`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Roadmap backlog: 64-bit Windows build with a 32-bit mod compatibility layer
+  (embedded x86-32 emulator as a separate, permissively licensed library).
+- **`d5289ac`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #12
+  Docs: the cinematics section describes the frame timing from PR #9 and the
+  real upscale pipeline (ffmpeg encode), and the history lists PR #9.
+  - `b04be79` isnotnullable (Opus 5.5): Docs: describe the cinematic timing fix and the ffmpeg encode step
 - **`fd9fff4`** · 2026-12-14 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog

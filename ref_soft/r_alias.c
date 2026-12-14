@@ -866,6 +866,7 @@ static qboolean R_AliasSetupSkin (void)
 		return false;
 
 	r_affinetridesc.pskin = pskindesc->pixels[0];
+	r_aliasskin32 = r_tc_frame ? R_TC_SkinPixels (pskindesc) : NULL;
 	r_affinetridesc.skinwidth = pskindesc->width;
 	r_affinetridesc.skinheight = pskindesc->height;
 
@@ -882,6 +883,21 @@ R_AliasSetupLighting
   FIXME: put lighting into tables
 ================
 */
+/*
+** the entity's real alpha for the true-colour blend (GL blends any alpha);
+** the classic 33/66 steps otherwise
+*/
+static int R_AliasTCAlpha (int classic)
+{
+	int a;
+	if (!r_tc_frame)
+		return classic;
+	a = (int)(currententity->alpha * 256);
+	if (a < 16) a = 16;
+	if (a > 256) a = 256;
+	return a;
+}
+
 void R_AliasSetupLighting (void)
 {
 	alight_t		lighting;
@@ -890,6 +906,7 @@ void R_AliasSetupLighting (void)
 	int				i, j;
 
 	// all components of light should be identical in software
+	r_aliastint[0] = r_aliastint[1] = r_aliastint[2] = 256;
 	if ( currententity->flags & RF_FULLBRIGHT )
 	{
 		for (i=0 ; i<3 ; i++)
@@ -897,7 +914,22 @@ void R_AliasSetupLighting (void)
 	}
 	else
 	{
+		extern vec3_t r_lightpoint_rgb;
 		R_LightPoint (currententity->origin, light);
+		if (r_tc_frame)
+		{
+			// true colour: the brightness stays the 8-bit renderer's, the
+			// hue comes from the coloured lightmap and lights, like GL
+			float m = r_lightpoint_rgb[0];
+			if (r_lightpoint_rgb[1] > m) m = r_lightpoint_rgb[1];
+			if (r_lightpoint_rgb[2] > m) m = r_lightpoint_rgb[2];
+			if (m > 0.001)
+				for (i=0 ; i<3 ; i++)
+				{
+					r_aliastint[i] = (int)(256 * r_lightpoint_rgb[i] / m);
+					if (r_aliastint[i] < 0) r_aliastint[i] = 0;
+				}
+		}
 	}
 
 	// save off light value for server to look at (BIG HACK!)
@@ -1160,15 +1192,19 @@ void R_AliasDrawModel (void)
 			d_pdrawspans = R_PolysetDrawSpansConstant8_66;
 		else
 			d_pdrawspans = R_PolysetDrawSpansConstant8_33;
+		r_alias_tcalpha = R_AliasTCAlpha (currententity->alpha > 0.33 ? 170 : 85);
 	}
 	else if ( currententity->flags & RF_TRANSLUCENT )
 	{
-		if ( currententity->alpha > 0.66 )
+		if ( r_tc_frame && currententity->alpha < 0.99f )
+			d_pdrawspans = currententity->alpha > 0.33 ? R_PolysetDrawSpans8_66 : R_PolysetDrawSpans8_33;	// GL blends any alpha
+		else if ( currententity->alpha > 0.66 )
 			d_pdrawspans = R_PolysetDrawSpans8_Opaque;
 		else if ( currententity->alpha > 0.33 )
 			d_pdrawspans = R_PolysetDrawSpans8_66;
 		else
 			d_pdrawspans = R_PolysetDrawSpans8_33;
+		r_alias_tcalpha = R_AliasTCAlpha (currententity->alpha > 0.33 ? 170 : 85);
 	}
 	else
 	{

@@ -1427,11 +1427,30 @@ static void UI_RenderFrame (refdef_t *fd)
 {
 	refdef_t	real = *fd;
 	int			x0 = UI_MapX (fd->x), y0 = UI_MapY (fd->y);
+	int			x1 = UI_MapX (fd->x + fd->width), y1 = UI_MapY (fd->y + fd->height);
+
+	// SCR_CalcVrect rounds the view width down to a multiple of 8 (and the
+	// height to even) in virtual pixels; a full-size view would leave
+	// unrendered strips at the screen edges once scaled, so snap it out
+	if (fd->x < 8 && fd->x + fd->width > viddef.width - 8)
+	{
+		x0 = 0;
+		x1 = vid_realwidth;
+	}
+	if (fd->y < 2 && fd->y + fd->height > viddef.height - 2)
+	{
+		y0 = 0;
+		y1 = vid_realheight;
+	}
 
 	real.x = x0;
 	real.y = y0;
-	real.width = UI_MapX (fd->x + fd->width) - x0;
-	real.height = UI_MapY (fd->y + fd->height) - y0;
+	real.width = x1 - x0;
+	real.height = y1 - y0;
+
+	// keep the vertical FOV, widen the horizontal one to the snapped shape
+	if (real.width != fd->width * ui_scale || real.height != fd->height * ui_scale)
+		real.fov_x = atan (tan (fd->fov_y * M_PI / 360.0) * real.width / real.height) * 360.0 / M_PI;
 	re_real.RenderFrame (&real);
 }
 
