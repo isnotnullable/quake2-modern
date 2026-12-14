@@ -555,7 +555,95 @@ elsewhere).
 
 ## View edge strips fix
 
-SCR_CalcVrect rounds the view width down to a multiple of 8 virtual pixels.
-With UI scaling (e.g. 3x at 1440p) that left 6 and 10 pixel strips at the
-screen edges with no 3D view in every renderer. A full-size view is now
-snapped to the real screen edges, keeping the vertical FOV.
+Authors: `isnotnullable` is a manual change or a merge by the owner.
+`isnotnullable (<model> <version>)` is a change made with an AI model.
+
+- **`pending`** · 2026-12-14 · isnotnullable · merge of PR #3
+  Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
+  (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
+  view; rendering is multithreaded and CPU-topology-aware, with the main thread
+  on the fastest core; built-in profiler. timedemo demo1 at 1440p on a 2990WX:
+  123 fps with the filter off (52.7 before) and 66 fps with it on.
+  - `1c7d13b` isnotnullable (Opus 5.5): ref_soft: fix crash on polygons whose right edge clamps to no rows
+  - `1df491b` isnotnullable (Opus 5.5): ref_soft: view blend on the 3D view only; keyed texels in translucent models
+  - `cdee9ba` isnotnullable (Opus 5.5): Roadmap: software renderer (PR #3) and renderer-switch fix (PR #5) done
+  - `eb2c159` isnotnullable (Opus 5.5): sw_profile: list every loaded module
+  - `ef75939` isnotnullable (Opus 5.5): ref_soft: GL parity for view blend, model light colour, alpha, sky
+  - `1045cbc` isnotnullable (Opus 5.5): ref_soft: skip spans outside a band; pin main thread to the fastest core
+  - `7524065` isnotnullable (Opus 5.5): ref_soft: true colour for sprites, beams, water, sky, particles, translucency
+  - `281f2a2` isnotnullable (Opus 5.5): ref_soft: auto affinity uses all fast cores; sw_profile_auto
+  - `187f910` isnotnullable (Opus 5.5): ROADMAP: PR #3 status
+  - `cac25cf` isnotnullable (Opus 5.5): ref_soft: write true-colour screenshots in the background
+  - `c0bc54a` isnotnullable (Opus 5.5): ref_soft: parallel opaque alias spans; built-in sampling profiler
+  - `3d426e0` isnotnullable (Opus 5.5): ref_soft: topology-aware render thread pool (sw_threadaffinity)
+  - `0e674c4` isnotnullable (Opus 5.5): ref_soft: true-colour alias models and screenshots
+  - `fcbdf1f` isnotnullable (Opus 5.5): ref_soft: fill surface caches in parallel; fix view edge strips
+  - `89dde6b` isnotnullable (Opus 5.5): ref_soft: multithread world spans and frame conversion
+  - `dd3d6c1` isnotnullable (Opus 5.5): ref_soft: true-colour world surfaces with bilinear filtering
+- **`b12bff9`** · 2026-12-14 · isnotnullable (Opus 5.5)
+  Docs: added this per-commit changelog, backfilled for every commit on `main`.
+- **`07701c5`** · 2026-12-14 20:45 · isnotnullable · merge of PR #9
+  HD/AI cinematics stay in sync with their audio when the video skips
+  unchanged frames (frame numbers from Ogg granule positions). The upscale
+  tool encodes with ffmpeg again, and the separate `ogvenc` build is removed.
+  - `a84f8eb` isnotnullable (Opus 5.5): Ogg video: take frame numbers from granule positions; drop ogvenc
+- **`e52d23f`** · 2026-12-14 20:35 · isnotnullable · merge of PR #5
+  Fixes "Bad modeltype" after switching renderer mid-game: temp-entity
+  effects that point at the old renderer's models are cleared on renderer change.
+  - `a33efa7` isnotnullable (Opus 5.5): Fix "Bad modeltype" after switching renderer mid-game
+- **`bd2af95`** · 2026-12-14 20:29 · isnotnullable · merge of PR #7
+  Brings the base from id's 3.19 up to 3.21 (pitch wrap on spawn, F-keys in
+  demos, flowing translucent surfaces, colour shells, GL_ARB_multitexture and
+  more). The version string now shows `v3.21 modern r<N> <hash>`.
+  - `7c6d35b` isnotnullable (Opus 5.5): Docs: PR number for the 3.21 update
+  - `d3d7763` isnotnullable (Opus 5.5): Bring the base up to id's 3.21 release; build id in the version
+- **`6eb059d`** · 2026-12-14 20:22 · isnotnullable · merge of PR #4
+  Sound output device selection in Options and with `s_device`/`s_devices`;
+  falls back to the default device when one is unplugged. Enter confirms the
+  quit screen.
+  - `838ebf2` isnotnullable (Opus 5.5): Roadmap: sound device selection in review
+  - `49bddd2` isnotnullable (Opus 5.5): Quit screen: Enter confirms, like Y
+  - `dd007f3` isnotnullable (Opus 5.5): Choose the sound output device
+- **`371adc3`** · 2026-12-14 20:20 · isnotnullable (Opus 5.5)
+  Roadmap: rendering work moves first (Vulkan, then water reflections, then
+  the software renderer SIMD pass), ahead of multiplayer.
+- **`8649386`** · 2026-12-14 19:59 · isnotnullable (Opus 5.5)
+  Roadmap: software renderer fps by core count chart (v17 sweep, 1 to 32 cores,
+  1440p and 1080p).
+- **`fae240c`** · 2026-12-14 19:48 · isnotnullable (Opus 5.5)
+  Docs: MODERN_CHANGES.md reorganized by topic with a cvar reference and
+  roadmap summary; README refreshed; SIMD pass added to the roadmap.
+- **`71fa047`** · 2026-12-14 19:33 · isnotnullable (Opus 5.5)
+  Roadmap: software renderer fps chart and benchmark tables.
+- **`278bd00`** · 2026-12-14 19:31 · isnotnullable · merge of PR #1
+  Cinematics menu: classic, HD remaster (read from your own Steam install) or
+  AI-upscaled videos (made locally from the original `.cin` files). Ogg
+  Theora/Vorbis playback in both renderers, plus the upscale tools.
+  - `9d2df70` isnotnullable (Opus 5.5): Time Ogg frames by frame number; encode with Xiph's encoder; save cin cvars
+  - `fd0edb6` isnotnullable (Opus 5.5): Re-create the GL cinematic texture after vid_restart; fix upscale.sh
+  - `2c2f3f0` isnotnullable (Opus 5.5): Add tools to make AI-upscaled cinematics from the original .cin files
+  - `8bdf12f` isnotnullable (Opus 5.5): Add HD and AI-upscaled cinematics (Ogg Theora playback)
+  - `80c3ae5`, `67a5264`: earlier copies of `7867608` and `79b9677`, from
+    before those commits were re-tagged. Same changes; they came back in
+    through this branch's history.
+- **`61ed620`** · 2026-12-14 19:24 · isnotnullable · merge of PR #2
+  SDL3 platform layer for Windows, macOS and Linux; 64-bit macOS/Linux builds;
+  Windows and macOS CI.
+  - `9235238` isnotnullable (Opus 5.5): Roadmap: SDL3 layer done; cap the macOS CI job at 45 minutes
+  - `c24bb6b` isnotnullable (Opus 5.5): CI: build macOS on an Intel runner
+  - `ea70397` isnotnullable (Opus 5.5): Build fixes for clang/macOS, CI for Windows and macOS, docs
+  - `42605de` isnotnullable (Opus 5.5): Fix 64-bit crashes in the software renderer
+  - `cd476c0` isnotnullable (Opus 5.5): Port the platform layer to SDL3
+- **`5423e82`** · 2026-12-14 18:58 · isnotnullable (Opus 5.5)
+  Roadmap: in-progress items as a table with PR links and status.
+- **`b0f8c26`** · 2026-12-14 18:25 · isnotnullable (Opus 5.5)
+  Added ROADMAP.md: done, in progress, planned and backlog.
+- **`7867608`** · 2026-12-14 17:53 · isnotnullable (Opus 5.5)
+  Removed id's shipped config, sample savegame and a NeXT object file so the
+  tree is source only.
+- **`79b9677`** · 2026-12-14 17:53 · isnotnullable (Opus 5.5)
+  The v8 modernization: CMake build, borderless fullscreen, widescreen modes
+  and Hor+ FOV, sharp UI scaling, software renderer crash fixes and speed-ups,
+  cinematic aspect and smoothing, the missing-sound fixes, modern defaults.
+- **`7bf551e`** · 2026-12-14 17:17 · isnotnullable
+  Imported id Software's Quake 2 GPL source, unmodified.
