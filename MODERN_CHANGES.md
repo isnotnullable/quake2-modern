@@ -270,12 +270,14 @@ Options > cinematics picks which version plays (`cin_mode`):
   folder), or from `baseq2/video/hd/<name>.ogv`. Nothing is copied or changed.
 * **AI upscaled** (2): `baseq2/video/ai/<name>.ogv`, made only from the
   original `.cin` files with [`tools/upscale-cinematics`](tools/upscale-cinematics)
-  (Real-ESRGAN plus RIFE frame interpolation, encoded with Xiph's encoder).
+  (Real-ESRGAN `realesr-animevideov3` 4x to 1280x960, RIFE 14 to 28 fps,
+  Theora/Vorbis via ffmpeg).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
-the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by frame
-number, are drawn in true colour by both renderers, and their audio is resampled
+the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by the
+frame numbers in their Ogg granule positions (encoders, the remaster's included,
+leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
@@ -398,6 +400,7 @@ These are not on `main` yet. Each pull request updates this file and
 | v8 | the real cause of missing sound: the C mixer's volume table index |
 | PR #2 | SDL3 platform layer; 64-bit macOS/Linux; CI |
 | PR #1 | HD remaster and AI-upscaled cinematics |
+| PR #9 | HD/AI cinematics stay in sync with their audio when frames are skipped |
 | PR #4 | sound output device selection; Enter confirms quit |
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 
