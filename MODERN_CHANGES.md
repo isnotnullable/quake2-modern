@@ -40,16 +40,17 @@ changes an item's state. In short:
 * **Done:** crash, sound and menu fixes; sharp UI scaling; widescreen and
   borderless display; modern defaults; SDL3 platform layer with 64-bit
   macOS/Linux and CI; HD and AI-upscaled cinematics; sound output device
-  selection and Enter on the quit screen.
-* **In progress:** true-colour, multithreaded software renderer with a
-  built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3));
-  full settings menus.
-* **Planned, in order:** Vulkan renderer (Pascal-compatible), multiplayer (mod
-  installer, invite links, server browser, Discord Rich Presence, bots),
-  controller support with no extra aim assist, first-run setup, quality of
-  life (uncapped framerate, quicksave slots, subtitles, colorblind HUD),
-  macOS build.
-* **Backlog:** modern water reflections in every renderer.
+  selection and Enter on the quit screen; id's 3.21 base; a true-colour,
+  GL-like, multithreaded software renderer with a built-in profiler
+  ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
+  renderer switching in a game.
+* **In progress:** full settings menus; Vulkan renderer.
+* **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
+  water reflections in every renderer; a SIMD pass on the software renderer),
+  then multiplayer (mod installer, invite links, server browser, Discord Rich
+  Presence, bots), controller support with no extra aim assist, first-run
+  setup, quality of life (uncapped framerate, quicksave slots, subtitles,
+  colorblind HUD), macOS build.
 
 ## Building
 
@@ -246,101 +247,79 @@ Micro-benchmark of the C paths, 32-bit gcc -O2, 1920x1080 frame:
 Full-game numbers (timedemo, by build and CPU setup) are in
 [ROADMAP.md](ROADMAP.md#software-renderer-performance).
 
-### Texture filter: true colour (sw_texfilter 1)
+### Texture filter: true colour, like GL (sw_texfilter 1)
 
-`sw_texfilter 1` ("texture filter" in the software video menu) makes the 3D
-view look like the GL renderer: coloured RGB lightmaps, a 32-bit surface
-cache, bilinear filtering and 32-bit blending for everything in the world.
-The HUD and 2D stay pixel-sharp 8-bit. `sw_texfilter 2` is the older ordered-dither
-look. Code: ref_soft/r_tc.c.
+`sw_texfilter 1` ("texture filter" in Options > Video, software) makes the
+software renderer's 3D view look like the OpenGL renderer. It is off by
+default; 0 is the classic 8-bit look, and `sw_texfilter 2` keeps the older
+ordered-dither smoothing. The HUD, console and menus stay pixel-sharp 8-bit in
+every mode.
 
-- Each surface cache entry gets a 32-bit plane beside its 8-bit one. The
-  brightness curve is measured from colormap.pcx, so lit walls are exactly as
-  bright as in the 8-bit renderer and match the 8-bit models.
-- World spans write the usual 8-bit pixel (translucency and HUD still blend
-  against it) plus a frame-tagged bilinear 32-bit pixel.
-- Every true-colour writer also records the 8-bit value it wrote. At
-  present, a pixel shows the 32-bit colour only if its tag is current and the
-  8-bit frame still holds that value, i.e. nothing 8-bit (particles,
-  translucency, HUD) was drawn over it.
-- Alias models, including the view weapon, are drawn with a bilinear skin
-  and smooth light in true colour. Translucent models and shells (quad,
-  pent) are blended in 32 bits.
-- Sprites (explosions, flares), beams, translucent windows and water,
-  opaque water/lava/slime and the sky are drawn bilinear in true colour, and
-  translucency is blended in 32 bits against what is already on screen.
-- Particles are round, soft-edged dots blended in 32 bits, like GL's particle
-  texture (the 8-bit frame keeps the classic squares).
-- The full-screen blend (quad, damage, pickups, underwater haze) is applied
-  to the 3D view only, as GL draws it; the HUD, console and menus are not
-  tinted.
-- Transparent skin texels (palette index 255) are left out of translucent
-  models, so effects such as smoke puffs have no square edge.
-- Models take the hue of the coloured light at their position (brightness
-  stays the 8-bit renderer's), and translucent models blend with their real
-  alpha instead of the 33%/66% steps.
-- The sky uses GL's 24-bit `env/*.tga` when it is there instead of the
+What it changes:
+
+* **World:** coloured RGB lightmaps and coloured dynamic lights, bilinear
+  filtered textures, the same brightness as the 8-bit renderer (the curve is
+  measured from `colormap.pcx`).
+* **Models and the view weapon:** bilinear skins, smooth light that takes the
+  colour of the light around them; translucent models and quad/pent shells
+  blend with their real alpha.
+* **Sprites, beams, particles:** explosions, flares and beams are filtered;
+  particles are round, soft-edged dots like GL's.
+* **Water, lava, slime, windows:** filtered and, where translucent, blended in
+  32 bits.
+* **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the
   posterized `.pcx`.
-- Stippled translucency (sw_stipplealpha 1) and the HUD/2D stay 8-bit.
-- `screenshot` saves the composited true-colour frame as a .tga while the
-  filter is on.
-- The SDL3 presenter composes the 32-bit frame straight into its streaming
-  texture, in every window mode. The underwater warp falls back to 8-bit.
-- The surface cache budget rises from 12 to 40 bytes per screen pixel while
-  it is on.
+* **Screen tints** (quad, damage, pickups, underwater) cover the 3D view only,
+  as in GL.
+* **Screenshots** (`screenshot`, F12) save the true-colour frame as
+  `quake_YYYYMMDD_HHMMSS_N.tga`, written in the background.
 
-### Multithreading and CPU topology (sw_threads)
+Not covered: stippled translucency (`sw_stipplealpha 1`) and the underwater
+warp fall back to 8-bit. The surface cache grows from 12 to 40 bytes per
+screen pixel while the filter is on.
 
-`sw_threads 0` (the default) uses every logical CPU, up to 32. `1` is
-single-threaded. Code: ref_soft/r_thread.c (Win32 threads, pthreads
-elsewhere).
+How it works (ref_soft/r_tc.c): each surface cache entry has a 32-bit plane
+beside its 8-bit one. Every true-colour writer also writes the 8-bit pixel and
+records it; at present a pixel shows its 32-bit colour only if its frame tag is
+current and the 8-bit frame still holds the recorded value, so anything drawn
+later in 8-bit (HUD, menus) wins. The SDL3 presenter composes the frame
+straight into its streaming texture, across the render threads.
 
-- World surfaces: D_SolidSurf now queues each surface's spans with its
-  gradients (spanparams_t). D_FlushSolidJobs then draws the queue in
-  parallel, each thread taking a band of screen rows. Within one batch every
-  pixel belongs to exactly one span, so no locking is needed. Surface cache
-  blocks used by queued jobs are tagged with the batch, and the cache
-  allocator flushes the queue before it reuses one.
-- Present: the 8-to-32-bit conversion and the true-colour composite run in
-  row bands.
-- Surface caches: lighting is computed serially (it reads shared state), and
-  the texel work (8-bit and 32-bit planes) is queued and filled in parallel,
-  one surface per job, before the queued spans are drawn.
-- Opaque alias models (the bulk of model drawing, and the true-colour skin
-  filter) are queued per triangle with their rasterizer state and replayed
-  on all threads by screen-row bands, in the original order, so the
-  z-buffer sees the same order of writes per pixel. Translucent models,
-  sprites, beams and particles flush the queue first.
-- Still serial: edge sorting, triangle setup, particles.
-- `sw_profile [seconds]` is a built-in sampling profiler that needs no admin
-  rights. It samples the main and render threads about every 1 ms and
-  writes <gamedir>/swprof.txt (module bases plus an address histogram), which
-  is symbolized offline against the same binaries.
-  `+set sw_profile_auto N` starts an N-second profile at the first frame
-  with a world, e.g. when a timedemo starts, with no key presses.
-- CPU topology (`sw_threadaffinity`, Windows 10+): the pool reads cores,
-  last-level cache (CCX/CCD), NUMA node and efficiency class per logical CPU
-  from GetSystemCpuSetInformation, and L3 sizes from
-  GetLogicalProcessorInformationEx. Modes:
-  0 = auto: every logical CPU of the fastest efficiency class (leaves out
-  Intel E-cores; same as 1 elsewhere). On a Threadripper 2990WX at 1440p with
-  the filter on: 1 = 58.0 fps, 4 = 56.3, old auto (one NUMA node, physical
-  cores) = 46.9. This work is throughput-bound, so narrowing loses.
-  1 = unpinned, all logical CPUs. 2 = one L3 group. 3 = one NUMA node.
-  4 = all physical cores, pinned. 5 = all logical CPUs, pinned. `sw_threads N` caps the count. The choice is printed to the console.
-- Main thread core (`sw_maincore`, Windows 10+): the main thread runs the
-  game, client, sound and its share of rendering, so it goes on the fastest
-  core. -1 = auto: the physical cores with the highest Windows
-  SchedulingClass are timed with a short benchmark when the pool is built
-  (about 0.1 s, once), the fastest wins (Intel favoured cores, AMD CPPC
-  preferred cores), and the render workers are kept off it. -2 = not
-  pinned (the old way). N = logical CPU N. The pick and the spread between
-  the fastest and slowest core are printed to the console.
-- Banded drawing skips work outside a band: each queued surface and model
-  triangle records the rows it covers, and span walks stop at the band's top
-  row (spans are linked bottom row first). Before this, each of the
-  threads x 4 bands walked every span of every surface, which made the
-  z-buffer span writer the top profile entry on 32 threads.
+### Multithreading (sw_threads, sw_threadaffinity, sw_maincore)
+
+The software renderer uses every CPU core. At 2560x1440 on a Threadripper
+2990WX (timedemo demo1) it runs at 123 fps with the filter off (52.7 fps
+single-threaded before) and 66 fps with the filter on. On 8 cores it gets about
+96 and 46 fps. Full numbers and charts, by build and by core count:
+[ROADMAP.md](ROADMAP.md#software-renderer-performance).
+
+| cvar | default | meaning |
+|---|---|---|
+| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
+| `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
+| `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
+
+The chosen layout is printed to the console (`cpu topology:`,
+`software renderer:`, `main thread:`).
+
+What runs in parallel, each thread taking bands of screen rows: world
+surface spans and z, surface cache texel fills, opaque models (replayed per
+triangle in the original order, so the z-buffer sees the same writes), and
+the present. Still serial: edge sorting, triangle setup, particles,
+translucent surfaces. The topology comes from GetSystemCpuSetInformation
+(cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
+from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
+-1` times the top-ranked physical cores once (about 0.1 s) and pins the main
+thread (game, client, sound and its share of drawing) to the fastest; on the
+2990WX that gained about 4%.
+
+### Profiler (sw_profile)
+
+`sw_profile [seconds]` samples the main and render threads about every 1 ms
+and writes `<gamedir>/swprof.txt` (every loaded module plus an address
+histogram), to be symbolized offline against the same binaries. It needs no
+admin rights. `+set sw_profile_auto N` starts an N-second profile at the first
+frame with a world (for example when a timedemo starts), with no key presses.
 
 ### View edge strips fix
 
@@ -439,7 +418,7 @@ All are saved to `config.cfg` unless noted.
 | `sw_vsync` | 0 | software: vsync on present |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
-| `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-and-cpu-topology-sw_threads)) |
+| `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
 | `sw_profile_auto` | 0 | software: N-second profile when a map starts (not saved) |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
@@ -475,7 +454,7 @@ None right now.
 | build | change |
 |---|---|
 | v1 | CMake build, borderless fullscreen, widescreen modes, Hor+, software performance pass |
-| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, texture filter |
+| v2 to v5 | 2048 px crash fix, menu sound fix, cinematic aspect and smoothing, sharp UI scaling, modern defaults, ordered-dither texture filter (now `sw_texfilter 2`) |
 | v6 | sound kept working after cinematics (jitter history reset) |
 | v7 | `sw_texfilter` works from cfg files; menu option |
 | v8 | the real cause of missing sound: the C mixer's volume table index |
