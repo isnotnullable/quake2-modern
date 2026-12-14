@@ -492,7 +492,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
+  Software renderer, true colour: particles and translucent models no longer
+  write depth, so their transparent edges can't hide sprites behind them.
+  - `87467f2` isnotnullable (Opus 5.5): ref_soft: translucent edges no longer hide sprites behind them
+- **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
   (coloured light, bilinear filtering, 32-bit blending) for everything in the 3D
   view; rendering is multithreaded and CPU-topology-aware, with the main thread
