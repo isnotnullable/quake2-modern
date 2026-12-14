@@ -646,7 +646,7 @@ void R_DrawParticle( void )
 	** determine the screen area covered by the particle,
 	** which also means clamping to a min and max
 	*/
-	pix = izi >> d_pix_shift;
+	pix = (int)(((long long)izi * d_pix_mul) >> 16);
 	if (pix < d_pix_min)
 		pix = d_pix_min;
 	else if (pix > d_pix_max)
