@@ -22,15 +22,16 @@ request is summarised under [Open pull requests](#open-pull-requests).
 5. [Display](#display)
 6. [High-resolution UI](#high-resolution-ui)
 7. [Software renderer](#software-renderer)
-8. [Cinematics](#cinematics)
-9. [AI-upscaled textures](#ai-upscaled-textures)
-10. [Sound](#sound)
-11. [Input and modern defaults](#input-and-modern-defaults)
-12. [New and changed cvars](#new-and-changed-cvars)
-13. [Open pull requests](#open-pull-requests)
-14. [Known limitations](#known-limitations)
-15. [History](#history)
-16. [Changelog](#changelog)
+8. [Vulkan renderer](#vulkan-renderer)
+9. [Cinematics](#cinematics)
+10. [AI-upscaled textures](#ai-upscaled-textures)
+11. [Sound](#sound)
+12. [Input and modern defaults](#input-and-modern-defaults)
+13. [New and changed cvars](#new-and-changed-cvars)
+14. [Open pull requests](#open-pull-requests)
+15. [Known limitations](#known-limitations)
+16. [History](#history)
+17. [Changelog](#changelog)
 
 ## Roadmap at a glance
 
@@ -46,12 +47,12 @@ changes an item's state. In short:
   ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); safe
   renderer switching in a game; faster true-colour particles and HUD, and no
   more sprites hidden behind translucent edges (PRs #14, #15); optional
-  AI-upscaled textures and a 16:9 console background (OpenGL, PR #6).
-* **In progress:** Vulkan renderer (PR #13); uncapped frame rate with one
+  AI-upscaled textures and a 16:9 console background (OpenGL, PR #6); a
+  Vulkan renderer that looks the same as OpenGL (PR #13).
+* **In progress:** uncapped frame rate with one
   vsync setting and an fps counter (PR #8);
   full settings menus.
-* **Planned, in order:** rendering first (Vulkan renderer, Pascal-compatible;
-  water reflections in every renderer; a SIMD pass on the software renderer),
+* **Planned, in order:** rendering first (water reflections in every renderer; a SIMD pass on the software renderer),
   then multiplayer (mod installer, invite links, server browser, Discord Rich
   Presence, bots), controller support with no extra aim assist, first-run
   setup, quality of life (uncapped framerate, quicksave slots, subtitles,
@@ -142,7 +143,7 @@ tree but are no longer built.
 | `sdl/snd_sdl.c` | sound output |
 | `sdl/rw_sdl.c` | software renderer window and present path |
 | `sdl/glimp_sdl.c`, `sdl/qgl_sdl.c` | OpenGL window, context and function pointers |
-| `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)) |
+| `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
 * **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
@@ -343,6 +344,64 @@ With UI scaling (e.g. 3x at 1440p) that left 6 and 10 pixel strips at the
 screen edges with no 3D view in every renderer. A full-size view is now
 snapped to the real screen edges, keeping the vertical FOV.
 
+## Vulkan renderer
+
+Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
+
+* New renderer `ref_vk` next to `ref_soft` and `ref_gl`: pick **Vulkan** under
+  Video > driver, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GeForce 600
+  and newer, Radeon HD 7000 and newer, recent Intel); without one the game
+  falls back to OpenGL.
+* It draws with ref_gl's own scene code (the ref_gl sources built a second
+  time with `REF_VK`), so it looks the same as OpenGL and has everything
+  OpenGL has: the sharp integer UI scaling, smooth and true-colour
+  cinematics and the same `gl_*` settings. Underneath, `ref_vk/qgl_vk.c`
+  turns those OpenGL 1.1 calls into Vulkan draws, and `ref_vk/vk_backend.c`
+  does the Vulkan work: swapchain, two frames in flight, a pipeline cache,
+  texture uploads ahead of each frame's draws, and batching of draws with
+  the same state into one indexed draw.
+* The frame is drawn into an offscreen image that is copied to the window,
+  so it keeps its contents between frames like the old GL back buffer,
+  screenshots read it directly, and the water reflections that come next can
+  render into other targets mid-frame.
+* On Mesa's software Vulkan driver, with the game data, the world, lightmaps,
+  models and HUD come out pixel-identical to OpenGL (within 1 of 255) on
+  base1, jail1, power1, city1, fact1 and mine1, including sky, rockets,
+  explosions, particles, screen blends, the menus and the scaled console. The
+  validation layer reports no errors. On the owner's GTX 1080 Ti (Windows,
+  NVIDIA driver, Vulkan 1.3) it loads, runs and looks the same as OpenGL.
+  Not yet checked: classic `.cin` cinematics (the test data has none).
+* `gl_swapinterval` works as in OpenGL: 1 is vsync (FIFO), 0 is uncapped
+  (IMMEDIATE, or MAILBOX with a spare image if the driver has no
+  IMMEDIATE). The first 1080 Ti test used MAILBOX and was held to exactly
+  twice the refresh rate (120 fps in timedemo against 903 for OpenGL).
+* New cvars: `vk_validation 1` turns on the Khronos validation layer (needs
+  the Vulkan SDK) and prints its messages to the console; `vk_device N`
+  picks a GPU by its number in the console list (-1, the default, prefers a
+  discrete GPU); `vk_speeds 1` prints, every 200 frames, the average frame
+  time split into GPU wait, swapchain wait, recording, submit, present,
+  frame-slot setup and time outside the renderer, plus draws, batches, new
+  images and upload size per frame.
+* While the window is minimized the swapchain is left alone. It used to be
+  recreated every frame after waiting for the GPU, which cost about 3 ms a
+  frame (the minimized 1080 Ti timedemos ran at 260 fps against 610 for
+  OpenGL because of it).
+* Speed on the owner's GTX 1080 Ti (timedemo demo1, `gl_swapinterval 0`,
+  windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
+  (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
+  ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+* The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
+  work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
+  through the same `gl_image.c`, and the options are on the same video menu
+  page.
+* Fix (OpenGL and Vulkan): `vid_fullscreen 0` at startup came up as
+  exclusive fullscreen, because the "no display mode changes on this
+  driver" check ran before the driver was known and flipped 0 to 1. Only
+  exclusive fullscreen (1) is checked now.
+* The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
+  run time through SDL, so no SDK is needed to build. Shaders are in
+  `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
+
 ## Cinematics
 
 ### Classic videos
@@ -486,8 +545,12 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
-| `r_upscaled` | 0 | OpenGL: 1 = AI-upscaled world textures, skins, sprites, skies |
-| `r_upscaled_pics` | 0 | OpenGL: 1 = AI-upscaled menu, HUD and console pics |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
+| `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
+| `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
+| `vk_validation` | 0 | Vulkan: Khronos validation layer, needs the Vulkan SDK (not saved) |
+| `vk_speeds` | 0 | Vulkan: frame timing breakdown every 200 frames (not saved) |
 | `s_khz` | 11 | 44 and 48 now work |
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
@@ -500,60 +563,6 @@ Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list 
 
 These are not on `main` yet. Each pull request updates this file and
 [ROADMAP.md](ROADMAP.md) when it merges.
-
-### PR #13: Vulkan renderer
-
-[PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)
-
-* New renderer `ref_vk` next to `ref_soft` and `ref_gl`: pick **Vulkan** under
-  Video > driver, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GeForce 600
-  and newer, Radeon HD 7000 and newer, recent Intel); without one the game
-  falls back to OpenGL.
-* It draws with ref_gl's own scene code (the ref_gl sources built a second
-  time with `REF_VK`), so it looks the same as OpenGL and has everything
-  OpenGL has: the sharp integer UI scaling, smooth and true-colour
-  cinematics and the same `gl_*` settings. Underneath, `ref_vk/qgl_vk.c`
-  turns those OpenGL 1.1 calls into Vulkan draws, and `ref_vk/vk_backend.c`
-  does the Vulkan work: swapchain, two frames in flight, a pipeline cache,
-  texture uploads ahead of each frame's draws, and batching of draws with
-  the same state into one indexed draw.
-* The frame is drawn into an offscreen image that is copied to the window,
-  so it keeps its contents between frames like the old GL back buffer,
-  screenshots read it directly, and the water reflections that come next can
-  render into other targets mid-frame.
-* On Mesa's software Vulkan driver, with the game data, the world, lightmaps,
-  models and HUD come out pixel-identical to OpenGL (within 1 of 255) on
-  base1, jail1, power1, city1, fact1 and mine1, including sky, rockets,
-  explosions, particles, screen blends, the menus and the scaled console. The
-  validation layer reports no errors. On the owner's GTX 1080 Ti (Windows,
-  NVIDIA driver, Vulkan 1.3) it loads, runs and looks the same as OpenGL.
-  Not yet checked: classic `.cin` cinematics (the test data has none).
-* `gl_swapinterval` works as in OpenGL: 1 is vsync (FIFO), 0 is uncapped
-  (IMMEDIATE, or MAILBOX with a spare image if the driver has no
-  IMMEDIATE). The first 1080 Ti test used MAILBOX and was held to exactly
-  twice the refresh rate (120 fps in timedemo against 903 for OpenGL).
-* New cvars: `vk_validation 1` turns on the Khronos validation layer (needs
-  the Vulkan SDK) and prints its messages to the console; `vk_device N`
-  picks a GPU by its number in the console list (-1, the default, prefers a
-  discrete GPU); `vk_speeds 1` prints, every 200 frames, the average frame
-  time split into GPU wait, swapchain wait, recording, submit, present,
-  frame-slot setup and time outside the renderer, plus draws, batches, new
-  images and upload size per frame.
-* While the window is minimized the swapchain is left alone. It used to be
-  recreated every frame after waiting for the GPU, which cost about 3 ms a
-  frame (the minimized 1080 Ti timedemos ran at 260 fps against 610 for
-  OpenGL because of it).
-* The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
-  work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
-  through the same `gl_image.c`, and the options are on the same video menu
-  page.
-* Fix (OpenGL and Vulkan): `vid_fullscreen 0` at startup came up as
-  exclusive fullscreen, because the "no display mode changes on this
-  driver" check ran before the driver was known and flipped 0 to 1. Only
-  exclusive fullscreen (1) is checked now.
-* The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
-  run time through SDL, so no SDK is needed to build. Shaders are in
-  `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
 
 ### PR #8: uncapped frame rate
 
@@ -618,7 +627,7 @@ they were re-authored in UTC with the same content.)
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
   - `pending` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is merged
-  - `pending` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
+  - `b593e8f` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
   - `0d35188` isnotnullable (Opus 5.5): Merge main into vulkan-renderer
   - `d25d5f5` isnotnullable (Opus 5.5): ref_vk: don't recreate the swapchain every frame while minimized
   - `a5a8a34` isnotnullable (Opus 5.5): ref_vk: vk_speeds timing; fix vid_fullscreen 0 at startup

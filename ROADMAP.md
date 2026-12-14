@@ -38,14 +38,14 @@ Ground rules for everything below:
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
 - AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22))
+- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) | Draft; matches OpenGL on six maps with the real game data and runs on the owner's GTX 1080 Ti; next, its uncapped frame rate against OpenGL |
 | Uncapped frame rate (`vid_maxfps`, moves still at id's rate), one `vid_vsync` setting, fps counter | [PR #8](https://github.com/isnotnullable/quake2-modern/pull/8) | In review |
-| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL (`ref_shared/r_upscaled.h`); Vulkan gets them with [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13) |
+| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides |
 | Full settings menus | not started | Next |
 | Software true colour: glass shows what's behind it like GL (base1 window panel was too opaque) | [PR #23](https://github.com/isnotnullable/quake2-modern/pull/23) | Fix in review |
@@ -103,12 +103,13 @@ The charts are drawn by `scripts/fps_bars.py` and `scripts/fps_chart.py`.
 
 All rendering work comes first, then the other features.
 
-1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs (in
-   progress, see above).
+1. ~~**Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs~~
+   (done, [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
-   one shared description of the reflection (water plane, mirrored view, clip
-   plane) at the refdef level, so each renderer draws the mirrored view its
-   own way and blends it into its water surfaces.
+   one shared description in `ref_shared/r_reflect.h` (the water plane chosen
+   each frame, the mirrored view and its clip plane), with OpenGL and software
+   by the renderer work and Vulkan matching it; `r_reflect` stays off until
+   all three match.
 3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, NEON on ARM Macs), keeping the plain C path as the
    reference.
