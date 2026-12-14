@@ -163,6 +163,20 @@ All rendering work comes first, then the other features.
 
 ## Backlog (not soon)
 
+- **Stretch goal: native-resolution generative upscale of the cinematics**
+  (1440p/4K), beyond today's AI-upscaled videos. Made locally like them, and
+  never stored here.
+  - The original frames are the structure anchor (img2img or ControlNet at
+    low strength), so composition, motion and timing stay id's.
+  - Style references only from copyright-safe sources: the engine's own
+    renders of the player's game data, NASA public-domain imagery (space,
+    planets, launch hardware), CC0 libraries (Poly Haven, ambientCG), and the
+    owner's own photos.
+  - Not used as references: the remaster's HD videos, other games, films,
+    fan art, or any image whose licence isn't clear.
+  - The generative model's own licence and training data are checked too.
+  - Off in "Pure Q2", and the classic and current AI videos stay selectable.
+
 - **64-bit Windows build with a 32-bit mod compatibility layer.** Run legacy
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
