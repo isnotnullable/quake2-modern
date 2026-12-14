@@ -28,52 +28,11 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
-| Full settings menus | not started | Next |
-
-## Software renderer performance
-
-![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
-
-All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
-
-| Build | What changed | Filter on | Filter off |
-|---|---|---|---|
-| v8 | bug fixes, single-threaded | 40.7 | 52.7 |
-| v9 | true-colour world, single-threaded | 15.1 | 52.9 |
-| v11 | multithreaded world and surface cache | 49.1 | 77.7 |
-| v15 | multithreaded models, CPU topology | 58.0 | 88.5 |
-| v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
-
-| CPU setup (v17) | Filter on | Filter off |
-|---|---|---|
-| 8 cores, 8 threads | 43.3 | 87.9 |
-| 8 cores, 16 threads (one die) | 49.2 | 93.5 |
-| 32 cores, 64 threads (auto) | 52.9 | 86.2 |
-
-### By core count (v17)
-
-![Software renderer fps by thread count, 1440p and 1080p](docs/fps-by-threads.svg)
-
-One render thread per physical core, pinned (`sw_threadaffinity 4`); raw numbers in [docs/fps-sweep-v17.csv](docs/fps-sweep-v17.csv).
-
-| Threads | 1440p filter on | 1440p filter off | 1080p filter on | 1080p filter off |
-|---|---|---|---|---|
-| 1 | 13.6 | 52.3 | 21.9 | 81.0 |
-| 2 | 17.9 | 50.7 | 31.5 | 78.5 |
-| 4 | 29.5 | 80.8 | 50.9 | 116.4 |
-| 6 | 35.9 | 86.3 | 56.4 | 104.7 |
-| 8 | 43.9 | 77.5 | 66.6 | 107.3 |
-| 12 | 47.1 | 84.6 | 70.4 | 117.9 |
-| 16 | 50.3 | 85.7 | 73.8 | 113.2 |
-| 24 | 52.7 | 83.7 | 74.2 | 113.3 |
-| 32 | 52.8 | 84.1 | 74.4 | 111.2 |
-
-- With the filter on, speed keeps rising up to about 16 to 24 cores, so an 8-core CPU gets about 80% of the 32-core result.
-- With the filter off, 4 to 6 cores are enough. Past that, the single-threaded part of the frame (edge sorting, model setup, the game) is the limit.
-- Unpinned with SMT (`sw_threadaffinity 1`, 32 threads on 64 logical CPUs) was a little faster: 54.1 and 91.1 fps at 1440p.
-
-The chart is drawn by `scripts/fps_chart.py`. It will be re-measured with v18, which removes per-band overhead and pins the main thread to the fastest core.
+| SDL3 platform layer (Windows, macOS, Linux), 64-bit software renderer fixes, Windows/macOS CI | [PR #2](https://github.com/isnotnullable/quake2-modern/pull/2) | In review |
+| HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
+| Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | Draft, being tested on the owner's PC; merges after #2 and #1 |
+| Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
+| Full settings menus | not started | Next after sound device |
 
 ## Planned, in this order
 
