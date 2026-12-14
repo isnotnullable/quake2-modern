@@ -8,7 +8,8 @@ no upscaled version, the game uses the original pixel-sharp textures.
 Pipeline: `q2texprep export` unpacks every wall texture (`.wal`), model and player skin,
 sprite frame and sky from the pak files as a PNG (wall textures get a wrapped border so they
 still tile without seams), Real-ESRGAN `realesrgan-x4plus` upscales them 4x, and
-`q2texprep finish` crops the border, puts back the original transparency (so cut-outs stay
+`q2texprep finish` crops the border, matches each texture's average colour to the original (Real-ESRGAN
+comes out 10-15% darker), puts back the original transparency (so cut-outs stay
 crisp) and writes `<mod>/upscaled/<original path>.png`, e.g.
 `baseq2/upscaled/textures/e1u1/floor1_1.png`. The engine keeps each texture's original size
 for texture coordinates and the HUD layout, so only the sharpness changes.

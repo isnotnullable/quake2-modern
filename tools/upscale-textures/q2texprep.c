@@ -566,6 +566,7 @@ static int Finish (const char *workdir, const char *outdir)
 	while (fgets (line, sizeof(line), manifest))
 	{
 		int		uw, uh, comp, k, x, y, ow, oh;
+		double	gain[3];
 		byte	*up, *orig, *final;
 		entry_t	*e;
 
@@ -600,14 +601,52 @@ static int Finish (const char *workdir, const char *outdir)
 			continue;
 		}
 
+		/*
+		Real-ESRGAN comes out a little darker than its input (10-15%,
+		more in channels with little in them), so scale each channel to
+		keep the original's mean over the opaque pixels.
+		*/
+		{
+			double	osum[3] = {0, 0, 0}, usum[3] = {0, 0, 0};
+			int		c;
+
+			for (y = 0 ; y < h*SCALE ; y++)
+				for (x = 0 ; x < w*SCALE ; x++)
+				{
+					byte	*o = orig + ((y / SCALE) * w + x / SCALE) * 4;
+					byte	*s = up + ((y + pad*SCALE) * uw + x + pad*SCALE) * 3;
+
+					if (!o[3])
+						continue;
+					for (c = 0 ; c < 3 ; c++)
+					{
+						osum[c] += o[c];
+						usum[c] += s[c];
+					}
+				}
+			for (c = 0 ; c < 3 ; c++)
+			{
+				gain[c] = usum[c] > 0 ? osum[c] / usum[c] : 1.0;
+				if (gain[c] < 0.5)
+					gain[c] = 0.5;
+				if (gain[c] > 2.0)
+					gain[c] = 2.0;
+			}
+		}
+
 		final = malloc (w*SCALE * h*SCALE * 4);
 		for (y = 0 ; y < h*SCALE ; y++)
 			for (x = 0 ; x < w*SCALE ; x++)
 			{
 				byte	*s = up + ((y + pad*SCALE) * uw + x + pad*SCALE) * 3;
 				byte	*d = final + (y * w*SCALE + x) * 4;
+				int		c;
 
-				d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+				for (c = 0 ; c < 3 ; c++)
+				{
+					int		v = (int)(s[c] * gain[c] + 0.5);
+					d[c] = v > 255 ? 255 : v;
+				}
 				// cut-outs stay as crisp as the original's
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}

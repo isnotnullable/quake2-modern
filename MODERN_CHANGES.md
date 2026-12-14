@@ -297,7 +297,7 @@ original. The replacements are made on your own PC from your own pak files only,
 with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
 with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
 stored in this repository. Tiling textures get a wrapped border while being
-upscaled so they stay seamless, and cut-outs keep the original's crisp
+upscaled so they stay seamless, each keeps the original's average colour, and cut-outs keep the original's crisp
 transparency. The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
@@ -456,7 +456,8 @@ they were re-authored in UTC with the same content.)
   Optional AI-upscaled textures: two OpenGL video menu options (world
   graphics; menu and HUD art), off by default, using replacements made locally
   from the original paks with `tools/upscale-textures`.
-  - `pending` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
+  - `pending` isnotnullable (Opus 5.5): q2texprep: keep each texture's average colour
+  - `6ab14c0` isnotnullable (Opus 5.5): AI-upscaled textures: two video menu options and the upscale tool
 - **`fd9fff4`** · 2026-12-14 20:55 · isnotnullable (Opus 5.5)
   History rewritten so the six PR merges made through GitHub are stamped in
   UTC and authored isnotnullable (Opus 5.5); code unchanged. Changelog
