@@ -17,7 +17,7 @@ See the GNU General Public License for more details.
 **
 ** The OpenGL 1.1 calls ref_gl's scene code makes, implemented on the
 ** Vulkan back end.  Only the calls and the state that code uses are here:
-** texture units (two, SGIS multitexture), texture environment, blending,
+** texture units (two, ARB multitexture), texture environment, blending,
 ** alpha test, depth test/mask/func/range, culling, polygon mode, scissor,
 ** viewport, the modelview and projection matrix stacks, Begin/End
 ** primitives and the vertex arrays of the alias model path.
@@ -441,7 +441,7 @@ static void APIENTRY vk_TexCoord2f( GLfloat s, GLfloat t )
 
 static void APIENTRY vk_MTexCoord2fSGIS( GLenum target, GLfloat s, GLfloat t )
 {
-	int unit = target == GL_TEXTURE1_SGIS ? 1 : 0;
+	int unit = ( target == GL_TEXTURE1_SGIS || target == GL_TEXTURE1_ARB ) ? 1 : 0;
 
 	gs.st[unit][0] = s;
 	gs.st[unit][1] = t;
@@ -807,7 +807,7 @@ static const GLubyte * APIENTRY vk_GetString( GLenum name )
 	case GL_VENDOR:		return ( const GLubyte * ) "Vulkan";
 	case GL_RENDERER:	return ( const GLubyte * ) VKB_DeviceName();
 	case GL_VERSION:	return ( const GLubyte * ) VKB_VersionString();
-	case GL_EXTENSIONS:	return ( const GLubyte * ) "GL_SGIS_multitexture GL_EXT_compiled_vertex_array";
+	case GL_EXTENSIONS:	return ( const GLubyte * ) "GL_ARB_multitexture GL_EXT_compiled_vertex_array";
 	}
 	return ( const GLubyte * ) "";
 }
@@ -816,7 +816,12 @@ static const GLubyte * APIENTRY vk_GetString( GLenum name )
 
 static void APIENTRY vk_SelectTextureSGIS( GLenum target )
 {
-	gs.activetmu = target == GL_TEXTURE1_SGIS ? 1 : 0;
+	gs.activetmu = ( target == GL_TEXTURE1_SGIS || target == GL_TEXTURE1_ARB ) ? 1 : 0;
+}
+
+static void APIENTRY vk_ClientActiveTextureARB( GLenum target )
+{
+	// texture coordinates come from vk_MTexCoord2fSGIS by unit
 }
 
 static void APIENTRY vk_BindTexture( GLenum target, GLuint texture )
@@ -999,6 +1004,8 @@ void ( APIENTRY * qglPointParameterfvEXT)( GLenum param, const GLfloat *value );
 void ( APIENTRY * qglColorTableEXT)( int, int, int, int, int, const void * );
 void ( APIENTRY * qglMTexCoord2fSGIS)( GLenum, GLfloat, GLfloat );
 void ( APIENTRY * qglSelectTextureSGIS)( GLenum );
+void ( APIENTRY * qglActiveTextureARB)( GLenum );
+void ( APIENTRY * qglClientActiveTextureARB)( GLenum );
 
 static void ResetState( void )
 {
@@ -1094,6 +1101,8 @@ qboolean QGL_Init( const char *dllname )
 	qglColorTableEXT = NULL;
 	qglMTexCoord2fSGIS = NULL;
 	qglSelectTextureSGIS = NULL;
+	qglActiveTextureARB = NULL;
+	qglClientActiveTextureARB = NULL;
 	return true;
 }
 
@@ -1108,10 +1117,12 @@ void QGL_Shutdown( void )
 
 void *GLimp_GetProcAddress( const char *name )
 {
-	if ( !strcmp( name, "glMTexCoord2fSGIS" ) )
+	if ( !strcmp( name, "glMTexCoord2fSGIS" ) || !strcmp( name, "glMultiTexCoord2fARB" ) )
 		return ( void * ) vk_MTexCoord2fSGIS;
-	if ( !strcmp( name, "glSelectTextureSGIS" ) )
+	if ( !strcmp( name, "glSelectTextureSGIS" ) || !strcmp( name, "glActiveTextureARB" ) )
 		return ( void * ) vk_SelectTextureSGIS;
+	if ( !strcmp( name, "glClientActiveTextureARB" ) )
+		return ( void * ) vk_ClientActiveTextureARB;
 	if ( !strcmp( name, "glLockArraysEXT" ) )
 		return ( void * ) vk_LockArraysEXT;
 	if ( !strcmp( name, "glUnlockArraysEXT" ) )

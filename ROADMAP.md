@@ -21,15 +21,16 @@ Ground rules for everything below:
 - Public source repository
 - SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); macOS builds are not run yet because GitHub has given the CI job no Mac runner
 - Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
+- Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
+- Base version brought up to id's final 3.21 (all portable 3.20/3.21 fixes); version shows `3.21 modern r<N> <hash>` ([PR #7](https://github.com/isnotnullable/quake2-modern/pull/7))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
 | Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
-| Sound output device selection; quit screen accepts Enter | [PR #4](https://github.com/isnotnullable/quake2-modern/pull/4) | In review |
 | Vulkan renderer (`ref_vk`, Vulkan 1.1, Pascal-era GPUs and newer): OpenGL's scene code on a Vulkan back end, same look and features as OpenGL | [PR #10](https://github.com/isnotnullable/quake2-modern/pull/10) | In review; tested on a software Vulkan driver, to be tested on the owner's GTX 1080 Ti |
-| Full settings menus | not started | After the rendering work below |
+| Full settings menus | not started | Next |
 
 ## Software renderer performance
 
@@ -81,13 +82,13 @@ All rendering work comes first, then the other features.
 
 1. **Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs (in
    progress, see above).
-2. **Modern water reflections in every renderer** (software, OpenGL, Vulkan):
+2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
    one shared description of the reflection (water plane, mirrored view,
    clip plane) at the refdef level, so each renderer draws the mirrored view
-   its own way and blends it into its water surfaces. Optional, classic water
-   stays the default.
-3. **SIMD intrinsics pass on the software renderer** (SSE/AVX2 on x86, NEON
-   on ARM Macs), keeping the plain C path as the reference.
+   its own way and blends it into its water surfaces.
+3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
+   runtime detection, NEON on ARM Macs), keeping the plain C path as the
+   reference.
 4. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -108,5 +109,4 @@ All rendering work comes first, then the other features.
 
 ## Backlog (not soon)
 
-Nothing at the moment: water reflections and the SIMD pass moved up into
-the plan.
+Nothing right now: water reflections and the intrinsics pass moved into the plan above.
