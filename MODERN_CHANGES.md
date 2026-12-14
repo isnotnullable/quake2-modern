@@ -183,13 +183,27 @@ texture at a sub-texel offset from a 2x2 screen pattern. Up close, hard texel ed
 turn into a fine dither. It is off by default, and in the benchmark it roughly
 doubles the cost of world texturing (about +2 ms at 1080p).
 
-### HD cinematics (not done; needs a decision)
-The Steam 2023 remaster ships HD Ogg Theora versions of every cinematic in
-`rerelease\baseq2\video\*.ogv` (ntro.ogv is 210 MB). This engine could play them
-if it gained a Theora/Vorbis decoder (libogg, libtheora and libvorbis, all
-BSD-licensed). The player would look for `video/<name>.ogv` before `<name>.cin`, and
-the files could be copied or pointed at, never modified. That is a bigger change
-(new libraries and a new video path), so it waits for your go-ahead.
+### HD and AI-upscaled cinematics
+Options > cinematics picks which version of each cinematic plays (`cin_mode`):
+
+* **classic** (0, default): the original 320x240 14 fps `.cin` files, as before.
+* **HD remaster** (1): the 2023 remaster's 1080p Ogg Theora videos, played straight
+  from your own Steam install (`rerelease\baseq2\video\*.ogv`, found through the
+  registry and Steam's library list; set `cin_hdpath` to the folder to override), or
+  from `baseq2\video\hd\<name>.ogv`. Nothing is copied or changed.
+* **AI upscaled** (2): `baseq2\video\ai\<name>.ogv`, made only from the original
+  `.cin` files with `tools/upscale-cinematics` (Real-ESRGAN plus RIFE frame
+  interpolation). These are generated locally and are never part of this repository.
+
+If the chosen version is missing (the id logo has no HD version, for example) the
+classic `.cin` plays. HD/AI videos keep their own aspect (16:9 for the remaster),
+are drawn in true colour by both renderers (the software renderer presents them
+through the same true-colour path as the classic cinematics, and maps them to the
+game palette for screenshots), and their audio is resampled for the mixer, which is
+switched to 44 kHz while they play.
+
+The decoders are Xiph's libogg, libtheora and libvorbis (BSD licensed, GPL
+compatible), decoder parts only, in `third_party/` with their licences.
 
 ## v6: sound after cinematics
 

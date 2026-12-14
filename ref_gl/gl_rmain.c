@@ -1650,6 +1650,7 @@ refexport_t GetRefAPI (refimport_t rimp )
 
 	re.DrawStretchRaw = Draw_StretchRaw;
 	re.DrawCinematic = Draw_Cinematic;
+	re.DrawCinematicRGBA = Draw_CinematicRGBA;
 	re.DrawCharScaled = Draw_CharScaled;
 	re.DrawPicScaled = Draw_PicScaled;
 
