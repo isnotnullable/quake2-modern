@@ -493,6 +493,7 @@ they were re-authored in UTC with the same content.)
   view; rendering is multithreaded and CPU-topology-aware, with the main thread
   on the fastest core; built-in profiler. timedemo demo1 at 1440p on a 2990WX:
   123 fps with the filter off (52.7 before) and 66 fps with it on.
+  - `27f257c` isnotnullable (Opus 5.5): Docs: rewrite the software renderer texture filter and threading notes
   - `31344b0` isnotnullable (Opus 5.5): Roadmap: v18/v20 fps and the v18 core-count sweep
   - `df1a3c4` isnotnullable (Opus 5.5): ref_soft: fix crash on polygons whose right edge clamps to no rows
   - `7cd9ec0` isnotnullable (Opus 5.5): ref_soft: view blend on the 3D view only; keyed texels in translucent models
