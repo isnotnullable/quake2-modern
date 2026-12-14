@@ -529,6 +529,9 @@ void D_DrawZSpans_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
 extern int	r_numthreads;
 void R_ThreadsFrame (void);
 void R_ThreadsShutdown (void);
+void R_FlushAliasJobs (void);
+void R_Profile_f (void);
+void R_ProfileShutdown (void);
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg);
 
 // r_edge.c: deferred, multithreaded solid surfaces

@@ -423,6 +423,16 @@ void R_ThreadsFrame (void)
 #endif
 }
 
+#ifdef _WIN32
+int RT_GetThreadHandles (HANDLE *out, int max)
+{
+	int i;
+	for (i=0 ; i<rt_workers && i<max ; i++)
+		out[i] = rt_handles[i];
+	return i;
+}
+#endif
+
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg)
 {
 	int i;

@@ -39,6 +39,7 @@ extern void	R_ClipAndDrawPoly( float alpha, qboolean isturbulent, qboolean textu
 */
 void R_DrawSprite (void)
 {
+	R_FlushAliasJobs ();
 	vec5_t		*pverts;
 	vec3_t		left, up, right, down;
 	dsprite_t	*s_psprite;

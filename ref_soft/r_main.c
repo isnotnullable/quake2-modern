@@ -278,6 +278,7 @@ void R_Register (void)
 
 	ri.Cmd_AddCommand ("modellist", Mod_Modellist_f);
 	ri.Cmd_AddCommand( "screenshot", R_ScreenShot_f );
+	ri.Cmd_AddCommand( "sw_profile", R_Profile_f );
 	ri.Cmd_AddCommand( "imagelist", R_ImageList_f );
 
 	sw_mode->modified = true; // force us to do mode specific stuff later
@@ -291,6 +292,7 @@ void R_Register (void)
 void R_UnRegister (void)
 {
 	ri.Cmd_RemoveCommand( "screenshot" );
+	ri.Cmd_RemoveCommand( "sw_profile" );
 	ri.Cmd_RemoveCommand ("modellist");
 	ri.Cmd_RemoveCommand( "imagelist" );
 }
@@ -347,6 +349,7 @@ R_Shutdown
 */
 void R_Shutdown (void)
 {
+	R_ProfileShutdown ();
 	R_TC_Shutdown ();
 	R_ThreadsShutdown ();
 
@@ -514,6 +517,7 @@ void R_MarkLeaves (void)
 */
 void R_DrawNullModel( void )
 {
+	R_FlushAliasJobs ();
 }
 
 /*
@@ -1032,6 +1036,7 @@ void R_RenderFrame (refdef_t *fd)
 	}
 
 	R_DrawEntitiesOnList ();
+	R_FlushAliasJobs ();
 
 	if (r_dspeeds->value)
 	{
@@ -1264,6 +1269,7 @@ void Draw_BuildGammaTable (void)
 */
 void R_DrawBeam( entity_t *e )
 {
+	R_FlushAliasJobs ();
 #define NUM_BEAM_SEGS 6
 
 	int	i;

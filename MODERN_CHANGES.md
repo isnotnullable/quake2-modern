@@ -412,7 +412,16 @@ elsewhere).
 - Surface caches: lighting is computed serially (it reads shared state), and
   the texel work (8-bit and 32-bit planes) is queued and filled in parallel,
   one surface per job, before the queued spans are drawn.
-- Still serial: edge sorting, models and particles.
+- Opaque alias models (the bulk of model drawing, and the true-colour skin
+  filter) are queued per triangle with their rasterizer state and replayed
+  on all threads by screen-row bands, in the original order, so the
+  z-buffer sees the same order of writes per pixel. Translucent models,
+  sprites, beams and particles flush the queue first.
+- Still serial: edge sorting, triangle setup, particles.
+- `sw_profile [seconds]` is a built-in sampling profiler that needs no admin
+  rights. It samples the main and render threads about every 1 ms and
+  writes <gamedir>/swprof.txt (module bases plus an address histogram), which
+  is symbolized offline against the same binaries.
 - CPU topology (`sw_threadaffinity`, Windows 10+): the pool reads cores,
   last-level cache (CCX/CCD), NUMA node and efficiency class per logical CPU
   from GetSystemCpuSetInformation, and L3 sizes from

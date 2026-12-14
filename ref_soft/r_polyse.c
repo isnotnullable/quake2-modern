@@ -744,6 +744,7 @@ Random fizzle fade rasterizer
 */
 void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -819,6 +820,7 @@ R_PolysetDrawSpans8
 */
 void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -883,6 +885,7 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	int		lzi;
@@ -927,6 +930,7 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	byte	*lptex;
@@ -992,6 +996,7 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 {
+	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
 	int		lzi;
@@ -1035,23 +1040,53 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 }
 
 #if !id386
-void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+/*
+================
+Opaque alias spans, deferred and multithreaded
+
+Every call queues the triangle's span packages together with the state the
+drawer needs (aliasspanstate_t).  R_FlushAliasJobs replays the queue in
+order on all threads, each drawing only the scanlines in its band, so the
+z-buffer test sees exactly the same order of writes per pixel as before.
+Any other kind of drawing (translucent models, sprites, beams, particles)
+flushes the queue first.
+================
+*/
+typedef struct
+{
+	int				aspancount, errorterm, erroradjustup, erroradjustdown;
+	int				countextrastep, ubasestep;
+	int				zistepx, lstepx, ststepxwhole, sstepxfrac, tstepxfrac;
+	int				skinwidth, skinlast;
+	int				irmode;
+	const byte		*skin8;
+	const unsigned	*skin32;
+	int				first;		// index of its first span package
+	int				row0;		// screen row of the first package
+} aliasspanstate_t;
+
+static aliasspanstate_t	*aliasjobs;
+static int				num_aliasjobs, max_aliasjobs;
+static spanpackage_t	*aliaspkgs;
+static int				num_aliaspkgs, max_aliaspkgs;
+
+static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpackage, int v0, int v1)
 {
 	int		lcount;
-	// hoisted out of the per-pixel loop: the IR goggles test used to be
-	// evaluated for every pixel, and the colormap pointer and step values
-	// were re-read from globals after every store
 	const byte	*colormap = (const byte *)vid.colormap;
-	const int	irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
-	const int	zistepx = r_zistepx, lstepx = r_lstepx;
-	const int	ststepxwhole = a_ststepxwhole;
-	const int	sstepxfrac = a_sstepxfrac, tstepxfrac = a_tstepxfrac;
-	const int	skinwidth = r_affinetridesc.skinwidth;
-	// true-colour path (sw_texfilter 1): bilinear skin * smooth light
-	const unsigned	*skin32 = (r_tc_frame && !irmode) ? r_aliasskin32 : NULL;
-	const byte		*skin8 = (const byte *)r_affinetridesc.pskin;
-	const int		skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	const int	irmode = st->irmode;
+	const int	zistepx = st->zistepx, lstepx = st->lstepx;
+	const int	ststepxwhole = st->ststepxwhole;
+	const int	sstepxfrac = st->sstepxfrac, tstepxfrac = st->tstepxfrac;
+	const int	skinwidth = st->skinwidth;
+	const unsigned	*skin32 = st->skin32;
+	const byte		*skin8 = st->skin8;
+	const int		skinlast = st->skinlast;
 	const unsigned	tag = tc_tag << 24;
+	int			d_aspancount = st->aspancount, errorterm = st->errorterm;
+	const int	erroradjustup = st->erroradjustup, erroradjustdown = st->erroradjustdown;
+	const int	d_countextrastep = st->countextrastep, ubasestep = st->ubasestep;
+	int			row = st->row0;
 
 	do
 	{
@@ -1068,7 +1103,7 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 			d_aspancount += ubasestep;
 		}
 
-		if (lcount)
+		if (lcount && row >= v0 && row < v1)
 		{
 			int		lsfrac, ltfrac;
 			byte	*lpdest;
@@ -1149,7 +1184,79 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 		}
 
 		pspanpackage++;
+		row++;
 	} while (pspanpackage->count != -999999);
+}
+
+static void R_AliasBand (int band, void *arg)
+{
+	int nbands = (int)(size_t)arg;
+	int v0 = vid.height * band / nbands;
+	int v1 = vid.height * (band + 1) / nbands;
+	int i;
+
+	for (i=0 ; i<num_aliasjobs ; i++)
+		R_AliasSpans_S (&aliasjobs[i], aliaspkgs + aliasjobs[i].first, v0, v1);
+}
+
+void R_FlushAliasJobs (void)
+{
+	if (!num_aliasjobs)
+		return;
+	R_RunJobs (R_AliasBand, r_numthreads * 4, (void *)(size_t)(r_numthreads * 4));
+	num_aliasjobs = 0;
+	num_aliaspkgs = 0;
+}
+
+void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+{
+	aliasspanstate_t	st;
+	int					n;
+
+	st.aspancount = d_aspancount;
+	st.errorterm = errorterm;
+	st.erroradjustup = erroradjustup;
+	st.erroradjustdown = erroradjustdown;
+	st.countextrastep = d_countextrastep;
+	st.ubasestep = ubasestep;
+	st.zistepx = r_zistepx;
+	st.lstepx = r_lstepx;
+	st.ststepxwhole = a_ststepxwhole;
+	st.sstepxfrac = a_sstepxfrac;
+	st.tstepxfrac = a_tstepxfrac;
+	st.skinwidth = r_affinetridesc.skinwidth;
+	st.skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
+	st.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
+	st.skin8 = (const byte *)r_affinetridesc.pskin;
+	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
+	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
+
+	if (r_numthreads <= 1)
+	{
+		st.first = 0;
+		R_AliasSpans_S (&st, pspanpackage, 0, 0x7FFFFFFF);
+		return;
+	}
+
+	// copy the packages, sentinel included
+	for (n=0 ; pspanpackage[n].count != -999999 ; n++)
+		;
+	n++;
+	if (num_aliaspkgs + n > max_aliaspkgs)
+	{
+		max_aliaspkgs = (num_aliaspkgs + n) * 2;
+		aliaspkgs = realloc (aliaspkgs, max_aliaspkgs * sizeof(*aliaspkgs));
+	}
+	memcpy (aliaspkgs + num_aliaspkgs, pspanpackage, n * sizeof(*aliaspkgs));
+	st.first = num_aliaspkgs;
+	num_aliaspkgs += n;
+
+	if (num_aliasjobs == max_aliasjobs)
+	{
+		max_aliasjobs = max_aliasjobs ? max_aliasjobs * 2 : 4096;
+		aliasjobs = realloc (aliasjobs, max_aliasjobs * sizeof(*aliasjobs));
+	}
+	aliasjobs[num_aliasjobs++] = st;
 }
 #endif
 
