@@ -348,6 +348,7 @@ R_Shutdown
 void R_Shutdown (void)
 {
 	R_TC_Shutdown ();
+	R_ThreadsShutdown ();
 
 	// free z buffer
 	if (d_pzbuffer)
@@ -1118,6 +1119,7 @@ void R_BeginFrame( float camera_separation )
 {
 	extern void Draw_BuildGammaTable( void );
 
+	R_ThreadsFrame ();
 	R_TC_BeginFrame ();
 
 	/*

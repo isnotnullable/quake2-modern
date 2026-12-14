@@ -388,3 +388,19 @@ look. Code: ref_soft/r_tc.c.
   Exclusive DirectDraw and the underwater warp fall back to 8-bit.
 - The surface cache budget rises from 12 to 40 bytes per screen pixel while
   it is on.
+
+## Multithreaded software renderer (sw_threads)
+
+`sw_threads 0` (the default) uses every logical CPU, up to 32. `1` is
+single-threaded. Code: ref_soft/r_thread.c (Win32 threads, pthreads
+elsewhere).
+
+- World surfaces: D_SolidSurf now queues each surface's spans with its
+  gradients (spanparams_t). D_FlushSolidJobs then draws the queue in
+  parallel, each thread taking a band of screen rows. Within one batch every
+  pixel belongs to exactly one span, so no locking is needed. Surface cache
+  blocks used by queued jobs are tagged with the batch, and the cache
+  allocator flushes the queue before it reuses one.
+- Present: the 8-to-32-bit conversion and the true-colour composite run in
+  row bands.
+- Still serial: building surface caches, edge sorting, models and particles.

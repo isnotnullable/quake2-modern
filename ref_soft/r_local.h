@@ -380,6 +380,7 @@ typedef struct surfcache_s
 	float                           mipscale;
 	image_t							*image;
 	int								tcoffset;		// 32-bit plane offset in data, 0 = none
+	int								batch;			// referenced by pending span jobs of this batch
 	byte                            data[4];        // width*height elements
 } surfcache_t;
 
@@ -501,6 +502,37 @@ extern  fixed16_t       bbextents, bbextentt;
 
 void D_DrawSpans16 (espan_t *pspans);
 void D_DrawSpans16_Dither (espan_t *pspans);
+
+// span drawing parameters, so spans can be drawn later / on other threads
+enum { SPAN_PLAIN, SPAN_DITHER, SPAN_TC };
+typedef struct
+{
+	float		sdivzstepu, tdivzstepu, zistepu;
+	float		sdivzstepv, tdivzstepv, zistepv;
+	float		sdivzorigin, tdivzorigin, ziorigin;
+	int			sadjust, tadjust, bbextents, bbextentt;
+	pixel_t		*cacheblock;
+	int			cachewidth;
+	struct surfcache_s *cache;
+	int			mode;
+	espan_t		*spans;
+} spanparams_t;
+
+void D_SpanParamsFromGlobals (spanparams_t *p);
+void D_DrawSpans16_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
+void D_DrawSpans16_Dither_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
+void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
+void D_DrawZSpans_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
+
+// r_thread.c: worker pool (sw_threads)
+extern int	r_numthreads;
+void R_ThreadsFrame (void);
+void R_ThreadsShutdown (void);
+void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg);
+
+// r_edge.c: deferred, multithreaded solid surfaces
+extern int	sc_batch;
+void D_FlushSolidJobs (void);
 
 // r_tc.c: true-colour world surfaces (sw_texfilter 1)
 extern int		sw_tc_supported;

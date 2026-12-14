@@ -311,18 +311,19 @@ D_DrawSpans16_TC
 D_DrawSpans16 plus a bilinear 32-bit pixel into tc_buffer.
 =================
 */
-void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
+void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 {
+	surfcache_t		*cache = p->cache;
 	int				count, spancount;
 	unsigned char	*pbase, *pdest;
 	unsigned		*pbase32, *pdest32;
 	fixed16_t		s, t, snext, tnext, sstep, tstep;
 	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
-	const int		cw = cachewidth;
-	const int		maxs = bbextents, maxt = bbextentt;
-	const int		maxx = bbextents >> 16, maxy = bbextentt >> 16;
-	const int		sadj = sadjust, tadj = tadjust;
+	const int		cw = p->cachewidth;
+	const int		maxs = p->bbextents, maxt = p->bbextentt;
+	const int		maxx = p->bbextents >> 16, maxy = p->bbextentt >> 16;
+	const int		sadj = p->sadjust, tadj = p->tadjust;
 	const unsigned	tag = tc_tag << 24;
 	byte			*viewbuffer = (byte *)d_viewbuffer;
 	const int		screenwidth = r_screenwidth;
@@ -330,16 +331,19 @@ void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
 	sstep = 0;
 	tstep = 0;
 
-	pbase = (unsigned char *)cacheblock;
+	pbase = (unsigned char *)p->cacheblock;
 	pbase32 = (unsigned *)(cache->data + cache->tcoffset);
 
-	sdivz16stepu = d_sdivzstepu * 16;
-	tdivz16stepu = d_tdivzstepu * 16;
-	zi16stepu = d_zistepu * 16;
+	sdivz16stepu = p->sdivzstepu * 16;
+	tdivz16stepu = p->tdivzstepu * 16;
+	zi16stepu = p->zistepu * 16;
 
 	do
 	{
-		int ofs = (screenwidth * pspan->v) + pspan->u;
+		int ofs;
+		if (pspan->v < v0 || pspan->v >= v1)
+			continue;
+		ofs = (screenwidth * pspan->v) + pspan->u;
 		pdest = viewbuffer + ofs;
 		pdest32 = tc_buffer + ofs;
 
@@ -348,9 +352,9 @@ void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
 		du = (float)pspan->u;
 		dv = (float)pspan->v;
 
-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+		sdivz = p->sdivzorigin + dv*p->sdivzstepv + du*p->sdivzstepu;
+		tdivz = p->tdivzorigin + dv*p->tdivzstepv + du*p->tdivzstepu;
+		zi = p->ziorigin + dv*p->zistepv + du*p->zistepu;
 		z = (float)0x10000 / zi;
 
 		s = (int)(sdivz * z) + sadj;
@@ -381,9 +385,9 @@ void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
 			else
 			{
 				spancountminus1 = (float)(spancount - 1);
-				sdivz += d_sdivzstepu * spancountminus1;
-				tdivz += d_tdivzstepu * spancountminus1;
-				zi += d_zistepu * spancountminus1;
+				sdivz += p->sdivzstepu * spancountminus1;
+				tdivz += p->tdivzstepu * spancountminus1;
+				zi += p->zistepu * spancountminus1;
 				z = (float)0x10000 / zi;
 				snext = (int)(sdivz * z) + sadj;
 				if (snext > maxs) snext = maxs; else if (snext < 16) snext = 16;
@@ -513,41 +517,88 @@ no true-colour world this frame and the caller should convert as usual.
 pal32 is the presenter's (gamma-corrected) 0x00RRGGBB palette.
 =================
 */
-qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
+typedef struct
 {
-	int			x, y, w = vid.width, h = vid.height;
-	unsigned	gr[256], gg[256], gb[256];
-	const unsigned tag = tc_tag;
+	unsigned		*dst;
+	int				dstpitch;
+	const unsigned	*pal32;
+	qboolean		tc;
+	unsigned		gr[256], gg[256], gb[256];
+} compose_t;
 
-	if (!r_tc_present || tc_size != w * h)
-		return false;
+static void TC_ComposeBand (int band, void *arg)
+{
+	compose_t		*c = arg;
+	int				w = vid.width;
+	int				y0 = vid.height * band / (r_numthreads * 2);
+	int				y1 = vid.height * (band + 1) / (r_numthreads * 2);
+	const unsigned	tag = tc_tag;
+	const unsigned	*pal = c->pal32;
+	int				x, y;
 
-	for (x=0 ; x<256 ; x++)
+	for (y=y0 ; y<y1 ; y++)
 	{
-		unsigned v = sw_state.gammatable[x];
-		gr[x] = v << 16;
-		gg[x] = v << 8;
-		gb[x] = v;
-	}
+		const byte	*s8 = vid.buffer + y*vid.rowbytes;
+		unsigned	*d = c->dst + y*c->dstpitch;
 
-	for (y=0 ; y<h ; y++)
-	{
-		const byte		*s8 = vid.buffer + y*w;
-		const byte		*w8 = tc_world8 + y*w;
-		const short		*z = d_pzbuffer + y*w;
-		const short		*wz = tc_worldz + y*w;
-		const unsigned	*tc = tc_buffer + y*w;
-		unsigned		*d = dst + y*dstpitch;
-
-		for (x=0 ; x<w ; x++)
+		if (!c->tc)
 		{
-			unsigned c = tc[x];
-			if ((c >> 24) == tag && s8[x] == w8[x] && z[x] == wz[x])
-				d[x] = gr[(c >> 16) & 0xFF] | gg[(c >> 8) & 0xFF] | gb[c & 0xFF];
-			else
-				d[x] = pal32[s8[x]];
+			for (x=0 ; x<w ; x++)
+				d[x] = pal[s8[x]];
+			continue;
+		}
+		else
+		{
+			const byte		*w8 = tc_world8 + y*w;
+			const short		*z = d_pzbuffer + y*w;
+			const short		*wz = tc_worldz + y*w;
+			const unsigned	*tc = tc_buffer + y*w;
+
+			for (x=0 ; x<w ; x++)
+			{
+				unsigned v = tc[x];
+				if ((v >> 24) == tag && s8[x] == w8[x] && z[x] == wz[x])
+					d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
+				else
+					d[x] = pal[s8[x]];
+			}
 		}
 	}
+}
+
+/*
+=================
+R_ComposeFrame32
+
+Turn the finished 8-bit frame into 32 bits, in parallel, compositing the
+true-colour world in when this frame has one.  Returns false only if it
+can't (the caller should then convert by itself).  pal32 is the
+presenter's gamma-corrected 0x00RRGGBB palette.
+=================
+*/
+qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
+{
+	compose_t	c;
+	int			x;
+
+	if (!vid.buffer || vid.rowbytes < vid.width)
+		return false;
+
+	c.dst = dst;
+	c.dstpitch = dstpitch;
+	c.pal32 = pal32;
+	c.tc = r_tc_present && tc_size == vid.width * vid.height && vid.rowbytes == vid.width;
+
+	if (c.tc)
+		for (x=0 ; x<256 ; x++)
+		{
+			unsigned v = sw_state.gammatable[x];
+			c.gr[x] = v << 16;
+			c.gg[x] = v << 8;
+			c.gb[x] = v;
+		}
+
+	R_RunJobs (TC_ComposeBand, r_numthreads * 2, &c);
 	return true;
 }
 
@@ -561,4 +612,12 @@ void R_TC_Shutdown (void)
 	tc_worldz = NULL;
 	tc_size = 0;
 	tc_tables_ok = false;
+}
+
+void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
+{
+	spanparams_t p;
+	D_SpanParamsFromGlobals (&p);
+	p.cache = cache;
+	D_DrawSpans16_TC_P (pspan, &p, 0, 0x7FFFFFFF);
 }

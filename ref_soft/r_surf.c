@@ -276,6 +276,7 @@ void R_InitCaches (void)
 	sc_base->next = NULL;
 	sc_base->owner = NULL;
 	sc_base->size = sc_size;
+	sc_base->batch = 0;
 }
 
 
@@ -301,6 +302,7 @@ void D_FlushCaches (void)
 	sc_base->next = NULL;
 	sc_base->owner = NULL;
 	sc_base->size = sc_size;
+	sc_base->batch = 0;
 }
 
 /*
@@ -336,6 +338,25 @@ surfcache_t     *D_SCAlloc (int width, int size)
 		sc_rover = sc_base;
 	}
 		
+// blocks about to be reused may still be needed by queued span jobs
+	if (sc_rover->batch == sc_batch && sc_rover->owner)
+		D_FlushSolidJobs ();
+	else
+	{
+		surfcache_t *b = sc_rover->next;
+		int got = sc_rover->size;
+		while (b && got < size)
+		{
+			if (b->batch == sc_batch && b->owner)
+			{
+				D_FlushSolidJobs ();
+				break;
+			}
+			got += b->size;
+			b = b->next;
+		}
+	}
+
 // colect and free surfcache_t blocks until the rover block is large enough
 	new = sc_rover;
 	if (sc_rover->owner)
@@ -362,6 +383,7 @@ surfcache_t     *D_SCAlloc (int width, int size)
 		sc_rover->next = new->next;
 		sc_rover->width = 0;
 		sc_rover->owner = NULL;
+		sc_rover->batch = 0;
 		new->next = sc_rover;
 		new->size = size;
 	}
@@ -491,6 +513,9 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 		cache->mipscale = surfscale;
 	}
 	
+	if (cache->batch == sc_batch)
+		D_FlushSolidJobs ();	// a queued job still reads this block
+
 	if (surface->dlightframe == r_framecount)
 		cache->dlight = 1;
 	else

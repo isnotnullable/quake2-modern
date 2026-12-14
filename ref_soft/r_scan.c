@@ -448,26 +448,26 @@ the number of divides).  All loop state is in locals so stores to the frame
 buffer don't force reloads of cachewidth etc.
 =============
 */
-void D_DrawSpans16 (espan_t *pspan)
+void D_DrawSpans16_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 {
 	int				count, spancount;
 	unsigned char	*pbase, *pdest;
 	fixed16_t		s, t, snext, tnext, sstep, tstep;
 	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
-	const int		cw = cachewidth;
-	const int		maxs = bbextents, maxt = bbextentt;
-	const int		sadj = sadjust, tadj = tadjust;
-	const float		sdivzstepu = d_sdivzstepu, tdivzstepu = d_tdivzstepu, zistepu = d_zistepu;
-	const float		sdivzstepv = d_sdivzstepv, tdivzstepv = d_tdivzstepv, zistepv = d_zistepv;
-	const float		sdivzorigin = d_sdivzorigin, tdivzorigin = d_tdivzorigin, ziorigin = d_ziorigin;
+	const int		cw = p->cachewidth;
+	const int		maxs = p->bbextents, maxt = p->bbextentt;
+	const int		sadj = p->sadjust, tadj = p->tadjust;
+	const float		sdivzstepu = p->sdivzstepu, tdivzstepu = p->tdivzstepu, zistepu = p->zistepu;
+	const float		sdivzstepv = p->sdivzstepv, tdivzstepv = p->tdivzstepv, zistepv = p->zistepv;
+	const float		sdivzorigin = p->sdivzorigin, tdivzorigin = p->tdivzorigin, ziorigin = p->ziorigin;
 	byte			*viewbuffer = (byte *)d_viewbuffer;
 	const int		screenwidth = r_screenwidth;
 
 	sstep = 0;	// keep compiler happy
 	tstep = 0;	// ditto
 
-	pbase = (unsigned char *)cacheblock;
+	pbase = (unsigned char *)p->cacheblock;
 
 	sdivz16stepu = sdivzstepu * 16;
 	tdivz16stepu = tdivzstepu * 16;
@@ -475,6 +475,8 @@ void D_DrawSpans16 (espan_t *pspan)
 
 	do
 	{
+		if (pspan->v < v0 || pspan->v >= v1)
+			continue;	// another thread's rows
 		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
 
 		count = pspan->count;
@@ -597,19 +599,19 @@ bilinear filtering; at a distance it makes no visible difference.
 static const int dither_ks[4] = { 0x4000, 0x8000, 0xC000, 0x0000 };	// .25 .5 .75 0
 static const int dither_kt[4] = { 0x0000, 0xC000, 0x8000, 0x4000 };	// 0  .75 .5 .25
 
-void D_DrawSpans16_Dither (espan_t *pspan)
+void D_DrawSpans16_Dither_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 {
 	int				count, spancount;
 	unsigned char	*pbase, *pdest;
 	fixed16_t		s, t, snext, tnext, sstep, tstep;
 	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
-	const int		cw = cachewidth;
-	const int		maxs = bbextents, maxt = bbextentt;
-	const int		sadj = sadjust, tadj = tadjust;
-	const float		sdivzstepu = d_sdivzstepu, tdivzstepu = d_tdivzstepu, zistepu = d_zistepu;
-	const float		sdivzstepv = d_sdivzstepv, tdivzstepv = d_tdivzstepv, zistepv = d_zistepv;
-	const float		sdivzorigin = d_sdivzorigin, tdivzorigin = d_tdivzorigin, ziorigin = d_ziorigin;
+	const int		cw = p->cachewidth;
+	const int		maxs = p->bbextents, maxt = p->bbextentt;
+	const int		sadj = p->sadjust, tadj = p->tadjust;
+	const float		sdivzstepu = p->sdivzstepu, tdivzstepu = p->tdivzstepu, zistepu = p->zistepu;
+	const float		sdivzstepv = p->sdivzstepv, tdivzstepv = p->tdivzstepv, zistepv = p->zistepv;
+	const float		sdivzorigin = p->sdivzorigin, tdivzorigin = p->tdivzorigin, ziorigin = p->ziorigin;
 	byte			*viewbuffer = (byte *)d_viewbuffer;
 	const int		screenwidth = r_screenwidth;
 
@@ -618,7 +620,7 @@ void D_DrawSpans16_Dither (espan_t *pspan)
 	sstep = 0;	// keep compiler happy
 	tstep = 0;	// ditto
 
-	pbase = (unsigned char *)cacheblock;
+	pbase = (unsigned char *)p->cacheblock;
 
 	sdivz16stepu = sdivzstepu * 16;
 	tdivz16stepu = tdivzstepu * 16;
@@ -626,6 +628,8 @@ void D_DrawSpans16_Dither (espan_t *pspan)
 
 	do
 	{
+		if (pspan->v < v0 || pspan->v >= v1)
+			continue;	// another thread's rows
 		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
 		px = pspan->u;
 		krow = (pspan->v & 1) << 1;
@@ -755,7 +759,7 @@ void D_DrawSpans16_Dither (espan_t *pspan)
 D_DrawZSpans
 =============
 */
-void D_DrawZSpans (espan_t *pspan)
+void D_DrawZSpans_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 {
 	int				count, doublecount, izistep;
 	int				izi;
@@ -766,10 +770,12 @@ void D_DrawZSpans (espan_t *pspan)
 
 // FIXME: check for clamping/range problems
 // we count on FP exceptions being turned off to avoid range problems
-	izistep = (int)(d_zistepu * 0x8000 * 0x10000);
+	izistep = (int)(p->zistepu * 0x8000 * 0x10000);
 
 	do
 	{
+		if (pspan->v < v0 || pspan->v >= v1)
+			continue;
 		pdest = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
 
 		count = pspan->count;
@@ -778,7 +784,7 @@ void D_DrawZSpans (espan_t *pspan)
 		du = (float)pspan->u;
 		dv = (float)pspan->v;
 
-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+		zi = p->ziorigin + dv*p->zistepv + du*p->zistepu;
 	// we count on FP exceptions being turned off to avoid range problems
 		izi = (int)(zi * 0x8000 * 0x10000);
 
@@ -810,3 +816,43 @@ void D_DrawZSpans (espan_t *pspan)
 
 #endif
 
+
+
+/*
+=============
+Global-state wrappers (single-threaded callers)
+=============
+*/
+void D_SpanParamsFromGlobals (spanparams_t *p)
+{
+	p->sdivzstepu = d_sdivzstepu;	p->tdivzstepu = d_tdivzstepu;	p->zistepu = d_zistepu;
+	p->sdivzstepv = d_sdivzstepv;	p->tdivzstepv = d_tdivzstepv;	p->zistepv = d_zistepv;
+	p->sdivzorigin = d_sdivzorigin;	p->tdivzorigin = d_tdivzorigin;	p->ziorigin = d_ziorigin;
+	p->sadjust = sadjust;			p->tadjust = tadjust;
+	p->bbextents = bbextents;		p->bbextentt = bbextentt;
+	p->cacheblock = cacheblock;		p->cachewidth = cachewidth;
+	p->cache = NULL;
+	p->mode = SPAN_PLAIN;
+	p->spans = NULL;
+}
+
+void D_DrawSpans16 (espan_t *pspan)
+{
+	spanparams_t p;
+	D_SpanParamsFromGlobals (&p);
+	D_DrawSpans16_P (pspan, &p, 0, 0x7FFFFFFF);
+}
+
+void D_DrawSpans16_Dither (espan_t *pspan)
+{
+	spanparams_t p;
+	D_SpanParamsFromGlobals (&p);
+	D_DrawSpans16_Dither_P (pspan, &p, 0, 0x7FFFFFFF);
+}
+
+void D_DrawZSpans (espan_t *pspan)
+{
+	spanparams_t p;
+	D_SpanParamsFromGlobals (&p);
+	D_DrawZSpans_P (pspan, &p, 0, 0x7FFFFFFF);
+}
