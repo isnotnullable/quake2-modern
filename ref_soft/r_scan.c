@@ -123,6 +123,45 @@ void D_WarpScreen (void)
 		for ( ; u<w ; u++)
 			dest[u] = row[turb[u]][col[u]];
 	}
+
+	// true colour: the plane was drawn in warp-buffer layout; warp it the
+	// same way into screen layout (through a copy, as both share tc_buffer)
+	if (r_tc_present)
+	{
+		static unsigned	*tc_src;
+		static byte		*i8_src;
+		static int		src_size;
+		int				size = vid.width * vid.height;
+
+		if (size != src_size)
+		{
+			free (tc_src);
+			free (i8_src);
+			tc_src = malloc (size * 4);
+			i8_src = malloc (size);
+			src_size = (tc_src && i8_src) ? size : 0;
+		}
+		if (src_size)
+		{
+			memcpy (tc_src, tc_buffer, size * 4);
+			memcpy (i8_src, tc_index8, size);
+			for (v=0 ; v<h ; v++)
+			{
+				int			dofs = (r_newrefdef.y + v) * vid.width + r_newrefdef.x;
+				unsigned	*d32 = tc_buffer + dofs;
+				byte		*d8 = tc_index8 + dofs;
+
+				col = &column[turb[v]];
+				row = &rowptr[v];
+				for (u=0 ; u<w ; u++)
+				{
+					int sofs = (int)(row[turb[u]] - r_warpbuffer) + col[u];
+					d32[u] = tc_src[sofs];
+					d8[u] = i8_src[sofs];
+				}
+			}
+		}
+	}
 }
 
 

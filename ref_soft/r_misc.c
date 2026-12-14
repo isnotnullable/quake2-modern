@@ -38,7 +38,7 @@ extern int			d_aflatcolor;
 
 int	d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
 
-int	d_pix_min, d_pix_max, d_pix_shift;
+int	d_pix_min, d_pix_max, d_pix_shift, d_pix_mul;
 
 int		d_scantable[MAXHEIGHT];
 short	*zspantable[MAXHEIGHT]; 
@@ -87,16 +87,20 @@ void D_ViewChanged (void)
 	d_zrowbytes = vid.width * 2;
 	d_zwidth = vid.width;
 
-	d_pix_min = r_refdef.vrect.width / 320;
+	// particle size: the same as GL's point sprites (gl_particle_size 40,
+	// attenuation 0.01: 400/distance pixels at 480 lines, 2 to 40 pixels),
+	// scaled with the view height like everything else in the view.  (The
+	// original shifted by width/320, which made every particle the maximum
+	// size on views wider than ~1600 px.)
+	d_pix_min = (int)(2.0 * r_refdef.vrect.height / 480.0 + 0.5);
 	if (d_pix_min < 1)
 		d_pix_min = 1;
-
-	d_pix_max = (int)((float)r_refdef.vrect.width / (320.0 / 4.0) + 0.5);
-	d_pix_shift = 8 - (int)((float)r_refdef.vrect.width / 320.0 + 0.5);
-	if (d_pix_shift < 0)
-		d_pix_shift = 0;	// views wider than ~2400 px made this negative (undefined shift)
+	d_pix_max = (int)(40.0 * r_refdef.vrect.height / 480.0 + 0.5);
 	if (d_pix_max < 1)
 		d_pix_max = 1;
+	// izi is 0x8000/distance
+	d_pix_mul = (int)(65536.0 * 400.0 / 32768.0 * r_refdef.vrect.height / 480.0 + 0.5);
+	d_pix_shift = 6;	// only the original asm path still uses it
 
 	d_vrectx = r_refdef.vrect.x;
 	d_vrecty = r_refdef.vrect.y;

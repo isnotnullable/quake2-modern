@@ -480,7 +480,17 @@ void R_DrawParticles (void)
 		qglEnable( GL_BLEND );
 		qglDisable( GL_TEXTURE_2D );
 
-		qglPointSize( gl_particle_size->value );
+		// point sizes are in pixels: scale them with the view height so
+		// particles cover the same part of the screen as at 640x480, as
+		// they do in the software renderer and in the textured path
+		{
+			float res = vid.height / 480.0f;
+			if ( res < 1 )
+				res = 1;
+			qglPointSize( gl_particle_size->value * res );
+			qglPointParameterfEXT( GL_POINT_SIZE_MIN_EXT, gl_particle_min_size->value * res );
+			qglPointParameterfEXT( GL_POINT_SIZE_MAX_EXT, gl_particle_max_size->value * res );
+		}
 
 		qglBegin( GL_POINTS );
 		for ( i = 0, p = r_newrefdef.particles; i < r_newrefdef.num_particles; i++, p++ )

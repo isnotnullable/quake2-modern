@@ -555,6 +555,7 @@ void R_TC_DrawSurface (struct surfcache_s *cache);
 void R_TC_ViewDone (void);
 extern unsigned	*tc_buffer;
 extern byte		*tc_index8;
+extern qboolean	r_tc_present;
 extern unsigned	tc_tag;
 extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
@@ -563,8 +564,8 @@ unsigned *R_TC_SkinPixels (struct image_s *image);
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
 // the colour currently shown at a pixel (true colour if valid, else palette)
-#define TC_CURRENT(ofs) ( ((tc_buffer[ofs] >> 24) == tc_tag && tc_index8[ofs] == vid.buffer[ofs]) \
-	? (tc_buffer[ofs] & 0xFFFFFF) : tc_pal[vid.buffer[ofs]] )
+#define TC_CURRENT(ofs) ( ((tc_buffer[ofs] >> 24) == tc_tag && tc_index8[ofs] == ((byte *)d_viewbuffer)[ofs]) \
+	? (tc_buffer[ofs] & 0xFFFFFF) : tc_pal[((byte *)d_viewbuffer)[ofs]] )
 
 static inline unsigned TC_Lerp (unsigned a, unsigned b, int f)	// f/256 of b
 {
@@ -640,7 +641,7 @@ surfcache_t     *D_CacheSurface (msurface_t *surface, int miplevel);
 
 extern int      d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
 
-extern int      d_pix_min, d_pix_max, d_pix_shift;
+extern int      d_pix_min, d_pix_max, d_pix_shift, d_pix_mul;
 
 extern pixel_t  *d_viewbuffer;
 extern short *d_pzbuffer;

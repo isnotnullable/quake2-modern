@@ -34,7 +34,7 @@ typedef struct cmdalias_s
 
 cmdalias_t	*cmd_alias;
 
-qboolean	cmd_wait;
+int			cmd_wait;		// frames left to wait ("wait [frames]")
 
 #define	ALIAS_LOOP_COUNT	16
 int		alias_count;		// for detecting runaway loops
@@ -49,11 +49,14 @@ Cmd_Wait_f
 Causes execution of the remainder of the command buffer to be delayed until
 next frame.  This allows commands like:
 bind g "impulse 5 ; +attack ; wait ; -attack ; impulse 2"
+"wait N" waits N frames (for scripted test scenes).
 ============
 */
 void Cmd_Wait_f (void)
 {
-	cmd_wait = true;
+	int n = (Cmd_Argc () > 1) ? atoi (Cmd_Argv (1)) : 1;
+
+	cmd_wait = (n < 1) ? 1 : n;
 }
 
 
@@ -200,6 +203,9 @@ void Cbuf_Execute (void)
 
 	alias_count = 0;		// don't allow infinite alias loops
 
+	if (cmd_wait > 0 && --cmd_wait > 0)
+		return;			// still waiting ("wait N")
+
 	while (cmd_text.cursize)
 	{
 // find a \n or ; line break
@@ -239,8 +245,7 @@ void Cbuf_Execute (void)
 		if (cmd_wait)
 		{
 			// skip out while text still remains in buffer, leaving it
-			// for next frame
-			cmd_wait = false;
+			// for later frames
 			break;
 		}
 	}

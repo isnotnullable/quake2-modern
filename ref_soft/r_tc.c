@@ -509,8 +509,14 @@ void R_TC_SetupFrame (void)
 {
 	int size = vid.width * vid.height;
 
-	r_tc_frame = r_tc_cachemode && !r_dowarp && vid.rowbytes == vid.width
-		&& !(r_newrefdef.rdflags & RDF_NOWORLDMODEL);
+	// underwater the view is drawn into r_warpbuffer and warped onto the
+	// screen by D_WarpScreen, which warps the true-colour plane with it; that
+	// needs the view to fill the screen (it always does, as the status bar
+	// is drawn over the view)
+	r_tc_frame = r_tc_cachemode && vid.rowbytes == vid.width
+		&& !(r_newrefdef.rdflags & RDF_NOWORLDMODEL)
+		&& (!r_dowarp || (r_warpstride == vid.width && r_newrefdef.x == 0 && r_newrefdef.y == 0
+			&& r_newrefdef.width == vid.width && r_newrefdef.height == vid.height));
 	if (!r_tc_frame)
 		return;
 	if (!tc_tables_ok)
@@ -563,7 +569,7 @@ static void TC_ViewDoneBand (int band, void *arg)
 
 	for (y=y0 ; y<y1 ; y++)
 	{
-		const byte	*s8 = vid.buffer + y * vid.rowbytes;
+		const byte	*s8 = (byte *)d_viewbuffer + y * vid.width;	// the warp buffer underwater
 		byte		*i8 = tc_index8 + y * vid.width;
 		unsigned	*tc = tc_buffer + y * vid.width;
 		for (x=x0 ; x<x1 ; x++)

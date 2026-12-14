@@ -69,7 +69,8 @@ Ground rules for everything below:
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
 - AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
-- Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23))
+- Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
+- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
@@ -469,12 +470,17 @@ What it changes:
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
 * **Sprites, beams, particles:** explosions, flares and beams are filtered;
-  particles are round, soft-edged dots like GL's. As in GL, particles and
+  particles are round, soft-edged dots like GL's, the same size as GL's at
+  every resolution (the original grew them with the view width until every
+  particle was the largest size above ~1600 px). As in GL, particles and
   translucent models don't write depth, so their transparent edges never hide
   sprites or particles behind them.
 * **Water, lava, slime, windows:** filtered and, where translucent, blended in
   32 bits. Glass is drawn at the texture's own brightness (unlit), as in GL,
-  so its pattern and what's behind it show through.
+  so its pattern and what's behind it show through. (The original drew every
+  translucent surface as a 64x64 flowing texture through an operator
+  precedence slip, so base1's window lost its emblem.)
+* **Under water:** the underwater warp moves the true-colour frame too.
 * **Sky:** uses GL's 24-bit `env/*.tga` when it is there instead of the
   posterized `.pcx`.
 * **Screen tints** (quad, damage, pickups, underwater) cover the 3D view only,
@@ -482,8 +488,7 @@ What it changes:
 * **Screenshots** (`screenshot`, F12) save the true-colour frame as
   `quake_YYYYMMDD_HHMMSS_N.tga`, written in the background.
 
-Not covered: stippled translucency (`sw_stipplealpha 1`) and the underwater
-warp fall back to 8-bit. The surface cache grows from 12 to 40 bytes per
+Not covered: stippled translucency (`sw_stipplealpha 1`) falls back to 8-bit. The surface cache grows from 12 to 40 bytes per
 screen pixel while the filter is on.
 
 How it works (ref_soft/r_tc.c): each surface cache entry has a 32-bit plane
@@ -756,7 +761,7 @@ All are saved to `config.cfg` unless noted.
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
-Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
@@ -819,7 +824,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #8
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #27
+  Renderer parity found with new scripted test scenes (`tools/scenes`):
+  translucent surfaces in the software renderer use their own texture
+  instead of a 64x64 flowing one (an id bug that hid base1's window emblem),
+  particles are the same size in all renderers at every resolution, and
+  the software true-colour look holds under water.
+  - `924ef1e` isnotnullable (Opus 5.5): Test scenes: setviewpos, hurt, wait N and scripted renderer comparisons
+  - `3433983` isnotnullable (Opus 5.5): ref_soft: true colour underwater
+  - `8a9595e` isnotnullable (Opus 5.5): Particles are the same size in every renderer and at every resolution
+  - `809759f` isnotnullable (Opus 5.5): ref_soft: translucent surfaces use their own texture, not a 64x64 flow
+- **`b881e0b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #8
   Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, none or
   a number) while moves still go to the server at id's rate, so movement
   physics are unchanged. One `vid_vsync` setting for all three renderers

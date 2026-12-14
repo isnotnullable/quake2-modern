@@ -35,9 +35,10 @@ Vulkan. Click an image for the full size.
 | [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
 
 These shots were taken before
-[PR #23](https://github.com/isnotnullable/quake2-modern/pull/23): in them the
-software renderer still lights the glass panel on the right, so its emblem
-doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
+[PR #27](https://github.com/isnotnullable/quake2-modern/pull/27): in them the
+software renderer's glass panel on the right is missing its emblem, which it
+now shows like GL and Vulkan. More scenes (water, under water, powerups,
+damage, railgun, rockets) are scripted in [tools/scenes](tools/scenes).
 
 ## No support
 
