@@ -723,6 +723,12 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 
 	s_spanletvars.pz = 0;
 
+	// the right edge is clamped to the view and can produce no spans at all
+	// (a sliver just above or below it): then the list is only the end
+	// marker, and the do/while below would walk into uninitialized spans
+	if (pspan->count == DS_SPAN_LIST_END)
+		return;
+
 	do
 	{
 		s_spanletvars.pdest   = (byte *)d_viewbuffer + ( d_scantable[pspan->v] /*r_screenwidth * pspan->v*/) + pspan->u;

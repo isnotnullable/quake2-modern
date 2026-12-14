@@ -214,6 +214,10 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
 * **Underwater warp** overflowed its tables above 1280 px wide. The view is now
   warped at full resolution, with wave period and amplitude scaled to the screen
   height, so it looks like the original but sharp.
+* **Crash on thin sprites and beams at the view edge** (for example
+  hyperblaster bolts): a polygon whose right edge clamped to no rows at all
+  made `R_PolygonDrawSpans` walk past the end of its span list. It now
+  returns early.
 * **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
   with "Bad modeltype": explosions, beams and lasers still on screen kept
   model pointers from the renderer that had just been unloaded. They are now
