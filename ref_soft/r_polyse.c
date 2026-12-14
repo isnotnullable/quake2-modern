@@ -836,10 +836,19 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
 	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
 	c = TC_Bilerp (skin32[i0], skin32[i1], skin32[i2], skin32[i3], (lsfrac >> 8) & 0xFF, (ltfrac >> 8) & 0xFF);
-	fac = tc_fullbright[*lptex] ? 256 : tc_fac[(llight >> 4) & 1023];
-	r8 = (((c >> 16) & 0xFF) * fac) >> 8;	if (r8 > 255) r8 = 255;
-	g8 = (((c >> 8) & 0xFF) * fac) >> 8;	if (g8 > 255) g8 = 255;
-	b8 = ((c & 0xFF) * fac) >> 8;			if (b8 > 255) b8 = 255;
+	if (tc_fullbright[*lptex])
+	{
+		r8 = (c >> 16) & 0xFF;
+		g8 = (c >> 8) & 0xFF;
+		b8 = c & 0xFF;
+	}
+	else
+	{
+		fac = tc_fac[(llight >> 4) & 1023];
+		r8 = (((c >> 16) & 0xFF) * ((fac * r_aliastint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+	}
 	return (r8 << 16) | (g8 << 8) | b8;
 }
 
@@ -895,7 +904,7 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[temp+ *lpdest*256];
-						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), 85), *lpdest);
+						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), r_alias_tcalpha), *lpdest);
 					}
 					else
 						*lpdest = vid.alphamap[temp+ *lpdest*256];
@@ -959,7 +968,7 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
-						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], 85), *lpdest);
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], r_alias_tcalpha), *lpdest);
 					}
 					else
 						*lpdest = vid.alphamap[r_aliasblendcolor + *lpdest*256];
@@ -1021,7 +1030,7 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[temp*256 + *lpdest];
-						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), 170), *lpdest);
+						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), r_alias_tcalpha), *lpdest);
 					}
 					else
 						*lpdest = vid.alphamap[temp*256 + *lpdest];
@@ -1086,7 +1095,7 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
-						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], 170), *lpdest);
+						TC_PUT (ofs, TC_Lerp (cur, tc_pal[r_aliasblendcolor & 255], r_alias_tcalpha), *lpdest);
 					}
 					else
 						*lpdest = vid.alphamap[r_aliasblendcolor*256 + *lpdest];
@@ -1126,6 +1135,7 @@ typedef struct
 	int				first;		// index of its first span package
 	int				row0;		// screen row of the first package
 	int				rows;		// number of packages
+	int				tint[3];	// light hue, 256 = white
 } aliasspanstate_t;
 
 static aliasspanstate_t	*aliasjobs;
@@ -1218,12 +1228,18 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 						g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
 
 						if (tc_fullbright[*lptex])
-							fac = 256;
+						{
+							r8 = rb >> 16;
+							g8 = g >> 8;
+							b8 = rb & 0xFF;
+						}
 						else
+						{
 							fac = tc_fac[(llight >> 4) & 1023];
-						r8 = ((rb >> 16) * fac) >> 8;	if (r8 > 255) r8 = 255;
-						g8 = ((g >> 8) * fac) >> 8;		if (g8 > 255) g8 = 255;
-						b8 = ((rb & 0xFF) * fac) >> 8;	if (b8 > 255) b8 = 255;
+							r8 = ((rb >> 16) * ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+							g8 = ((g >> 8) * ((fac * st->tint[1]) >> 8)) >> 8;		if (g8 > 255) g8 = 255;
+							b8 = ((rb & 0xFF) * ((fac * st->tint[2]) >> 8)) >> 8;	if (b8 > 255) b8 = 255;
+						}
 
 						tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;
 						tc_index8[ofs] = *lpdest;
@@ -1295,6 +1311,9 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 	st.skin8 = (const byte *)r_affinetridesc.pskin;
 	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
 	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
+	st.tint[0] = r_aliastint[0];
+	st.tint[1] = r_aliastint[1];
+	st.tint[2] = r_aliastint[2];
 
 	if (r_numthreads <= 1)
 	{

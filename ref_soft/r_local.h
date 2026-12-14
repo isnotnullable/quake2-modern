@@ -546,6 +546,9 @@ void D_FlushSolidJobs (void);
 
 // r_tc.c: true-colour world surfaces (sw_texfilter 1)
 extern int		sw_tc_supported;
+extern int		r_aliastint[3];
+extern int		r_alias_tcalpha;	// true-colour translucent model alpha, 0-256
+		// true-colour model light hue, 256 = white
 extern int		r_tc_cachemode;
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);

@@ -27,7 +27,9 @@
 
 #include "r_local.h"
 
-int			sw_tc_supported;	// set by the presenter when it can compose
+int			sw_tc_supported;
+int			r_aliastint[3] = {256, 256, 256};
+int			r_alias_tcalpha = 170;	// set by the presenter when it can compose
 int			r_tc_cachemode;		// surface caches carry a 32-bit plane
 qboolean	r_tc_frame;			// the world of this frame is drawn in true colour
 qboolean	r_tc_present;		// compose at present time
@@ -614,13 +616,30 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
 	c.tc = r_tc_present && tc_size == vid.width * vid.height && vid.rowbytes == vid.width;
 
 	if (c.tc)
+	{
+		// the full-screen blend (damage, pickups, quad, underwater) the
+		// 8-bit palette carries (R_CalcPalette), applied before gamma, as GL
+		// draws it over the view
+		float	a = r_newrefdef.blend[3], pre[3];
+		int		j;
+		if (a < 0) a = 0;
+		if (a > 1) a = 1;
+		for (j=0 ; j<3 ; j++)
+			pre[j] = r_newrefdef.blend[j] * a * 255;
 		for (x=0 ; x<256 ; x++)
 		{
-			unsigned v = sw_state.gammatable[x];
-			c.gr[x] = v << 16;
-			c.gg[x] = v << 8;
-			c.gb[x] = v;
+			int v[3];
+			for (j=0 ; j<3 ; j++)
+			{
+				v[j] = (int)(pre[j] + (1 - a) * x);
+				if (v[j] > 255) v[j] = 255;
+				v[j] = sw_state.gammatable[v[j]];
+			}
+			c.gr[x] = v[0] << 16;
+			c.gg[x] = v[1] << 8;
+			c.gb[x] = v[2];
 		}
+	}
 
 	R_RunJobs (TC_ComposeBand, r_numthreads * 2, &c);
 	return true;
@@ -633,6 +652,89 @@ R_TC_SkinPixels
 Unlit 0x00RRGGBB copy of a model skin, made on first use.
 =================
 */
+/*
+** TC_LoadSkyTGA: the 24-bit sky GL uses (env/<name>.tga), if it is there
+** and the same size as the .pcx; the .pcx is a posterized copy of it
+*/
+static unsigned *TC_LoadSkyTGA (image_t *image)
+{
+	char		name[MAX_QPATH];
+	byte		*buf, *p, *end;
+	int			len, type, w, h, bpp, x, y, n, origin_top, count, i;
+	unsigned	*out, c = 0;
+
+	strncpy (name, image->name, sizeof(name) - 1);
+	name[sizeof(name) - 1] = 0;
+	len = strlen (name);
+	if (len < 4 || Q_stricmp (name + len - 4, ".pcx"))
+		return NULL;
+	strcpy (name + len - 4, ".tga");
+	len = ri.FS_LoadFile (name, (void **)&buf);
+	if (!buf)
+		return NULL;
+	end = buf + len;
+	type = buf[2];
+	w = buf[12] | (buf[13] << 8);
+	h = buf[14] | (buf[15] << 8);
+	bpp = buf[16];
+	origin_top = buf[17] & 0x20;
+	if ((type != 2 && type != 10) || (bpp != 24 && bpp != 32) || w != image->width || h != image->height
+		|| len < 18 + buf[0])
+	{
+		ri.FS_FreeFile (buf);
+		return NULL;
+	}
+	out = malloc (w * h * 4);
+	if (!out)
+	{
+		ri.FS_FreeFile (buf);
+		return NULL;
+	}
+	p = buf + 18 + buf[0];
+	bpp >>= 3;
+	n = 0;
+	count = 0;
+	while (n < w * h)
+	{
+		if (type == 10 && !count)
+		{
+			if (p >= end) break;
+			i = *p++;
+			count = (i & 0x7F) + 1;
+			if (i & 0x80)
+			{
+				if (p + bpp > end) break;
+				c = 0xFF000000u | (p[2] << 16) | (p[1] << 8) | p[0];
+				p += bpp;
+				count = -count;		// repeat c
+			}
+		}
+		if (count < 0)
+		{
+			count++;
+		}
+		else
+		{
+			if (p + bpp > end) break;
+			c = 0xFF000000u | (p[2] << 16) | (p[1] << 8) | p[0];
+			p += bpp;
+			if (type == 10)
+				count--;
+		}
+		y = n / w;
+		x = n % w;
+		out[(origin_top ? y : h - 1 - y) * w + x] = c;
+		n++;
+	}
+	ri.FS_FreeFile (buf);
+	if (n < w * h)
+	{
+		free (out);
+		return NULL;
+	}
+	return out;
+}
+
 unsigned *R_TC_SkinPixels (image_t *image)
 {
 	int i, n;
@@ -640,6 +742,9 @@ unsigned *R_TC_SkinPixels (image_t *image)
 	if (!tc_tables_ok)
 		R_TC_InitTables ();
 	if (image->pixels32 || !image->pixels[0])
+		return image->pixels32;
+
+	if (image->type == it_sky && (image->pixels32 = TC_LoadSkyTGA (image)) != NULL)
 		return image->pixels32;
 
 	n = image->width * image->height;
