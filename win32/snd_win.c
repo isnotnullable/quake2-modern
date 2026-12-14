@@ -72,7 +72,7 @@ LPDIRECTSOUNDBUFFER pDSBuf, pDSPBuf;
 
 HINSTANCE hInstDS;
 
-qboolean SNDDMA_InitDirect (void);
+sndinitstat SNDDMA_InitDirect (void);
 qboolean SNDDMA_InitWav (void);
 
 void FreeSound( void );
@@ -113,7 +113,7 @@ static qboolean DS_CreateBuffers( void )
     format.cbSize = 0;
     format.nAvgBytesPerSec = format.nSamplesPerSec*format.nBlockAlign; 
 
-	Com_Printf( "Creating DS buffers\n" );
+	Com_Printf( "Creating DS buffers (hwnd %p)\n", cl_hwnd );
 
 	Com_DPrintf("...setting EXCLUSIVE coop level: " );
 	if ( DS_OK != pDS->lpVtbl->SetCooperativeLevel( pDS, cl_hwnd, DSSCL_EXCLUSIVE ) )
@@ -590,7 +590,7 @@ Try to find a sound device to mix for.
 Returns false if nothing is found.
 ==================
 */
-int SNDDMA_Init(void)
+qboolean SNDDMA_Init(void)
 {
 	sndinitstat	stat;
 
@@ -841,8 +841,14 @@ The window have been destroyed and recreated
 between a deactivate and an activate.
 ===========
 */
+int S_DebugActive (void)
+{
+	return pDSBuf != NULL || wav_init;
+}
+
 void S_Activate (qboolean active)
 {
+	Com_DPrintf ("S_Activate %i (pDS %p pDSBuf %p hwnd %p)\n", active, pDS, pDSBuf, cl_hwnd);
 	if ( active )
 	{
 		if ( pDS && cl_hwnd && snd_isdirect )

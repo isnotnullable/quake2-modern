@@ -1392,6 +1392,50 @@ void Com_Error_f (void)
 
 /*
 =================
+Com_ModernDefaults_f
+
+Controls and options a modern shooter player expects.  Everything here is
+an ordinary bind/set, so config.cfg, autoexec.cfg or the menus can change
+it afterwards; "moderndefaults" in the console applies it again.
+=================
+*/
+#define MODERN_DEFAULTS_VERSION	1
+
+void Com_ModernDefaults_f (void)
+{
+	Cbuf_AddText (
+		// WASD movement, space jump, ctrl/c crouch, shift walk (always run is on)
+		"bind w +forward\n"
+		"bind s +back\n"
+		"bind a +moveleft\n"
+		"bind d +moveright\n"
+		"bind SPACE +moveup\n"
+		"bind CTRL +movedown\n"
+		"bind c +movedown\n"
+		"bind SHIFT +speed\n"
+		// mouse: fire, jump on right button, wheel cycles weapons
+		"bind MOUSE1 +attack\n"
+		"bind MOUSE2 +moveup\n"
+		"bind MWHEELUP weapnext\n"
+		"bind MWHEELDOWN weapprev\n"
+		// inventory on keys near WASD
+		"bind e invuse\n"
+		"bind q invnext\n"
+		// mouselook on, no auto-centering, no inverted mouse
+		"set freelook 1\n"
+		"set lookspring 0\n"
+		"set lookstrafe 0\n"
+		"set m_filter 0\n"
+		"set m_pitch 0.022\n"
+		"set cl_run 1\n"
+		"set crosshair 1\n"
+		"set fov 90\n"
+		"set cl_horplus 1\n"
+		"set com_moderndefaults " STRINGIFY(MODERN_DEFAULTS_VERSION) "\n");
+}
+
+/*
+=================
 Qcommon_Init
 =================
 */
@@ -1425,8 +1469,20 @@ void Qcommon_Init (int argc, char **argv)
 
 	FS_InitFilesystem ();
 
+	// renderer cvars are only created when the ref DLL loads, which is after
+	// the configs run; a plain "sw_texfilter 1" line in a cfg would then be
+	// an unknown command and silently dropped.  Register the new ones now.
+	Cvar_Get ("sw_texfilter", "0", CVAR_ARCHIVE);
+
 	Cbuf_AddText ("exec default.cfg\n");
 	Cbuf_AddText ("exec config.cfg\n");
+	Cbuf_Execute ();
+
+	// modern control defaults: applied once on top of an existing config
+	// (and on every fresh install), then remembered via com_moderndefaults
+	Cmd_AddCommand ("moderndefaults", Com_ModernDefaults_f);
+	if (Cvar_Get ("com_moderndefaults", "0", CVAR_ARCHIVE)->value < MODERN_DEFAULTS_VERSION)
+		Com_ModernDefaults_f ();
 
 	Cbuf_AddEarlyCommands (true);
 	Cbuf_Execute ();

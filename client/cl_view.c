@@ -37,6 +37,7 @@ cvar_t		*cl_testlights;
 cvar_t		*cl_testblend;
 
 cvar_t		*cl_stats;
+cvar_t		*cl_horplus;
 
 
 int			r_numdlights;
@@ -377,6 +378,34 @@ float CalcFov (float fov_x, float width, float height)
 	return a;
 }
 
+/*
+====================
+V_SetupFov
+
+Quake 2's "fov" is the horizontal field of view.  On a screen wider than 4:3
+that crops the top and bottom of the picture (Vert-).  With cl_horplus 1 the
+fov is treated as the horizontal fov of a 4:3 view: the vertical fov is taken
+from that, and the horizontal fov is widened to fit the actual aspect, so a
+16:9 or 21:9 screen sees more at the sides and exactly the same top-to-bottom
+as a 4:3 screen (Hor+).  4:3 and narrower screens are unchanged.
+====================
+*/
+void V_SetupFov (void)
+{
+	float	w = cl.refdef.width;
+	float	h = cl.refdef.height;
+
+	if (cl_horplus->value && h > 0 && w * 3 > h * 4)
+	{
+		cl.refdef.fov_y = CalcFov (cl.refdef.fov_x, h * 4.0f / 3.0f, h);
+		cl.refdef.fov_x = CalcFov (cl.refdef.fov_y, h, w);
+	}
+	else
+	{
+		cl.refdef.fov_y = CalcFov (cl.refdef.fov_x, w, h);
+	}
+}
+
 //============================================================================
 
 // gun frame debugging functions
@@ -503,7 +532,7 @@ void V_RenderView( float stereo_separation )
 		cl.refdef.y = scr_vrect.y;
 		cl.refdef.width = scr_vrect.width;
 		cl.refdef.height = scr_vrect.height;
-		cl.refdef.fov_y = CalcFov (cl.refdef.fov_x, cl.refdef.width, cl.refdef.height);
+		V_SetupFov ();
 		cl.refdef.time = cl.time*0.001;
 
 		cl.refdef.areabits = cl.frame.areabits;
@@ -573,7 +602,7 @@ void V_Init (void)
 
 	Cmd_AddCommand ("viewpos", V_Viewpos_f);
 
-	crosshair = Cvar_Get ("crosshair", "0", CVAR_ARCHIVE);
+	crosshair = Cvar_Get ("crosshair", "1", CVAR_ARCHIVE);
 
 	cl_testblend = Cvar_Get ("cl_testblend", "0", 0);
 	cl_testparticles = Cvar_Get ("cl_testparticles", "0", 0);
@@ -581,4 +610,5 @@ void V_Init (void)
 	cl_testlights = Cvar_Get ("cl_testlights", "0", 0);
 
 	cl_stats = Cvar_Get ("cl_stats", "0", 0);
+	cl_horplus = Cvar_Get ("cl_horplus", "1", CVAR_ARCHIVE);
 }

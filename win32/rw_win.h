@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include <windows.h>
 #include <ddraw.h>
+#include "vid_monitor.h"
 
 typedef struct
 {
@@ -49,6 +50,11 @@ typedef struct
 	qboolean		palettized;			// true if desktop is paletted
 	qboolean		modex;
 
+	int				fsmode;				// VIDFS_WINDOWED / _EXCLUSIVE / _BORDERLESS
+	int				dibbits;			// 8 (legacy paletted desktop) or 32
+	unsigned char	*pRenderBuffer;		// 8-bit buffer the renderer draws into (32-bit DIB path)
+	unsigned int	pal32[256];			// palette as 0x00RRGGBB for the 8->32 conversion
+
 	qboolean		initializing;
 } swwstate_t;
 
@@ -60,6 +66,7 @@ extern swwstate_t sww_state;
 qboolean DIB_Init( unsigned char **ppbuffer, int *ppitch );
 void     DIB_Shutdown( void );
 void     DIB_SetPalette( const unsigned char *palette );
+void     DIB_EndFrame( void );
 
 qboolean DDRAW_Init( unsigned char **ppbuffer, int *ppitch );
 void     DDRAW_Shutdown( void );

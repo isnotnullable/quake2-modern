@@ -1257,6 +1257,165 @@ void SCR_DrawLayout (void)
 //=======================================================
 
 /*
+===============================================================================
+
+HIGH RESOLUTION UI SCALING
+
+The menus, HUD, console and centre prints were made for 320x240/640x480.
+At 1440p they are tiny.  Every 2D call goes through the wrappers below:
+the client lays the 2D screen out in a virtual resolution (real size divided
+by ui_scale) and the wrappers scale coordinates up by an integer factor,
+with the refresh drawing pics and characters nearest-neighbour so the
+original art stays pixel-sharp.  The 3D view and cinematics are mapped to
+real pixels.
+
+  scr_uiscale 0   automatic: screen height / 480 (1080p = 2x, 1440p = 3x,
+                  2160p = 4x), reduced if the virtual screen would drop
+                  below 320x240
+  scr_uiscale N   force an integer scale (1 = original size)
+===============================================================================
+*/
+
+int			vid_realwidth = 640, vid_realheight = 480;
+int			ui_scale = 1;
+static cvar_t		*scr_uiscale;
+static refexport_t	re_real;
+
+static void SCR_UpdateUIScale (void)
+{
+	int		s;
+
+	if (!scr_uiscale)
+		scr_uiscale = Cvar_Get ("scr_uiscale", "0", CVAR_ARCHIVE);
+	scr_uiscale->modified = false;
+
+	if (scr_uiscale->value >= 1)
+		s = (int)scr_uiscale->value;
+	else
+		s = vid_realheight / 480;
+	if (s < 1)
+		s = 1;
+	// keep the virtual screen at least 320x240 (menus assume that)
+	while (s > 1 && (vid_realwidth / s < 320 || vid_realheight / s < 240))
+		s--;
+
+	ui_scale = s;
+	viddef.width = vid_realwidth / s;
+	viddef.height = vid_realheight / s;
+}
+
+void SCR_SetVideoSize (int width, int height)
+{
+	vid_realwidth = width;
+	vid_realheight = height;
+	SCR_UpdateUIScale ();
+}
+
+// virtual -> real coordinate; the virtual right/bottom edge maps exactly
+// to the real edge so full-screen rectangles cover every pixel
+static int UI_MapX (int x)
+{
+	if (x >= viddef.width)
+		return vid_realwidth + (x - viddef.width) * ui_scale;
+	return x * ui_scale;
+}
+
+static int UI_MapY (int y)
+{
+	if (y >= viddef.height)
+		return vid_realheight + (y - viddef.height) * ui_scale;
+	return y * ui_scale;
+}
+
+static void UI_DrawPic (int x, int y, char *name)
+{
+	if (ui_scale == 1)
+		re_real.DrawPic (x, y, name);
+	else if (re_real.DrawPicScaled)
+		re_real.DrawPicScaled (x * ui_scale, y * ui_scale, ui_scale, name);
+	else
+	{
+		int w, h;
+		re_real.DrawGetPicSize (&w, &h, name);
+		re_real.DrawStretchPic (x * ui_scale, y * ui_scale, w * ui_scale, h * ui_scale, name);
+	}
+}
+
+static void UI_DrawChar (int x, int y, int c)
+{
+	if (ui_scale == 1 || !re_real.DrawCharScaled)
+		re_real.DrawChar (x * ui_scale, y * ui_scale, c);
+	else
+		re_real.DrawCharScaled (x * ui_scale, y * ui_scale, c, ui_scale);
+}
+
+static void UI_DrawStretchPic (int x, int y, int w, int h, char *name)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawStretchPic (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, name);
+}
+
+static void UI_DrawTileClear (int x, int y, int w, int h, char *name)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawTileClear (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, name);
+}
+
+static void UI_DrawFill (int x, int y, int w, int h, int c)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawFill (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, c);
+}
+
+static void UI_DrawStretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawStretchRaw (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, cols, rows, data);
+}
+
+static void UI_DrawCinematic (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac)
+{
+	int x0 = UI_MapX (x), y0 = UI_MapY (y);
+	re_real.DrawCinematic (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, cols, rows, data, next, frac);
+}
+
+static void UI_RenderFrame (refdef_t *fd)
+{
+	refdef_t	real = *fd;
+	int			x0 = UI_MapX (fd->x), y0 = UI_MapY (fd->y);
+
+	real.x = x0;
+	real.y = y0;
+	real.width = UI_MapX (fd->x + fd->width) - x0;
+	real.height = UI_MapY (fd->y + fd->height) - y0;
+	re_real.RenderFrame (&real);
+}
+
+/*
+=================
+SCR_WrapRefresh
+
+Route the client's drawing calls through the UI scaling layer.  Must be
+called after every successful refresh DLL load (it replaces re).
+=================
+*/
+void SCR_WrapRefresh (void)
+{
+	re_real = re;
+
+	re.DrawPic = UI_DrawPic;
+	re.DrawChar = UI_DrawChar;
+	re.DrawStretchPic = UI_DrawStretchPic;
+	re.DrawTileClear = UI_DrawTileClear;
+	re.DrawFill = UI_DrawFill;
+	re.DrawStretchRaw = UI_DrawStretchRaw;
+	if (re_real.DrawCinematic)
+		re.DrawCinematic = UI_DrawCinematic;
+	re.RenderFrame = UI_RenderFrame;
+	// DrawGetPicSize stays unscaled: sizes are in virtual pixels
+}
+
+/*
 ==================
 SCR_UpdateScreen
 
@@ -1284,6 +1443,9 @@ void SCR_UpdateScreen (void)
 
 	if (!scr_initialized || !con.initialized)
 		return;				// not initialized yet
+
+	if (!scr_uiscale || scr_uiscale->modified)
+		SCR_UpdateUIScale ();
 
 	/*
 	** range check cl_camera_separation so we don't inadvertently fry someone's

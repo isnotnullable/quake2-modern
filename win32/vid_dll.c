@@ -23,8 +23,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <assert.h>
 #include <float.h>
 
-#include "..\client\client.h"
+#include "../client/client.h"
 #include "winquake.h"
+#include "vid_monitor.h"
 //#include "zmouse.h"
 
 // Structure containing functions exported from refresh DLL
@@ -422,7 +423,18 @@ LONG WINAPI MainWndProc (
 		{
 			if ( vid_fullscreen )
 			{
-				Cvar_SetValue( "vid_fullscreen", !vid_fullscreen->value );
+				// toggle between windowed and the last fullscreen style used
+				// (borderless by default)
+				static int last_fs = VIDFS_BORDERLESS;
+				int fs = VIDW_FullscreenMode( vid_fullscreen->value );
+
+				if ( fs != VIDFS_WINDOWED )
+				{
+					last_fs = fs;
+					Cvar_SetValue( "vid_fullscreen", VIDFS_WINDOWED );
+				}
+				else
+					Cvar_SetValue( "vid_fullscreen", last_fs );
 			}
 			return 0;
 		}
@@ -483,22 +495,71 @@ typedef struct vidmode_s
 
 vidmode_t vid_modes[] =
 {
-	{ "Mode 0: 320x240",   320, 240,   0 },
-	{ "Mode 1: 400x300",   400, 300,   1 },
-	{ "Mode 2: 512x384",   512, 384,   2 },
-	{ "Mode 3: 640x480",   640, 480,   3 },
-	{ "Mode 4: 800x600",   800, 600,   4 },
-	{ "Mode 5: 960x720",   960, 720,   5 },
-	{ "Mode 6: 1024x768",  1024, 768,  6 },
-	{ "Mode 7: 1152x864",  1152, 864,  7 },
-	{ "Mode 8: 1280x960",  1280, 960, 8 },
-	{ "Mode 9: 1600x1200", 1600, 1200, 9 }
+	// original 4:3 / 5:4 modes (indices kept so old configs still work)
+	{ "Mode 0: 320x240",    320,  240,  0 },
+	{ "Mode 1: 400x300",    400,  300,  1 },
+	{ "Mode 2: 512x384",    512,  384,  2 },
+	{ "Mode 3: 640x480",    640,  480,  3 },
+	{ "Mode 4: 800x600",    800,  600,  4 },
+	{ "Mode 5: 960x720",    960,  720,  5 },
+	{ "Mode 6: 1024x768",   1024, 768,  6 },
+	{ "Mode 7: 1152x864",   1152, 864,  7 },
+	{ "Mode 8: 1280x960",   1280, 960,  8 },
+	{ "Mode 9: 1600x1200",  1600, 1200, 9 },
+	// 16:9
+	{ "Mode 10: 640x360",   640,  360,  10 },
+	{ "Mode 11: 854x480",   854,  480,  11 },
+	{ "Mode 12: 960x540",   960,  540,  12 },
+	{ "Mode 13: 1280x720",  1280, 720,  13 },
+	{ "Mode 14: 1366x768",  1366, 768,  14 },
+	{ "Mode 15: 1600x900",  1600, 900,  15 },
+	{ "Mode 16: 1920x1080", 1920, 1080, 16 },
+	{ "Mode 17: 2560x1440", 2560, 1440, 17 },
+	{ "Mode 18: 3840x2160", 3840, 2160, 18 },
+	// 16:10
+	{ "Mode 19: 1280x800",  1280, 800,  19 },
+	{ "Mode 20: 1440x900",  1440, 900,  20 },
+	{ "Mode 21: 1680x1050", 1680, 1050, 21 },
+	{ "Mode 22: 1920x1200", 1920, 1200, 22 },
+	// 21:9
+	{ "Mode 23: 2560x1080", 2560, 1080, 23 },
+	{ "Mode 24: 3440x1440", 3440, 1440, 24 },
+	// native resolution of the monitor the game window is on
+	{ "Mode 25: desktop",   0,    0,    25 }
 };
 
+/*
+** VID_GetModeInfo
+**
+** mode -1 is a custom size taken from r_customwidth / r_customheight.
+** The "desktop" mode returns the size of the monitor the window lives on.
+*/
 qboolean VID_GetModeInfo( int *width, int *height, int mode )
 {
+	if ( mode == -1 )
+	{
+		cvar_t *cw = Cvar_Get( "r_customwidth", "1920", CVAR_ARCHIVE );
+		cvar_t *ch = Cvar_Get( "r_customheight", "1080", CVAR_ARCHIVE );
+
+		if ( cw->value < 320 || ch->value < 240 )
+			return false;
+		*width  = ( int ) cw->value;
+		*height = ( int ) ch->value;
+		return true;
+	}
+
 	if ( mode < 0 || mode >= VID_NUM_MODES )
 		return false;
+
+	if ( vid_modes[mode].width == 0 )
+	{
+		RECT r;
+
+		VIDW_GetMonitorRect( ( int ) vid_xpos->value + 1, ( int ) vid_ypos->value + 1, &r );
+		*width  = r.right - r.left;
+		*height = r.bottom - r.top;
+		return true;
+	}
 
 	*width  = vid_modes[mode].width;
 	*height = vid_modes[mode].height;
@@ -517,8 +578,8 @@ void VID_UpdateWindowPosAndSize( int x, int y )
 
 	r.left   = 0;
 	r.top    = 0;
-	r.right  = viddef.width;
-	r.bottom = viddef.height;
+	r.right  = vid_realwidth;
+	r.bottom = vid_realheight;
 
 	style = GetWindowLong( cl_hwnd, GWL_STYLE );
 	AdjustWindowRect( &r, style, FALSE );
@@ -534,8 +595,7 @@ void VID_UpdateWindowPosAndSize( int x, int y )
 */
 void VID_NewWindow ( int width, int height)
 {
-	viddef.width  = width;
-	viddef.height = height;
+	SCR_SetVideoSize (width, height);	// sets the (UI scaled) viddef too
 
 	cl.force_refdef = true;		// can't use a paused refdef
 }
@@ -611,6 +671,8 @@ qboolean VID_LoadRefresh( char *name )
 
 	Com_Printf( "------------------------------------\n");
 	reflib_active = true;
+
+	SCR_WrapRefresh ();		// high resolution UI scaling layer
 
 //======
 //PGM
@@ -711,7 +773,7 @@ void VID_Init (void)
 	vid_ref = Cvar_Get ("vid_ref", "soft", CVAR_ARCHIVE);
 	vid_xpos = Cvar_Get ("vid_xpos", "3", CVAR_ARCHIVE);
 	vid_ypos = Cvar_Get ("vid_ypos", "22", CVAR_ARCHIVE);
-	vid_fullscreen = Cvar_Get ("vid_fullscreen", "0", CVAR_ARCHIVE);
+	vid_fullscreen = Cvar_Get ("vid_fullscreen", "2", CVAR_ARCHIVE);
 	vid_gamma = Cvar_Get( "vid_gamma", "1", CVAR_ARCHIVE );
 	win_noalttab = Cvar_Get( "win_noalttab", "0", CVAR_ARCHIVE );
 

@@ -159,8 +159,19 @@ extern oldrefdef_t      r_refdef;
 #define MAXWORKINGVERTS (MAXVERTS+4)    // max points in an intermediate
 										//  polygon (while processing)
 // !!! if this is changed, it must be changed in d_ifacea.h too !!!
-#define MAXHEIGHT       1200
-#define MAXWIDTH        1600
+// raised from 1600x1200 for widescreen / high resolution modes
+// (the C rasterizers only; the 1997 asm in *.asm / d_if.inc still assumes
+// the old limits, which is one reason the CMake build uses C_ONLY)
+#define MAXHEIGHT       2880
+#define MAXWIDTH        5120
+
+// Edge x positions are fixed point.  id used 12.20, which overflows for
+// screen positions of 2048 and up (a 2560 wide mode crashed in
+// R_StepActiveU on the first world frame).  16.16 is plenty precise and
+// allows up to 32767 pixels.
+#define EDGE_U_SHIFT    16
+#define EDGE_U_ONE      (1 << EDGE_U_SHIFT)
+#define EDGE_U_FRAC     (EDGE_U_ONE - 1)
 
 #define INFINITE_DISTANCE       0x10000         // distance that's always guaranteed to
 										//  be farther away than anything in
@@ -195,7 +206,9 @@ extern oldrefdef_t      r_refdef;
 #define MINEDGES                        NUMSTACKEDGES
 #define NUMSTACKSURFACES        1000
 #define MINSURFACES                     NUMSTACKSURFACES
-#define MAXSPANS                        3000
+// must exceed the widest view: one scan line can produce up to vrect.width
+// spans (id had 3000, which a 3440 wide screen overruns)
+#define MAXSPANS                        (MAXWIDTH + 3000)
 
 // flags in finalvert_t.flags
 #define ALIAS_LEFT_CLIP                         0x0001
@@ -465,7 +478,8 @@ void R_DrawSurface (void);
 
 extern int              c_surf;
 
-extern byte             r_warpbuffer[WARP_WIDTH * WARP_HEIGHT];
+extern byte             *r_warpbuffer;		// full-size off-screen buffer for the underwater warp
+extern int              r_warpstride;
 
 
 
@@ -485,6 +499,8 @@ extern  fixed16_t       bbextents, bbextentt;
 
 
 void D_DrawSpans16 (espan_t *pspans);
+void D_DrawSpans16_Dither (espan_t *pspans);
+extern cvar_t *sw_texfilter;
 void D_DrawZSpans (espan_t *pspans);
 void Turbulent8 (espan_t *pspan);
 void NonTurbulent8 (espan_t *pspan);	//PGM
@@ -778,6 +794,10 @@ void    Draw_GetPicSize (int *w, int *h, char *name);
 void    Draw_Pic (int x, int y, char *name);
 void    Draw_StretchPic (int x, int y, int w, int h, char *name);
 void    Draw_StretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data);
+void    Draw_Cinematic (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
+void    Draw_CharScaled (int x, int y, int num, int scale);
+void    Draw_PicScaled (int x, int y, int scale, char *name);
+extern qboolean (*sw_cinematic_hook) (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
 void    Draw_Char (int x, int y, int c);
 void    Draw_TileClear (int x, int y, int w, int h, char *name);
 void    Draw_Fill (int x, int y, int w, int h, int c);
@@ -809,7 +829,7 @@ void R_InitSkyBox (void);
 
 typedef struct swstate_s
 {
-	qboolean fullscreen;
+	int      fullscreen;		// 0 windowed, 1 exclusive, 2 borderless
 	int      prev_mode;				// last valid SW mode
 
 	byte		gammatable[256];

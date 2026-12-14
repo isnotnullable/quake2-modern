@@ -47,47 +47,81 @@ void D_WarpScreen (void)
 	int		*turb;
 	int		*col;
 	byte	**row;
+	int		w4;
 
-	static int	cached_width, cached_height;
-	static byte	*rowptr[1200+AMP2*2];
-	static int	column[1600+AMP2*2];
+	// The original used fixed 320x240 tables (and a 320x240 warp buffer),
+	// which overflowed above 1280/1600 pixels and blurred the underwater
+	// view at any higher resolution.  The tables are now built per
+	// resolution, with the wave period and amplitude scaled to the view
+	// height so it looks the same as it did at 320x240.
+	static int		cached_width, cached_height, cached_vw, cached_vh;
+	static byte		*cached_buffer;
+	static byte		**rowptr;
+	static int		*column;
+	static int		*warpsin;
+	static int		amp, period;
 
-	//
-	// these are constant over resolutions, and can be saved
-	//
 	w = r_newrefdef.width;
 	h = r_newrefdef.height;
-	if (w != cached_width || h != cached_height)
+	if (w != cached_width || h != cached_height || cached_buffer != r_warpbuffer
+		|| cached_vw != r_refdef.vrect.width || cached_vh != r_refdef.vrect.height)
 	{
+		float	scale;
+		int		i, n;
+
 		cached_width = w;
 		cached_height = h;
-		for (v=0 ; v<h+AMP2*2 ; v++)
+		cached_vw = r_refdef.vrect.width;
+		cached_vh = r_refdef.vrect.height;
+		cached_buffer = r_warpbuffer;
+
+		scale = h / 240.0f;
+		if (scale < 1)
+			scale = 1;
+		amp = (int)(AMP2 * scale + 0.5f);
+		period = (int)(CYCLE * scale + 0.5f);
+
+		free (rowptr);
+		free (column);
+		free (warpsin);
+		rowptr = malloc ((h + amp*2) * sizeof(*rowptr));
+		column = malloc ((w + amp*2) * sizeof(*column));
+		n = period + (w > h ? w : h) + 4;
+		warpsin = malloc (n * sizeof(*warpsin));
+
+		for (i=0 ; i<n ; i++)
+			warpsin[i] = (int)(amp + sin(i*3.14159*2/period)*amp + 0.5);
+
+		for (v=0 ; v<h+amp*2 ; v++)
 		{
-			v2 = (int)((float)v/(h + AMP2 * 2) * r_refdef.vrect.height);
-			rowptr[v] = r_warpbuffer + (WARP_WIDTH * v2);
+			v2 = (int)((float)v/(h + amp * 2) * r_refdef.vrect.height);
+			rowptr[v] = r_warpbuffer + (r_warpstride * v2);
 		}
 
-		for (u=0 ; u<w+AMP2*2 ; u++)
+		for (u=0 ; u<w+amp*2 ; u++)
 		{
-			u2 = (int)((float)u/(w + AMP2 * 2) * r_refdef.vrect.width);
+			u2 = (int)((float)u/(w + amp * 2) * r_refdef.vrect.width);
 			column[u] = u2;
 		}
 	}
 
-	turb = intsintable + ((int)(r_newrefdef.time*SPEED)&(CYCLE-1));
+	turb = warpsin + ((int)(r_newrefdef.time*SPEED*(period/(float)CYCLE)) % period);
 	dest = vid.buffer + r_newrefdef.y * vid.rowbytes + r_newrefdef.x;
+	w4 = w & ~3;
 
 	for (v=0 ; v<h ; v++, dest += vid.rowbytes)
 	{
 		col = &column[turb[v]];
 		row = &rowptr[v];
-		for (u=0 ; u<w ; u+=4)
+		for (u=0 ; u<w4 ; u+=4)
 		{
 			dest[u+0] = row[turb[u+0]][col[u+0]];
 			dest[u+1] = row[turb[u+1]][col[u+1]];
 			dest[u+2] = row[turb[u+2]][col[u+2]];
 			dest[u+3] = row[turb[u+3]][col[u+3]];
 		}
+		for ( ; u<w ; u++)
+			dest[u] = row[turb[u]][col[u]];
 	}
 }
 
@@ -101,16 +135,30 @@ D_DrawTurbulent8Span
 */
 void D_DrawTurbulent8Span (void)
 {
-	int		sturb, tturb;
+	// work on locals: the original stepped the r_turb_* globals in the
+	// inner loop, and because every byte store may alias a global the
+	// compiler had to reload and store them all for each pixel
+	int				sturb, tturb;
+	fixed16_t		s = r_turb_s, t = r_turb_t;
+	const fixed16_t	sstep = r_turb_sstep, tstep = r_turb_tstep;
+	const int		*turb = r_turb_turb;
+	const unsigned char	*pbase = r_turb_pbase;
+	unsigned char	*pdest = r_turb_pdest;
+	int				count = r_turb_spancount;
 
 	do
 	{
-		sturb = ((r_turb_s + r_turb_turb[(r_turb_t>>16)&(CYCLE-1)])>>16)&63;
-		tturb = ((r_turb_t + r_turb_turb[(r_turb_s>>16)&(CYCLE-1)])>>16)&63;
-		*r_turb_pdest++ = *(r_turb_pbase + (tturb<<6) + sturb);
-		r_turb_s += r_turb_sstep;
-		r_turb_t += r_turb_tstep;
-	} while (--r_turb_spancount > 0);
+		sturb = ((s + turb[(t>>16)&(CYCLE-1)])>>16)&63;
+		tturb = ((t + turb[(s>>16)&(CYCLE-1)])>>16)&63;
+		*pdest++ = pbase[(tturb<<6) + sturb];
+		s += sstep;
+		t += tstep;
+	} while (--count > 0);
+
+	r_turb_s = s;
+	r_turb_t = t;
+	r_turb_pdest = pdest;
+	r_turb_spancount = 0;
 }
 
 #endif	// !id386
@@ -393,7 +441,11 @@ void NonTurbulent8 (espan_t *pspan)
 =============
 D_DrawSpans16
 
-  FIXME: actually make this subdivide by 16 instead of 8!!!
+Perspective-correct textured spans, one divide every 16 pixels (the 1997 C
+version only subdivided by 8 despite the name; the shipped x86 asm used 16,
+so this matches what the original Windows release looked like and halves
+the number of divides).  All loop state is in locals so stores to the frame
+buffer don't force reloads of cachewidth etc.
 =============
 */
 void D_DrawSpans16 (espan_t *pspan)
@@ -402,21 +454,28 @@ void D_DrawSpans16 (espan_t *pspan)
 	unsigned char	*pbase, *pdest;
 	fixed16_t		s, t, snext, tnext, sstep, tstep;
 	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
-	float			sdivz8stepu, tdivz8stepu, zi8stepu;
+	float			sdivz16stepu, tdivz16stepu, zi16stepu;
+	const int		cw = cachewidth;
+	const int		maxs = bbextents, maxt = bbextentt;
+	const int		sadj = sadjust, tadj = tadjust;
+	const float		sdivzstepu = d_sdivzstepu, tdivzstepu = d_tdivzstepu, zistepu = d_zistepu;
+	const float		sdivzstepv = d_sdivzstepv, tdivzstepv = d_tdivzstepv, zistepv = d_zistepv;
+	const float		sdivzorigin = d_sdivzorigin, tdivzorigin = d_tdivzorigin, ziorigin = d_ziorigin;
+	byte			*viewbuffer = (byte *)d_viewbuffer;
+	const int		screenwidth = r_screenwidth;
 
 	sstep = 0;	// keep compiler happy
 	tstep = 0;	// ditto
 
 	pbase = (unsigned char *)cacheblock;
 
-	sdivz8stepu = d_sdivzstepu * 8;
-	tdivz8stepu = d_tdivzstepu * 8;
-	zi8stepu = d_zistepu * 8;
+	sdivz16stepu = sdivzstepu * 16;
+	tdivz16stepu = tdivzstepu * 16;
+	zi16stepu = zistepu * 16;
 
 	do
 	{
-		pdest = (unsigned char *)((byte *)d_viewbuffer +
-				(r_screenwidth * pspan->v) + pspan->u);
+		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
 
 		count = pspan->count;
 
@@ -424,28 +483,28 @@ void D_DrawSpans16 (espan_t *pspan)
 		du = (float)pspan->u;
 		dv = (float)pspan->v;
 
-		sdivz = d_sdivzorigin + dv*d_sdivzstepv + du*d_sdivzstepu;
-		tdivz = d_tdivzorigin + dv*d_tdivzstepv + du*d_tdivzstepu;
-		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
+		sdivz = sdivzorigin + dv*sdivzstepv + du*sdivzstepu;
+		tdivz = tdivzorigin + dv*tdivzstepv + du*tdivzstepu;
+		zi = ziorigin + dv*zistepv + du*zistepu;
 		z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
 
-		s = (int)(sdivz * z) + sadjust;
-		if (s > bbextents)
-			s = bbextents;
+		s = (int)(sdivz * z) + sadj;
+		if (s > maxs)
+			s = maxs;
 		else if (s < 0)
 			s = 0;
 
-		t = (int)(tdivz * z) + tadjust;
-		if (t > bbextentt)
-			t = bbextentt;
+		t = (int)(tdivz * z) + tadj;
+		if (t > maxt)
+			t = maxt;
 		else if (t < 0)
 			t = 0;
 
 		do
 		{
 		// calculate s and t at the far end of the span
-			if (count >= 8)
-				spancount = 8;
+			if (count >= 16)
+				spancount = 16;
 			else
 				spancount = count;
 
@@ -455,27 +514,27 @@ void D_DrawSpans16 (espan_t *pspan)
 			{
 			// calculate s/z, t/z, zi->fixed s and t at far end of span,
 			// calculate s and t steps across span by shifting
-				sdivz += sdivz8stepu;
-				tdivz += tdivz8stepu;
-				zi += zi8stepu;
+				sdivz += sdivz16stepu;
+				tdivz += tdivz16stepu;
+				zi += zi16stepu;
 				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
 
-				snext = (int)(sdivz * z) + sadjust;
-				if (snext > bbextents)
-					snext = bbextents;
-				else if (snext < 8)
-					snext = 8;	// prevent round-off error on <0 steps from
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs)
+					snext = maxs;
+				else if (snext < 16)
+					snext = 16;	// prevent round-off error on <0 steps from
 								//  from causing overstepping & running off the
 								//  edge of the texture
 
-				tnext = (int)(tdivz * z) + tadjust;
-				if (tnext > bbextentt)
-					tnext = bbextentt;
-				else if (tnext < 8)
-					tnext = 8;	// guard against round-off error on <0 steps
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt)
+					tnext = maxt;
+				else if (tnext < 16)
+					tnext = 16;	// guard against round-off error on <0 steps
 
-				sstep = (snext - s) >> 3;
-				tstep = (tnext - t) >> 3;
+				sstep = (snext - s) >> 4;
+				tstep = (tnext - t) >> 4;
 			}
 			else
 			{
@@ -484,23 +543,23 @@ void D_DrawSpans16 (espan_t *pspan)
 			// span by division, biasing steps low so we don't run off the
 			// texture
 				spancountminus1 = (float)(spancount - 1);
-				sdivz += d_sdivzstepu * spancountminus1;
-				tdivz += d_tdivzstepu * spancountminus1;
-				zi += d_zistepu * spancountminus1;
+				sdivz += sdivzstepu * spancountminus1;
+				tdivz += tdivzstepu * spancountminus1;
+				zi += zistepu * spancountminus1;
 				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
-				snext = (int)(sdivz * z) + sadjust;
-				if (snext > bbextents)
-					snext = bbextents;
-				else if (snext < 8)
-					snext = 8;	// prevent round-off error on <0 steps from
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs)
+					snext = maxs;
+				else if (snext < 16)
+					snext = 16;	// prevent round-off error on <0 steps from
 								//  from causing overstepping & running off the
 								//  edge of the texture
 
-				tnext = (int)(tdivz * z) + tadjust;
-				if (tnext > bbextentt)
-					tnext = bbextentt;
-				else if (tnext < 8)
-					tnext = 8;	// guard against round-off error on <0 steps
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt)
+					tnext = maxt;
+				else if (tnext < 16)
+					tnext = 16;	// guard against round-off error on <0 steps
 
 				if (spancount > 1)
 				{
@@ -511,7 +570,7 @@ void D_DrawSpans16 (espan_t *pspan)
 
 			do
 			{
-				*pdest++ = *(pbase + (s >> 16) + (t >> 16) * cachewidth);
+				*pdest++ = pbase[(s >> 16) + (t >> 16) * cw];
 				s += sstep;
 				t += tstep;
 			} while (--spancount > 0);
@@ -523,6 +582,168 @@ void D_DrawSpans16 (espan_t *pspan)
 
 	} while ((pspan = pspan->pnext) != NULL);
 }
+
+/*
+=============
+D_DrawSpans16_Dither  (sw_texfilter 1)
+
+Same as D_DrawSpans16, but each pixel samples the texture at a sub-texel
+offset taken from a 2x2 screen-space pattern (the "kernel" dither Unreal
+used in its software renderer).  Up close, where one texel covers many
+pixels, the hard texel edges dissolve into a fine dither that reads like
+bilinear filtering; at a distance it makes no visible difference.
+=============
+*/
+static const int dither_ks[4] = { 0x4000, 0x8000, 0xC000, 0x0000 };	// .25 .5 .75 0
+static const int dither_kt[4] = { 0x0000, 0xC000, 0x8000, 0x4000 };	// 0  .75 .5 .25
+
+void D_DrawSpans16_Dither (espan_t *pspan)
+{
+	int				count, spancount;
+	unsigned char	*pbase, *pdest;
+	fixed16_t		s, t, snext, tnext, sstep, tstep;
+	float			sdivz, tdivz, zi, z, du, dv, spancountminus1;
+	float			sdivz16stepu, tdivz16stepu, zi16stepu;
+	const int		cw = cachewidth;
+	const int		maxs = bbextents, maxt = bbextentt;
+	const int		sadj = sadjust, tadj = tadjust;
+	const float		sdivzstepu = d_sdivzstepu, tdivzstepu = d_tdivzstepu, zistepu = d_zistepu;
+	const float		sdivzstepv = d_sdivzstepv, tdivzstepv = d_tdivzstepv, zistepv = d_zistepv;
+	const float		sdivzorigin = d_sdivzorigin, tdivzorigin = d_tdivzorigin, ziorigin = d_ziorigin;
+	byte			*viewbuffer = (byte *)d_viewbuffer;
+	const int		screenwidth = r_screenwidth;
+
+	int				px, krow;
+
+	sstep = 0;	// keep compiler happy
+	tstep = 0;	// ditto
+
+	pbase = (unsigned char *)cacheblock;
+
+	sdivz16stepu = sdivzstepu * 16;
+	tdivz16stepu = tdivzstepu * 16;
+	zi16stepu = zistepu * 16;
+
+	do
+	{
+		pdest = viewbuffer + (screenwidth * pspan->v) + pspan->u;
+		px = pspan->u;
+		krow = (pspan->v & 1) << 1;
+
+		count = pspan->count;
+
+	// calculate the initial s/z, t/z, 1/z, s, and t and clamp
+		du = (float)pspan->u;
+		dv = (float)pspan->v;
+
+		sdivz = sdivzorigin + dv*sdivzstepv + du*sdivzstepu;
+		tdivz = tdivzorigin + dv*tdivzstepv + du*tdivzstepu;
+		zi = ziorigin + dv*zistepv + du*zistepu;
+		z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+
+		s = (int)(sdivz * z) + sadj;
+		if (s > maxs)
+			s = maxs;
+		else if (s < 0)
+			s = 0;
+
+		t = (int)(tdivz * z) + tadj;
+		if (t > maxt)
+			t = maxt;
+		else if (t < 0)
+			t = 0;
+
+		do
+		{
+		// calculate s and t at the far end of the span
+			if (count >= 16)
+				spancount = 16;
+			else
+				spancount = count;
+
+			count -= spancount;
+
+			if (count)
+			{
+			// calculate s/z, t/z, zi->fixed s and t at far end of span,
+			// calculate s and t steps across span by shifting
+				sdivz += sdivz16stepu;
+				tdivz += tdivz16stepu;
+				zi += zi16stepu;
+				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs)
+					snext = maxs;
+				else if (snext < 16)
+					snext = 16;	// prevent round-off error on <0 steps from
+								//  from causing overstepping & running off the
+								//  edge of the texture
+
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt)
+					tnext = maxt;
+				else if (tnext < 16)
+					tnext = 16;	// guard against round-off error on <0 steps
+
+				sstep = (snext - s) >> 4;
+				tstep = (tnext - t) >> 4;
+			}
+			else
+			{
+			// calculate s/z, t/z, zi->fixed s and t at last pixel in span (so
+			// can't step off polygon), clamp, calculate s and t steps across
+			// span by division, biasing steps low so we don't run off the
+			// texture
+				spancountminus1 = (float)(spancount - 1);
+				sdivz += sdivzstepu * spancountminus1;
+				tdivz += tdivzstepu * spancountminus1;
+				zi += zistepu * spancountminus1;
+				z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
+				snext = (int)(sdivz * z) + sadj;
+				if (snext > maxs)
+					snext = maxs;
+				else if (snext < 16)
+					snext = 16;	// prevent round-off error on <0 steps from
+								//  from causing overstepping & running off the
+								//  edge of the texture
+
+				tnext = (int)(tdivz * z) + tadj;
+				if (tnext > maxt)
+					tnext = maxt;
+				else if (tnext < 16)
+					tnext = 16;	// guard against round-off error on <0 steps
+
+				if (spancount > 1)
+				{
+					sstep = (snext - s) / (spancount - 1);
+					tstep = (tnext - t) / (spancount - 1);
+				}
+			}
+
+			do
+			{
+				int k = krow | (px & 1);
+				int ss = s + dither_ks[k], tt = t + dither_kt[k];
+
+				if (ss > maxs)
+					ss = maxs;
+				if (tt > maxt)
+					tt = maxt;
+				*pdest++ = pbase[(ss >> 16) + (tt >> 16) * cw];
+				px++;
+				s += sstep;
+				t += tstep;
+			} while (--spancount > 0);
+
+			s = snext;
+			t = tnext;
+
+		} while (count > 0);
+
+	} while ((pspan = pspan->pnext) != NULL);
+}
+
 
 #endif
 

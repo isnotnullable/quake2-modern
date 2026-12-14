@@ -247,6 +247,115 @@ void Draw_StretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data
 
 /*
 =============
+Draw_ScaledBlock
+
+Integer nearest-neighbour blit of a w x h block of an 8-bit image (row
+stride srcstride) to x,y at scale s, skipping transparent pixels if asked.
+Clipped to the screen.  Used for the scaled 2D interface so the original
+art stays pixel-sharp at high resolutions.
+=============
+*/
+static void Draw_ScaledBlock (int x, int y, int s, byte *src, int w, int h, int srcstride, qboolean transparent)
+{
+	int		dw = w * s, dh = h * s;
+	int		u0 = 0, v0 = 0, u1 = dw, v1 = dh;
+	int		u, v;
+
+	if (s < 1)
+		s = 1;
+	if (x < 0)
+		u0 = -x;
+	if (y < 0)
+		v0 = -y;
+	if (x + u1 > vid.width)
+		u1 = vid.width - x;
+	if (y + v1 > vid.height)
+		v1 = vid.height - y;
+	if (u0 >= u1 || v0 >= v1)
+		return;
+
+	for (v = v0 ; v < v1 ; v++)
+	{
+		byte	*srow = src + (v / s) * srcstride;
+		byte	*dest = vid.buffer + (y + v) * vid.rowbytes + x;
+
+		if (transparent)
+		{
+			for (u = u0 ; u < u1 ; u++)
+			{
+				byte c = srow[u / s];
+				if (c != TRANSPARENT_COLOR)
+					dest[u] = c;
+			}
+		}
+		else
+		{
+			for (u = u0 ; u < u1 ; u++)
+				dest[u] = srow[u / s];
+		}
+	}
+}
+
+/*
+=============
+Draw_CharScaled / Draw_PicScaled
+=============
+*/
+void Draw_CharScaled (int x, int y, int num, int scale)
+{
+	num &= 255;
+	if (num == 32 || num == 32+128)
+		return;
+	if (scale <= 1)
+	{
+		Draw_Char (x, y, num);
+		return;
+	}
+	Draw_ScaledBlock (x, y, scale,
+		draw_chars->pixels[0] + ((num>>4)<<10) + ((num&15)<<3), 8, 8, 128, true);
+}
+
+void Draw_PicScaled (int x, int y, int scale, char *name)
+{
+	image_t	*pic;
+
+	if (scale <= 1)
+	{
+		Draw_Pic (x, y, name);
+		return;
+	}
+	pic = Draw_FindPic (name);
+	if (!pic)
+	{
+		ri.Con_Printf (PRINT_ALL, "Can't find pic: %s\n", name);
+		return;
+	}
+	Draw_ScaledBlock (x, y, scale, pic->pixels[0], pic->width, pic->height, pic->width, pic->transparent);
+}
+
+/*
+=============
+Draw_Cinematic
+
+The platform layer can present cinematics itself in true colour (blended
+and bilinear-scaled at the output resolution); it registers that through
+sw_cinematic_hook.  Without it we fall back to the 8-bit nearest stretch.
+=============
+*/
+qboolean (*sw_cinematic_hook) (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
+
+void Draw_Cinematic (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac)
+{
+	// always draw the 8-bit version too: it is what a screenshot sees and
+	// what stays on screen if the hook can't present this frame
+	Draw_StretchRaw (x, y, w, h, cols, rows, data);
+
+	if (sw_cinematic_hook)
+		sw_cinematic_hook (x, y, w, h, cols, rows, data, next, frac);
+}
+
+/*
+=============
 Draw_Pic
 =============
 */

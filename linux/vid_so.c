@@ -146,8 +146,7 @@ qboolean VID_GetModeInfo( int *width, int *height, int mode )
 */
 void VID_NewWindow ( int width, int height)
 {
-	viddef.width  = width;
-	viddef.height = height;
+	SCR_SetVideoSize (width, height);	// sets the (UI scaled) viddef too
 }
 
 void VID_FreeReflib (void)
@@ -322,6 +321,8 @@ qboolean VID_LoadRefresh( char *name )
 
 	Com_Printf( "------------------------------------\n");
 	reflib_active = true;
+
+	SCR_WrapRefresh ();		// high resolution UI scaling layer
 	return true;
 }
 

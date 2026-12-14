@@ -769,6 +769,9 @@ void *Z_TagMalloc (int size, int tag);
 void Z_FreeTags (int tag);
 
 void Qcommon_Init (int argc, char **argv);
+void Com_ModernDefaults_f (void);
+#define STRINGIFY2(x) #x
+#define STRINGIFY(x) STRINGIFY2(x)
 void Qcommon_Frame (int msec);
 void Qcommon_Shutdown (void);
 

@@ -1108,6 +1108,7 @@ static void ControlsSetMenuItemValues( void )
 static void ControlsResetDefaultsFunc( void *unused )
 {
 	Cbuf_AddText ("exec default.cfg\n");
+	Com_ModernDefaults_f ();
 	Cbuf_Execute();
 
 	ControlsSetMenuItemValues();
