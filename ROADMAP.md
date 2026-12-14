@@ -25,9 +25,31 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review |
+| Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
 | Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
 | Full settings menus | not started | Next after sound device |
+
+## Software renderer performance
+
+![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+
+All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
+
+| Build | What changed | Filter on | Filter off |
+|---|---|---|---|
+| v8 | bug fixes, single-threaded | 40.7 | 52.7 |
+| v9 | true-colour world, single-threaded | 15.1 | 52.9 |
+| v11 | multithreaded world and surface cache | 49.1 | 77.7 |
+| v15 | multithreaded models, CPU topology | 58.0 | 88.5 |
+| v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
+
+| CPU setup (v17) | Filter on | Filter off |
+|---|---|---|
+| 8 cores, 8 threads | 43.3 | 87.9 |
+| 8 cores, 16 threads (one die) | 49.2 | 93.5 |
+| 32 cores, 64 threads (auto) | 52.9 | 86.2 |
+
+A sweep from 1 to 32 cores at 1440p and 1080p is being measured, together with the v18 fixes. The chart is drawn by `scripts/fps_bars.py` from `docs/fps-history.json`.
 
 ## Planned, in this order
 
