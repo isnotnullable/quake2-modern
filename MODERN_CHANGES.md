@@ -495,13 +495,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #15
+- **`e3ab6d8`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #15
   Software renderer: true-colour particles are drawn on the render threads
   with a lookup table for the soft edge instead of a square root per pixel;
   scaled 2D pictures and stretched pictures copy repeated rows. New
   `test_label` cvar labels automated test runs on screen.
   - `e2c05ac` isnotnullable (Opus 5.5): client: test_label cvar draws a label for automated test runs
-  - `6ba5ff6` isnotnullable (Opus 5.5): Docs: v22 fps, threaded particles, PR #14 hash
+  - `3a57ca6` isnotnullable (Opus 5.5): Docs: v22 fps, threaded particles, PR #14 hash
   - `fd91dc2` isnotnullable (Opus 5.5): ref_soft: thread true-colour particles, faster scaled 2D blits
 - **`0e1976a`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
   Software renderer, true colour: particles and translucent models no longer
