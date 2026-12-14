@@ -86,9 +86,11 @@ Notes:
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
-  and a universal macOS binary on every push and pull request. GitHub often
-  leaves runs waiting in its queue for a long time, so builds are also checked
-  locally before merging.
+  for every pull request and every push to `main`, and a universal macOS
+  binary for pushes to `main` and on demand (Actions > build > Run workflow).
+  The built files are under each run's Artifacts. A newer push cancels the
+  older run of the same branch or PR, and the macOS upload is retried once if
+  GitHub's artifact service times out.
 
 ## Base version: 3.21
 
@@ -526,7 +528,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 22:12 · isnotnullable (Opus 5.5) · merge of PR #16
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #pending
+  CI: the macOS build uploads its files again (retry when GitHub's artifact
+  service times out), runs for `main` and on demand only, and a newer push
+  cancels the older run of the same branch, so the macOS queue no longer
+  clogs. Actions updated to checkout v6 and upload-artifact v7.
+  - `pending` isnotnullable (Opus 5.5): CI: retry the macOS upload; macOS on main only; cancel superseded runs
+- **`702a7b0`** · 2026-12-14 22:12 · isnotnullable (Opus 5.5) · merge of PR #16
   Docs refresh: every .md checked against `main`. Changelog completed (every
   commit listed, times on every entry); roadmap, README feature list, open
   PR summaries, History and CI notes brought up to date.
