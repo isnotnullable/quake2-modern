@@ -1,5 +1,8 @@
 # Roadmap
 
+This file is kept current: every pull request that changes the state of an item
+also updates this file.
+
 Ground rules for everything below:
 
 - Keep the original Quake 2 look, feel and gameplay. New features are options,
@@ -18,10 +21,13 @@ Ground rules for everything below:
 
 ## In progress
 
-- SDL3 platform layer (PR #2)
-- HD and AI-upscaled cinematics, with the classic videos still selectable (PR #1)
-- Software renderer: true-colour output, multithreading and profiling (PR #3)
-- Sound output device selection, and full settings menus (Enter confirms quit)
+| Item | Where | Status |
+|---|---|---|
+| SDL3 platform layer (Windows, macOS, Linux), 64-bit software renderer fixes, Windows/macOS CI | [PR #2](https://github.com/isnotnullable/quake2-modern/pull/2) | In review |
+| HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
+| Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review |
+| Sound output device selection; quit screen accepts Enter | `sound-device` branch (on top of SDL3) | Built, no PR yet |
+| Full settings menus | not started | Next after sound device |
 
 ## Planned, in this order
 
