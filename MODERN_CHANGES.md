@@ -495,6 +495,8 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #14
   Software renderer, true colour: particles and translucent models no longer
   write depth, so their transparent edges can't hide sprites behind them.
+  The end-of-view pass for screen tints only runs while a tint is on screen.
+  - `13ab4fb` isnotnullable (Opus 5.5): ref_soft: skip the end-of-view true-colour pass when nothing is tinted
   - `87467f2` isnotnullable (Opus 5.5): ref_soft: translucent edges no longer hide sprites behind them
 - **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3
   Software renderer: `sw_texfilter 1` gives a true-colour, GL-like look
