@@ -478,7 +478,13 @@ These are not on `main` yet. Each pull request updates this file and
 * New cvars: `vk_validation 1` turns on the Khronos validation layer (needs
   the Vulkan SDK) and prints its messages to the console; `vk_device N`
   picks a GPU by its number in the console list (-1, the default, prefers a
-  discrete GPU).
+  discrete GPU); `vk_speeds 1` prints, every 200 frames, the average frame
+  time split into GPU wait, swapchain wait, recording, submit and present,
+  and the number of draws and batches.
+* Fix (OpenGL and Vulkan): `vid_fullscreen 0` at startup came up as
+  exclusive fullscreen, because the "no display mode changes on this
+  driver" check ran before the driver was known and flipped 0 to 1. Only
+  exclusive fullscreen (1) is checked now.
 * The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
   run time through SDL, so no SDK is needed to build. Shaders are in
   `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
@@ -534,7 +540,8 @@ they were re-authored in UTC with the same content.)
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
-  - `pending` isnotnullable (Opus 5.5): ref_vk: uncapped frame rate with gl_swapinterval 0
+  - `pending` isnotnullable (Opus 5.5): ref_vk: vk_speeds timing; fix vid_fullscreen 0 at startup
+  - `0625462` isnotnullable (Opus 5.5): ref_vk: uncapped frame rate with gl_swapinterval 0
   - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)

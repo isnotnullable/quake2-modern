@@ -22,9 +22,25 @@ See the GNU General Public License for more details.
 #include <stdlib.h>
 #include "../client/ref.h"
 #include "vk_local.h"
+#include <SDL3/SDL_timer.h>
 
 #include "shaders/q2_vert.h"
 #include "shaders/q2_frag.h"
+
+/*
+** vk_speeds 1: every 200 frames, print where the CPU spent each frame on
+** average: waiting for the GPU (fence), waiting for a swapchain image,
+** recording the frame, submitting and presenting.
+*/
+enum { SPD_FENCE, SPD_ACQUIRE, SPD_RECORD, SPD_SUBMIT, SPD_PRESENT, SPD_FRAME, SPD_NUM };
+static double	spd_ms[SPD_NUM];
+static int		spd_frames, spd_draws, spd_batches;
+static Uint64	spd_last_end, spd_rec_start;
+
+static double SPD_Ms( Uint64 from, Uint64 to )
+{
+	return ( double ) ( to - from ) * 1000.0 / ( double ) SDL_GetPerformanceFrequency();
+}
 
 extern refimport_t ri;
 
@@ -596,7 +612,9 @@ static void VK_AcquireSlot( void )
 	f = &vk.frames[vk.curframe];
 	if ( f->submitted )
 	{
+		Uint64 t0 = SDL_GetPerformanceCounter();
 		qvkWaitForFences( vk.device, 1, &f->fence, VK_TRUE, UINT64_MAX );
+		spd_ms[SPD_FENCE] += SPD_Ms( t0, SDL_GetPerformanceCounter() );
 		if ( f->serial > vk.completed )
 			vk.completed = f->serial;
 		f->submitted = false;
@@ -1050,6 +1068,7 @@ static void VK_FlushBatch( void )
 	vk.bound_dyn_valid = true;
 
 	qvkCmdDrawIndexed( cb, vk.pnumindexes, 1, vk.pfirstindex, vk.pbasevertex, 0 );
+	spd_batches++;
 }
 
 static void VK_ResetBound( void )
@@ -1098,6 +1117,7 @@ void VKB_Draw( const vkdrawstate_t *st, const vkvert_t *verts, int numverts,
 		return;
 	f = &vk.frames[vk.curframe];
 
+	spd_draws++;
 	sets[0] = VK_TextureSet( st->tex[0], st->samplerkey[0] );
 	sets[1] = VK_TextureSet( st->tex[1], st->samplerkey[1] );
 
@@ -2052,6 +2072,7 @@ qboolean VKB_BeginFrame( void )
 		VK_RecreateSwapchain();
 	if ( vk.swapchain )
 	{
+		Uint64 t0 = SDL_GetPerformanceCounter();
 		r = qvkAcquireNextImageKHR( vk.device, vk.swapchain, UINT64_MAX, f->acquire_sem, VK_NULL_HANDLE, &vk.imageindex );
 		if ( r == VK_ERROR_OUT_OF_DATE_KHR )
 		{
@@ -2062,7 +2083,9 @@ qboolean VKB_BeginFrame( void )
 			vk.have_image = true;
 		if ( r == VK_SUBOPTIMAL_KHR )
 			vk.recreate_swapchain = true;
+		spd_ms[SPD_ACQUIRE] += SPD_Ms( t0, SDL_GetPerformanceCounter() );
 	}
+	spd_rec_start = SDL_GetPerformanceCounter();
 
 	memset( &bi, 0, sizeof( bi ) );
 	bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -2099,6 +2122,8 @@ void VKB_EndFrame( void )
 	VkPresentInfoKHR	pi;
 	int					n = 0;
 	VkResult			r;
+	Uint64				t0, t1;
+	static cvar_t		*vk_speeds;
 
 	if ( !vk.in_frame )
 		return;
@@ -2134,6 +2159,8 @@ void VKB_EndFrame( void )
 			VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0 );
 	}
 	qvkEndCommandBuffer( f->draw_cb );
+	t0 = SDL_GetPerformanceCounter();
+	spd_ms[SPD_RECORD] += SPD_Ms( spd_rec_start, t0 );
 
 	if ( vk.upload_open )
 	{
@@ -2160,6 +2187,8 @@ void VKB_EndFrame( void )
 		VK_Error( "vkQueueSubmit", r );
 	f->submitted = true;
 	f->serial = ++vk.submit_count;
+	t1 = SDL_GetPerformanceCounter();
+	spd_ms[SPD_SUBMIT] += SPD_Ms( t0, t1 );
 
 	if ( vk.have_image )
 	{
@@ -2173,6 +2202,25 @@ void VKB_EndFrame( void )
 		r = qvkQueuePresentKHR( vk.queue, &pi );
 		if ( r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR )
 			vk.recreate_swapchain = true;
+	}
+	t0 = SDL_GetPerformanceCounter();
+	spd_ms[SPD_PRESENT] += SPD_Ms( t1, t0 );
+	if ( spd_last_end )
+		spd_ms[SPD_FRAME] += SPD_Ms( spd_last_end, t0 );
+	spd_last_end = t0;
+	if ( ++spd_frames >= 200 )
+	{
+		if ( !vk_speeds )
+			vk_speeds = ri.Cvar_Get( "vk_speeds", "0", 0 );
+		if ( vk_speeds->value )
+			ri.Con_Printf( PRINT_ALL, "vk_speeds: frame %.2f ms (%.0f fps): gpu wait %.2f, acquire %.2f, "
+				"record %.2f, submit %.2f, present %.2f; %d draws in %d batches\n",
+				spd_ms[SPD_FRAME] / spd_frames, spd_frames * 1000.0 / ( spd_ms[SPD_FRAME] + 0.0001 ),
+				spd_ms[SPD_FENCE] / spd_frames, spd_ms[SPD_ACQUIRE] / spd_frames,
+				spd_ms[SPD_RECORD] / spd_frames, spd_ms[SPD_SUBMIT] / spd_frames,
+				spd_ms[SPD_PRESENT] / spd_frames, spd_draws / spd_frames, spd_batches / spd_frames );
+		memset( spd_ms, 0, sizeof( spd_ms ) );
+		spd_frames = spd_draws = spd_batches = 0;
 	}
 
 	vk.in_frame = false;

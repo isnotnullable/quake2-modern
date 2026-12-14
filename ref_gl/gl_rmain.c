@@ -1054,9 +1054,11 @@ qboolean R_SetMode (void)
 	rserr_t err;
 	qboolean fullscreen;
 
-	// borderless fullscreen (2) needs no display mode change, so only
-	// exclusive fullscreen (1) is refused for drivers that can't CDS
-	if ( vid_fullscreen->modified && !gl_config.allow_cds && vid_fullscreen->value != 2 )
+	// windowed (0) and borderless fullscreen (2) need no display mode
+	// change, so only exclusive fullscreen (1) is refused for drivers that
+	// can't CDS.  (Checking only for 2 turned windowed into exclusive
+	// fullscreen at startup, before allow_cds is known.)
+	if ( vid_fullscreen->modified && !gl_config.allow_cds && vid_fullscreen->value == 1 )
 	{
 		ri.Con_Printf( PRINT_ALL, "R_SetMode() - CDS not allowed with this driver\n" );
 		ri.Cvar_SetValue( "vid_fullscreen", !vid_fullscreen->value );
