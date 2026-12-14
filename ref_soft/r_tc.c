@@ -567,7 +567,9 @@ static void TC_ViewDoneBand (int band, void *arg)
 
 void R_TC_ViewDone (void)
 {
-	if (!r_tc_present)
+	// only needed while a blend is on screen: otherwise the presenter's
+	// palette is the plain one and 8-bit view pixels already look right
+	if (!r_tc_present || r_newrefdef.blend[3] <= 0)
 		return;
 	R_RunJobs (TC_ViewDoneBand, r_numthreads * 2, NULL);
 }
