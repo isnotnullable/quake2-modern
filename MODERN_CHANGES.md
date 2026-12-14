@@ -179,6 +179,10 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
 * **Underwater warp** overflowed its tables above 1280 px wide. The view is now
   warped at full resolution, with wave period and amplitude scaled to the screen
   height, so it looks like the original but sharp.
+* **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
+  with "Bad modeltype": explosions, beams and lasers still on screen kept
+  model pointers from the renderer that had just been unloaded. They are now
+  cleared when the new renderer loads the map.
 
 ### Performance pass
 
