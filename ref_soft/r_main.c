@@ -1050,6 +1050,7 @@ void R_RenderFrame (refdef_t *fd)
 		dp_time2 = Sys_Milliseconds ();
 
 	R_DrawAlphaSurfaces();
+	R_TC_ViewDone ();
 
 	R_SetLightLevel ();
 

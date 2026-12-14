@@ -552,6 +552,7 @@ extern int		r_alias_tcalpha;	// true-colour translucent model alpha, 0-256
 extern int		r_tc_cachemode;
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);
+void R_TC_ViewDone (void);
 extern unsigned	*tc_buffer;
 extern byte		*tc_index8;
 extern unsigned	tc_tag;

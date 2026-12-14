@@ -537,6 +537,42 @@ void R_TC_WorldDone (void)
 }
 
 /*
+** R_TC_ViewDone: the 3D view is finished.  Any view pixel still 8-bit
+** (stippled translucency and the like) takes its palette colour into the
+** true-colour plane, so the full-screen blend reaches the whole view and
+** nothing else: the HUD and menus drawn after this stay unblended, as in GL.
+*/
+static void TC_ViewDoneBand (int band, void *arg)
+{
+	int			nb = r_numthreads * 2;
+	int			y0 = r_refdef.vrect.y + r_refdef.vrect.height * band / nb;
+	int			y1 = r_refdef.vrect.y + r_refdef.vrect.height * (band + 1) / nb;
+	int			x0 = r_refdef.vrect.x, x1 = r_refdef.vrect.x + r_refdef.vrect.width;
+	unsigned	tag = tc_tag;
+	int			x, y;
+
+	for (y=y0 ; y<y1 ; y++)
+	{
+		const byte	*s8 = vid.buffer + y * vid.rowbytes;
+		byte		*i8 = tc_index8 + y * vid.width;
+		unsigned	*tc = tc_buffer + y * vid.width;
+		for (x=x0 ; x<x1 ; x++)
+			if ((tc[x] >> 24) != tag || s8[x] != i8[x])
+			{
+				tc[x] = tc_pal[s8[x]] | (tag << 24);
+				i8[x] = s8[x];
+			}
+	}
+}
+
+void R_TC_ViewDone (void)
+{
+	if (!r_tc_present)
+		return;
+	R_RunJobs (TC_ViewDoneBand, r_numthreads * 2, NULL);
+}
+
+/*
 =================
 R_ComposeFrame32
 
@@ -552,6 +588,7 @@ typedef struct
 	const unsigned	*pal32;
 	qboolean		tc;
 	unsigned		gr[256], gg[256], gb[256];
+	unsigned		pal8[256];		// for the 8-bit pixels of a true-colour frame
 } compose_t;
 
 static void TC_ComposeBand (int band, void *arg)
@@ -586,7 +623,7 @@ static void TC_ComposeBand (int band, void *arg)
 				if ((v >> 24) == tag && s8[x] == i8[x])
 					d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
 				else
-					d[x] = pal[s8[x]];
+					d[x] = c->pal8[s8[x]];
 			}
 		}
 	}
@@ -617,6 +654,18 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
 
 	if (c.tc)
 	{
+		// 8-bit pixels left are the HUD, console and menus: the unblended
+		// palette (the presenter's pal32 carries the blend, R_CalcPalette)
+		for (x=0 ; x<256 ; x++)
+		{
+			const byte *p = (const byte *)&d_8to24table[x];
+			c.pal8[x] = (sw_state.gammatable[p[0]] << 16) | (sw_state.gammatable[p[1]] << 8) | sw_state.gammatable[p[2]];
+		}
+		c.pal8[0] = pal32[0];
+		c.pal8[255] = pal32[255];
+		if (r_newrefdef.blend[3] <= 0)
+			memcpy (c.pal8, pal32, sizeof(c.pal8));
+
 		// the full-screen blend (damage, pickups, quad, underwater) the
 		// 8-bit palette carries (R_CalcPalette), applied before gamma, as GL
 		// draws it over the view

@@ -828,14 +828,37 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 	const int		skinwidth = r_affinetridesc.skinwidth;
 	const int		skinlast = r_affinetridesc.skinwidth * r_affinetridesc.skinheight - 1;
 	int				i0 = lptex - (const byte *)r_affinetridesc.pskin, i1, i2, i3, fac;
-	unsigned		c, r8, g8, b8;
+	unsigned		c, r8, g8, b8, alpha;
 
 	if ((unsigned)i0 > (unsigned)skinlast)
 		i0 = i0 < 0 ? 0 : skinlast;
 	i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
 	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
 	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
-	c = TC_Bilerp (skin32[i0], skin32[i1], skin32[i2], skin32[i3], (lsfrac >> 8) & 0xFF, (ltfrac >> 8) & 0xFF);
+	{
+		// transparent texels (index 255, alpha 0) are left out, as GL's
+		// blended skins do, so smoke and similar effects have no square edge
+		const unsigned	t[4] = { skin32[i0], skin32[i1], skin32[i2], skin32[i3] };
+		const int		fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF;
+		const int		w[4] = { (256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy };
+		unsigned		r = 0, g = 0, b = 0, sum = 0;
+		int				k;
+		for (k=0 ; k<4 ; k++)
+		{
+			int wk;
+			if (!(t[k] >> 24))
+				continue;
+			wk = w[k] >> 8;
+			r += ((t[k] >> 16) & 0xFF) * wk;
+			g += ((t[k] >> 8) & 0xFF) * wk;
+			b += (t[k] & 0xFF) * wk;
+			sum += wk;
+		}
+		if (!sum)
+			return 0;		// alpha 0: fully transparent here
+		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
+		alpha = sum > 255 ? 255 : sum;
+	}
 	if (tc_fullbright[*lptex])
 	{
 		r8 = (c >> 16) & 0xFF;
@@ -849,7 +872,7 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 		g8 = (((c >> 8) & 0xFF) * ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
 		b8 = ((c & 0xFF) * ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
 	}
-	return (r8 << 16) | (g8 << 8) | b8;
+	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
 }
 
 /*
@@ -904,7 +927,7 @@ void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[temp+ *lpdest*256];
-						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), r_alias_tcalpha), *lpdest);
+						{ unsigned c = R_AliasTCColor (lptex, lsfrac, ltfrac, llight); TC_PUT (ofs, TC_Lerp (cur, c, (r_alias_tcalpha * ((c >> 24) + 1)) >> 8), *lpdest); }
 					}
 					else
 						*lpdest = vid.alphamap[temp+ *lpdest*256];
@@ -1030,7 +1053,7 @@ void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 						int ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned cur = TC_CURRENT (ofs);
 						*lpdest = vid.alphamap[temp*256 + *lpdest];
-						TC_PUT (ofs, TC_Lerp (cur, R_AliasTCColor (lptex, lsfrac, ltfrac, llight), r_alias_tcalpha), *lpdest);
+						{ unsigned c = R_AliasTCColor (lptex, lsfrac, ltfrac, llight); TC_PUT (ofs, TC_Lerp (cur, c, (r_alias_tcalpha * ((c >> 24) + 1)) >> 8), *lpdest); }
 					}
 					else
 						*lpdest = vid.alphamap[temp*256 + *lpdest];
