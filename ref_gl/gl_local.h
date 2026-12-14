@@ -313,6 +313,8 @@ void	Draw_Fill (int x, int y, int w, int h, int c);
 void	Draw_FadeScreen (void);
 void	Draw_StretchRaw (int x, int y, int w, int h, int cols, int rows, byte *data);
 void	Draw_Cinematic (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
+void	Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial);
+void	Draw_ResetCinematicRGBA (void);
 void	Draw_CharScaled (int x, int y, int num, int scale);
 void	Draw_PicScaled (int x, int y, int scale, char *pic);
 

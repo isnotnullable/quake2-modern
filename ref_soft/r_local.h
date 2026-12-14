@@ -798,6 +798,8 @@ void    Draw_Cinematic (int x, int y, int w, int h, int cols, int rows, byte *da
 void    Draw_CharScaled (int x, int y, int num, int scale);
 void    Draw_PicScaled (int x, int y, int scale, char *name);
 extern qboolean (*sw_cinematic_hook) (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
+void    Draw_CinematicRGBA (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial);
+extern qboolean (*sw_cinematic_rgba_hook) (int x, int y, int w, int h, int cols, int rows, const byte *rgba);
 void    Draw_Char (int x, int y, int c);
 void    Draw_TileClear (int x, int y, int w, int h, char *name);
 void    Draw_Fill (int x, int y, int w, int h, int c);

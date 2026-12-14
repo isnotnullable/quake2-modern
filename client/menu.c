@@ -1033,6 +1033,7 @@ static menulist_s		s_options_quality_list;
 static menulist_s		s_options_device_list;
 static const char		**s_options_devnames;
 static menulist_s		s_options_console_action;
+static menulist_s		s_options_cinematics_box;
 
 static void CrosshairFunc( void *unused )
 {
@@ -1209,8 +1210,22 @@ static void UpdateSoundQualityFunc( void *unused )
 	CL_Snd_Restart_f();
 }
 
+static void CinematicsFunc( void *unused )
+{
+	Cvar_SetValue( "cin_mode", s_options_cinematics_box.curvalue );
+}
+
 void Options_MenuInit( void )
 {
+	static const char *cinematics_names[] =
+	{
+		"classic",
+		"HD remaster",
+		"AI upscaled",
+		0
+	};
+	cvar_t *cin_mode;
+
 	static const char *cd_music_items[] =
 	{
 		"disabled",
@@ -1356,19 +1371,28 @@ void Options_MenuInit( void )
 
 	s_options_customize_options_action.generic.type	= MTYPE_ACTION;
 	s_options_customize_options_action.generic.x		= 0;
-	s_options_customize_options_action.generic.y		= 140;
+	cin_mode = Cvar_Get( "cin_mode", "0", CVAR_ARCHIVE );
+	s_options_cinematics_box.generic.type = MTYPE_SPINCONTROL;
+	s_options_cinematics_box.generic.x	= 0;
+	s_options_cinematics_box.generic.y	= 130;
+	s_options_cinematics_box.generic.name	= "cinematics";
+	s_options_cinematics_box.generic.callback = CinematicsFunc;
+	s_options_cinematics_box.itemnames = cinematics_names;
+	s_options_cinematics_box.curvalue = ( cin_mode->value >= 0 && cin_mode->value <= 2 ) ? ( int ) cin_mode->value : 0;
+
+	s_options_customize_options_action.generic.y		= 150;
 	s_options_customize_options_action.generic.name	= "customize controls";
 	s_options_customize_options_action.generic.callback = CustomizeControlsFunc;
 
 	s_options_defaults_action.generic.type	= MTYPE_ACTION;
 	s_options_defaults_action.generic.x		= 0;
-	s_options_defaults_action.generic.y		= 150;
+	s_options_defaults_action.generic.y		= 160;
 	s_options_defaults_action.generic.name	= "reset defaults";
 	s_options_defaults_action.generic.callback = ControlsResetDefaultsFunc;
 
 	s_options_console_action.generic.type	= MTYPE_ACTION;
 	s_options_console_action.generic.x		= 0;
-	s_options_console_action.generic.y		= 160;
+	s_options_console_action.generic.y		= 170;
 	s_options_console_action.generic.name	= "go to console";
 	s_options_console_action.generic.callback = ConsoleFunc;
 
@@ -1386,6 +1410,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_freelook_box );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_crosshair_box );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_joystick_box );
+	Menu_AddItem( &s_options_menu, ( void * ) &s_options_cinematics_box );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_customize_options_action );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_defaults_action );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_console_action );

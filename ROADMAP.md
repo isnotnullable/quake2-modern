@@ -1,7 +1,8 @@
 # Roadmap
 
 This file is kept current: every pull request that changes the state of an item
-also updates this file.
+also updates this file. [MODERN_CHANGES.md](MODERN_CHANGES.md) describes what is
+already on `main`, with a short summary of this roadmap.
 
 Ground rules for everything below:
 
@@ -19,15 +20,37 @@ Ground rules for everything below:
 - Modern defaults: WASD movement and mouselook
 - Public source repository
 - SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); macOS builds are not run yet because GitHub has given the CI job no Mac runner
+- Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
+- Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
-| HD and AI-upscaled cinematics, classic videos still selectable | [PR #1](https://github.com/isnotnullable/quake2-modern/pull/1) | In review |
-| Software renderer: true-colour world, models and view weapon; multithreaded, CPU-topology-aware rendering; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review |
-| Sound output device selection; quit screen accepts Enter | [PR #4](https://github.com/isnotnullable/quake2-modern/pull/4) | In review |
-| Full settings menus | not started | Next after sound device |
+| Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
+| Full settings menus | not started | Next |
+
+## Software renderer performance
+
+![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+
+All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
+
+| Build | What changed | Filter on | Filter off |
+|---|---|---|---|
+| v8 | bug fixes, single-threaded | 40.7 | 52.7 |
+| v9 | true-colour world, single-threaded | 15.1 | 52.9 |
+| v11 | multithreaded world and surface cache | 49.1 | 77.7 |
+| v15 | multithreaded models, CPU topology | 58.0 | 88.5 |
+| v17 | true-colour sprites, beams, water, sky, particles | 52.9 | 86.2 |
+
+| CPU setup (v17) | Filter on | Filter off |
+|---|---|---|
+| 8 cores, 8 threads | 43.3 | 87.9 |
+| 8 cores, 16 threads (one die) | 49.2 | 93.5 |
+| 32 cores, 64 threads (auto) | 52.9 | 86.2 |
+
+A sweep from 1 to 32 cores at 1440p and 1080p is being measured, together with the v18 fixes. The chart is drawn by `scripts/fps_bars.py` from `docs/fps-history.json`.
 
 ## Planned, in this order
 
@@ -52,4 +75,7 @@ Ground rules for everything below:
 
 ## Backlog (not soon)
 
-- Modern water reflections in every renderer (software, OpenGL, Vulkan).
+1. Modern water reflections in every renderer (software, OpenGL, Vulkan).
+2. After reflections land: a SIMD intrinsics optimization pass on the software
+   renderer (SSE/AVX2 on x86, NEON on ARM Macs), keeping the plain C path as
+   the reference.
