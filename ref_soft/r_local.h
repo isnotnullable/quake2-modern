@@ -513,7 +513,7 @@ extern int      d_pix_min, d_pix_max, d_pix_shift;
 
 extern pixel_t  *d_viewbuffer;
 extern short *d_pzbuffer;
-extern unsigned int d_zrowbytes, d_zwidth;
+extern int d_zrowbytes, d_zwidth;		// signed: offsets from them can be negative
 extern short    *zspantable[MAXHEIGHT];
 extern int      d_scantable[MAXHEIGHT];
 

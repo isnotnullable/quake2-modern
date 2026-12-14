@@ -1,39 +1,83 @@
-# Modern build for the Win32 port of Quake 2 (32-bit x86).
+# Quake 2 on SDL3: Windows, macOS and Linux.
 #
-# Works with Visual Studio (choose the Win32 platform: -A Win32) and with
-# MinGW-w64 (native MSYS2 or the cross toolchain in cmake/mingw-i686.cmake).
+# SDL3 provides the window, OpenGL context, input and audio.  Point CMake at
+# an SDL3 development package if it is not installed system-wide:
+#
+#   Windows (Visual Studio), 32-bit like the original game:
+#     cmake -S . -B build -A Win32 -DSDL3_DIR=C:/SDL3-3.x/cmake
+#   Windows, cross-compiled with MinGW-w64 from Linux:
+#     cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
+#           -DSDL3_DIR=/path/to/SDL3-3.x/i686-w64-mingw32/lib/cmake/SDL3
+#   macOS (Homebrew: brew install sdl3) or Linux:
+#     cmake -S . -B build
+#
 # The 1997 MASM/inline-asm paths are not built: C_ONLY is defined, so the
 # portable C rasterizers are used (and these are what the performance pass
 # in ref_soft targets).
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.16)
 project(quake2 C)
-
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-  message(FATAL_ERROR "Quake 2 3.21 is 32-bit only. Configure with -A Win32 (Visual Studio) or an i686 MinGW toolchain.")
-endif()
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_definitions(-DC_ONLY -D_CRT_SECURE_NO_WARNINGS -DWIN32 -D_WINDOWS)
+find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-shared)
+
+# Everything lands in one folder laid out like an installed game:
+#   quake2(.exe), ref_soft, ref_gl, SDL3 next to each other, the game
+#   library in baseq2/.  Copy pak0.pak etc. into baseq2/ to play from there.
+set(Q2_OUT ${CMAKE_BINARY_DIR}/release)
+foreach(cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY${cfg} ${Q2_OUT})
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY${cfg} ${Q2_OUT})
+endforeach()
+
+add_definitions(-DC_ONLY)
+if(WIN32)
+  add_definitions(-D_CRT_SECURE_NO_WARNINGS -DWIN32 -D_WINDOWS)
+endif()
+if(APPLE)
+  # OpenGL still works on macOS (legacy 2.1 profile) but is marked deprecated
+  add_definitions(-DGL_SILENCE_DEPRECATION)
+endif()
+
 if(MSVC)
-  # /arch:SSE2 is already the default for 32-bit MSVC since VS2012
   add_compile_options(/W1)
   set(CMAKE_C_FLAGS_RELEASE "/O2 /Ob2 /DNDEBUG")
 else()
-  add_compile_options(-w -fno-strict-aliasing -fcommon)
-  # SSE2 scalar math instead of x87.  This matters a lot for the software
-  # renderer's C paths: on x87 every (int)float cast compiles to a pair of
-  # FPU control-word reloads, and the span drawers do several per span.
-  add_compile_options(-msse2 -mfpmath=sse)
+  add_compile_options(-w -fno-strict-aliasing -fcommon -fno-delete-null-pointer-checks)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i.86|x86)$" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # SSE2 scalar math instead of x87.  This matters a lot for the software
+    # renderer's C paths: on x87 every (int)float cast compiles to a pair of
+    # FPU control-word reloads, and the span drawers do several per span.
+    add_compile_options(-msse2 -mfpmath=sse)
+  endif()
   set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
   set(CMAKE_SHARED_LIBRARY_PREFIX "")
-  # keep the stdcall/cdecl exports undecorated like the MSVC .def files
-  set(DLL_LINK -static-libgcc -Wl,--enable-stdcall-fixup -Wl,--kill-at)
+  set(CMAKE_SHARED_MODULE_PREFIX "")
+  if(WIN32)
+    # keep the stdcall/cdecl exports undecorated like the MSVC .def files
+    set(DLL_LINK -static-libgcc -Wl,--enable-stdcall-fixup -Wl,--kill-at)
+  endif()
+endif()
+
+# Find SDL3 (and each other) next to the executable at run time
+if(APPLE)
+  set(CMAKE_BUILD_RPATH "@executable_path")
+  set(CMAKE_INSTALL_RPATH "@executable_path")
+elseif(UNIX)
+  set(CMAKE_BUILD_RPATH "$ORIGIN")
+  set(CMAKE_INSTALL_RPATH "$ORIGIN")
 endif()
 
 set(SHARED game/q_shared.c)
+if(WIN32)
+  set(PLATFORM_SH win32/q_shwin.c)
+  set(PLATFORM_NET win32/net_wins.c)
+else()
+  set(PLATFORM_SH sdl/q_shunix.c linux/glob.c)
+  set(PLATFORM_NET linux/net_udp.c)
+endif()
 
 # --------------------------------------------- Ogg Theora / Vorbis decoders
 # For the HD and AI-upscaled cinematics (client/cl_ogv.c).  Xiph's libogg,
@@ -61,49 +105,93 @@ target_include_directories(xiph PUBLIC
   third_party/ogg/include third_party/vorbis/include third_party/theora/include
   PRIVATE third_party/vorbis/lib)
 
-# ---------------------------------------------------------------- quake2.exe
+# ---------------------------------------------------------------- quake2
 add_executable(quake2 WIN32
   client/cl_cin.c client/cl_ogv.c client/cl_ents.c client/cl_fx.c client/cl_input.c
   client/cl_inv.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
   client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
   client/console.c client/keys.c client/menu.c client/qmenu.c
   client/snd_dma.c client/snd_mem.c client/snd_mix.c client/x86.c
+  client/vid_menu.c
   qcommon/cmd.c qcommon/cmodel.c qcommon/common.c qcommon/crc.c
   qcommon/cvar.c qcommon/files.c qcommon/md4.c qcommon/net_chan.c
   qcommon/pmove.c
   server/sv_ccmds.c server/sv_ents.c server/sv_game.c server/sv_init.c
   server/sv_main.c server/sv_send.c server/sv_user.c server/sv_world.c
-  win32/cd_win.c win32/conproc.c win32/in_win.c win32/net_wins.c
-  win32/q_shwin.c win32/snd_win.c win32/sys_win.c win32/vid_dll.c
-  win32/vid_menu.c win32/steam_win.c win32/q2.rc
+  sdl/sys_sdl.c sdl/vid_sdl.c sdl/in_sdl.c sdl/snd_sdl.c sdl/cd_null.c
+  ${PLATFORM_SH} ${PLATFORM_NET}
   game/m_flash.c ${SHARED})
-target_link_libraries(quake2 xiph winmm wsock32 user32 gdi32 kernel32 advapi32)
-if(NOT MSVC)
-  target_link_libraries(quake2 -static-libgcc)
+if(WIN32)
+  target_sources(quake2 PRIVATE win32/q2.rc win32/steam_win.c)
+  target_link_libraries(quake2 winmm ws2_32 wsock32 advapi32)
+  if(NOT MSVC)
+    target_link_libraries(quake2 -static-libgcc)
+  endif()
+else()
+  target_link_libraries(quake2 m)
 endif()
+target_link_libraries(quake2 xiph SDL3::SDL3-shared)
 
-# ------------------------------------------------------------- ref_soft.dll
-add_library(ref_soft SHARED
+# ------------------------------------------------------------- ref_soft
+add_library(ref_soft MODULE
   ref_soft/r_aclip.c ref_soft/r_alias.c ref_soft/r_bsp.c ref_soft/r_draw.c
   ref_soft/r_edge.c ref_soft/r_image.c ref_soft/r_light.c ref_soft/r_main.c
   ref_soft/r_misc.c ref_soft/r_model.c ref_soft/r_part.c ref_soft/r_poly.c
   ref_soft/r_polyse.c ref_soft/r_rast.c ref_soft/r_scan.c ref_soft/r_sprite.c
   ref_soft/r_surf.c
-  win32/rw_ddraw.c win32/rw_dib.c win32/rw_imp.c win32/q_shwin.c
-  ref_soft/ref_soft.def ${SHARED})
-target_link_libraries(ref_soft user32 gdi32 winmm kernel32 ${DLL_LINK})
+  sdl/rw_sdl.c ${PLATFORM_SH} ${SHARED})
+target_link_libraries(ref_soft SDL3::SDL3-shared ${DLL_LINK})
 
-# --------------------------------------------------------------- ref_gl.dll
-add_library(ref_gl SHARED
+# --------------------------------------------------------------- ref_gl
+add_library(ref_gl MODULE
   ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
   ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
   ref_gl/gl_warp.c
-  win32/glw_imp.c win32/qgl_win.c win32/q_shwin.c
-  ref_gl/ref_gl.def ${SHARED})
-target_link_libraries(ref_gl user32 gdi32 winmm kernel32 ${DLL_LINK})
+  sdl/glimp_sdl.c sdl/qgl_sdl.c ${PLATFORM_SH} ${SHARED})
+target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})
 
-# ------------------------------------------------------------ gamex86.dll
+if(WIN32)
+  target_sources(ref_soft PRIVATE ref_soft/ref_soft.def)
+  target_sources(ref_gl PRIVATE ref_gl/ref_gl.def)
+  target_link_libraries(ref_soft winmm)
+  target_link_libraries(ref_gl winmm)
+else()
+  target_link_libraries(ref_soft m)
+  target_link_libraries(ref_gl m)
+endif()
+
+# ----------------------------------------------------------- game library
+# 32-bit Windows keeps id's name (gamex86.dll) so existing mods load;
+# everything else is game.dll / game.dylib / game.so.
 file(GLOB GAME_SRC game/*.c)
-add_library(game SHARED ${GAME_SRC} game/game.def)
-set_target_properties(game PROPERTIES OUTPUT_NAME gamex86)
-target_link_libraries(game user32 winmm kernel32 ${DLL_LINK})
+add_library(game MODULE ${GAME_SRC})
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set_target_properties(game PROPERTIES OUTPUT_NAME gamex86)
+endif()
+foreach(cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+  set_target_properties(game PROPERTIES LIBRARY_OUTPUT_DIRECTORY${cfg} ${Q2_OUT}/baseq2)
+endforeach()
+if(WIN32)
+  target_sources(game PRIVATE game/game.def)
+  target_link_libraries(game winmm ${DLL_LINK})
+else()
+  target_link_libraries(game m)
+endif()
+
+if(APPLE)
+  # SDL_LoadObject looks for ref_*.dylib / game.dylib
+  set_target_properties(ref_soft ref_gl game PROPERTIES SUFFIX ".dylib")
+endif()
+
+# ---------------------------------------------- SDL3 next to the executable
+add_custom_command(TARGET quake2 POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          $<TARGET_FILE:SDL3::SDL3-shared> ${Q2_OUT}/
+  COMMENT "Copying the SDL3 library next to quake2")
+if(APPLE OR (UNIX AND NOT WIN32))
+  # the versioned name the libraries were linked against (libSDL3.0.dylib,
+  # libSDL3.so.0)
+  add_custom_command(TARGET quake2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_SONAME_FILE:SDL3::SDL3-shared> ${Q2_OUT}/)
+endif()
