@@ -3929,6 +3929,13 @@ const char *M_Quit_Key (int key)
 		M_PopMenu ();
 		break;
 
+	case K_ENTER:
+	case K_KP_ENTER:
+		// a fresh press only: Enter held down from choosing "quit" in the
+		// main menu must not auto-repeat straight through this screen
+		if (key_repeats[key] > 1)
+			break;
+		// fall through
 	case 'Y':
 	case 'y':
 		cls.key_dest = key_console;
