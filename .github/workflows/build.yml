@@ -67,7 +67,9 @@ jobs:
 
   macos:
     name: macOS (universal, untested)
-    runs-on: macos-latest
+    # Intel runner: the arm64 pool has had no capacity for this repo; the
+    # build is universal (arm64 + x86_64) either way
+    runs-on: macos-15-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
