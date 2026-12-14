@@ -566,11 +566,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #24
   The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
   legible with AI menu and HUD art on; the 16:9 console background step runs
   the VAE in tiles and the text encoder on the CPU, after a GPU device loss.
   - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #24 number
 - **`b4d7774`** · 2026-12-14 22:52 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
