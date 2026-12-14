@@ -369,6 +369,8 @@ void ( APIENTRY * qglLockArraysEXT) (int , int);
 void ( APIENTRY * qglUnlockArraysEXT) (void);
 void ( APIENTRY * qglMTexCoord2fSGIS)( GLenum, GLfloat, GLfloat );
 void ( APIENTRY * qglSelectTextureSGIS)( GLenum );
+void ( APIENTRY * qglActiveTextureARB)( GLenum );
+void ( APIENTRY * qglClientActiveTextureARB)( GLenum );
 
 static void *QGL_Get( const char *name )
 {
@@ -732,6 +734,8 @@ void QGL_Shutdown( void )
 	qglUnlockArraysEXT = NULL;
 	qglMTexCoord2fSGIS = NULL;
 	qglSelectTextureSGIS = NULL;
+	qglActiveTextureARB = NULL;
+	qglClientActiveTextureARB = NULL;
 }
 
 /*
@@ -1096,6 +1100,8 @@ qboolean QGL_Init( const char *dllname )
 	qglUnlockArraysEXT = NULL;
 	qglMTexCoord2fSGIS = NULL;
 	qglSelectTextureSGIS = NULL;
+	qglActiveTextureARB = NULL;
+	qglClientActiveTextureARB = NULL;
 
 	return true;
 }
