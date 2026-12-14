@@ -1030,7 +1030,8 @@ static menuslider_s		s_options_sfxvolume_slider;
 static menulist_s		s_options_joystick_box;
 static menulist_s		s_options_cdvolume_box;
 static menulist_s		s_options_quality_list;
-static menulist_s		s_options_compatibility_list;
+static menulist_s		s_options_device_list;
+static const char		**s_options_devnames;
 static menulist_s		s_options_console_action;
 static menulist_s		s_options_cinematics_box;
 
@@ -1167,6 +1168,24 @@ static void ConsoleFunc( void *unused )
 	cls.key_dest = key_console;
 }
 
+static void UpdateSoundDeviceFunc( void *unused )
+{
+	int i = s_options_device_list.curvalue;
+
+	// entry 0 is the system default (an empty s_device)
+	Cvar_Set( "s_device", ( i <= 0 || !s_options_devnames ) ? "" : ( char * ) s_options_devnames[i] );
+
+	M_DrawTextBox( 8, 120 - 48, 36, 3 );
+	M_Print( 16 + 16, 120 - 48 + 8,  "Restarting the sound system. This" );
+	M_Print( 16 + 16, 120 - 48 + 16, "could take up to a minute, so" );
+	M_Print( 16 + 16, 120 - 48 + 24, "please be patient." );
+
+	// the text box won't show up unless we do a buffer swap
+	re.EndFrame();
+
+	CL_Snd_Restart_f();
+}
+
 static void UpdateSoundQualityFunc( void *unused )
 {
 	if ( s_options_quality_list.curvalue )
@@ -1180,8 +1199,6 @@ static void UpdateSoundQualityFunc( void *unused )
 		Cvar_SetValue( "s_loadas8bit", true );
 	}
 	
-	Cvar_SetValue( "s_primary", s_options_compatibility_list.curvalue );
-
 	M_DrawTextBox( 8, 120 - 48, 36, 3 );
 	M_Print( 16 + 16, 120 - 48 + 8,  "Restarting the sound system. This" );
 	M_Print( 16 + 16, 120 - 48 + 16, "could take up to a minute, so" );
@@ -1218,11 +1235,6 @@ void Options_MenuInit( void )
 	static const char *quality_items[] =
 	{
 		"low", "high", 0
-	};
-
-	static const char *compatibility_items[] =
-	{
-		"max compatibility", "max performance", 0
 	};
 
 	static const char *yesno_names[] =
@@ -1275,13 +1287,23 @@ void Options_MenuInit( void )
 	s_options_quality_list.itemnames		= quality_items;
 	s_options_quality_list.curvalue			= !Cvar_VariableValue( "s_loadas8bit" );
 
-	s_options_compatibility_list.generic.type	= MTYPE_SPINCONTROL;
-	s_options_compatibility_list.generic.x		= 0;
-	s_options_compatibility_list.generic.y		= 30;
-	s_options_compatibility_list.generic.name	= "sound compatibility";
-	s_options_compatibility_list.generic.callback = UpdateSoundQualityFunc;
-	s_options_compatibility_list.itemnames		= compatibility_items;
-	s_options_compatibility_list.curvalue		= Cvar_VariableValue( "s_primary" );
+	// the output device, in the slot of id's DirectSound-only
+	// sound compatibility option
+	{
+		int i, n = S_GetDeviceList( &s_options_devnames );
+		char *cur = Cvar_VariableString( "s_device" );
+
+		s_options_device_list.curvalue = 0;
+		for ( i = 1; i < n; i++ )
+			if ( cur[0] && !Q_stricmp( cur, ( char * ) s_options_devnames[i] ) )
+				s_options_device_list.curvalue = i;
+	}
+	s_options_device_list.generic.type	= MTYPE_SPINCONTROL;
+	s_options_device_list.generic.x		= 0;
+	s_options_device_list.generic.y		= 30;
+	s_options_device_list.generic.name	= "sound device";
+	s_options_device_list.generic.callback = UpdateSoundDeviceFunc;
+	s_options_device_list.itemnames		= s_options_devnames;
 
 	s_options_sensitivity_slider.generic.type	= MTYPE_SLIDER;
 	s_options_sensitivity_slider.generic.x		= 0;
@@ -1379,7 +1401,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_sfxvolume_slider );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_cdvolume_box );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_quality_list );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_compatibility_list );
+	Menu_AddItem( &s_options_menu, ( void * ) &s_options_device_list );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_sensitivity_slider );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_alwaysrun_box );
 	Menu_AddItem( &s_options_menu, ( void * ) &s_options_invertmouse_box );
@@ -3932,6 +3954,13 @@ const char *M_Quit_Key (int key)
 		M_PopMenu ();
 		break;
 
+	case K_ENTER:
+	case K_KP_ENTER:
+		// a fresh press only: Enter held down from choosing "quit" in the
+		// main menu must not auto-repeat straight through this screen
+		if (key_repeats[key] > 1)
+			break;
+		// fall through
 	case 'Y':
 	case 'y':
 		cls.key_dest = key_console;
