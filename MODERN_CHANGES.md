@@ -468,8 +468,13 @@ These are not on `main` yet. Each pull request updates this file and
   models and HUD come out pixel-identical to OpenGL (within 1 of 255) on
   base1, jail1, power1, city1, fact1 and mine1, including sky, rockets,
   explosions, particles, screen blends, the menus and the scaled console. The
-  validation layer reports no errors. Not yet checked: classic `.cin`
-  cinematics (the test data has none) and real GPUs.
+  validation layer reports no errors. On the owner's GTX 1080 Ti (Windows,
+  NVIDIA driver, Vulkan 1.3) it loads, runs and looks the same as OpenGL.
+  Not yet checked: classic `.cin` cinematics (the test data has none).
+* `gl_swapinterval` works as in OpenGL: 1 is vsync (FIFO), 0 is uncapped
+  (IMMEDIATE, or MAILBOX with a spare image if the driver has no
+  IMMEDIATE). The first 1080 Ti test used MAILBOX and was held to exactly
+  twice the refresh rate (120 fps in timedemo against 903 for OpenGL).
 * New cvars: `vk_validation 1` turns on the Khronos validation layer (needs
   the Vulkan SDK) and prints its messages to the console; `vk_device N`
   picks a GPU by its number in the console list (-1, the default, prefers a
@@ -529,7 +534,8 @@ they were re-authored in UTC with the same content.)
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
-  - `pending` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
+  - `pending` isnotnullable (Opus 5.5): ref_vk: uncapped frame rate with gl_swapinterval 0
+  - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
 - **`0bb197b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #3

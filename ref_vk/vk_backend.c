@@ -1384,14 +1384,18 @@ static qboolean VK_CreateSwapchain( void )
 		}
 	}
 
+	// gl_swapinterval 0 means uncapped, like OpenGL without vsync: prefer
+	// IMMEDIATE.  MAILBOX is the fallback; NVIDIA's Windows driver releases
+	// a replaced mailbox image only at the next vblank, which capped the
+	// frame rate at twice the refresh rate.
 	if ( vk.swapinterval == 0 )
 	{
 		for ( i = 0; i < nmodes; i++ )
-			if ( modes[i] == VK_PRESENT_MODE_MAILBOX_KHR )
+			if ( modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR )
 				mode = modes[i];
 		if ( mode == VK_PRESENT_MODE_FIFO_KHR )
 			for ( i = 0; i < nmodes; i++ )
-				if ( modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR )
+				if ( modes[i] == VK_PRESENT_MODE_MAILBOX_KHR )
 					mode = modes[i];
 	}
 
@@ -1399,6 +1403,8 @@ static qboolean VK_CreateSwapchain( void )
 		ri.Sys_Error( ERR_FATAL, "Vulkan: the swapchain can't be a copy destination" );
 
 	count = caps.minImageCount + 1;
+	if ( mode == VK_PRESENT_MODE_MAILBOX_KHR && count < 4 )
+		count = 4;	// a spare image so a frame never waits for the replaced one
 	if ( caps.maxImageCount && count > caps.maxImageCount )
 		count = caps.maxImageCount;
 	if ( count > VK_MAX_SWAPCHAIN_IMAGES )
