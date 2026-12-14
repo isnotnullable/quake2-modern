@@ -413,6 +413,15 @@ elsewhere).
   the texel work (8-bit and 32-bit planes) is queued and filled in parallel,
   one surface per job, before the queued spans are drawn.
 - Still serial: edge sorting, models and particles.
+- CPU topology (`sw_threadaffinity`, Windows 10+): the pool reads cores,
+  last-level cache (CCX/CCD), NUMA node and efficiency class per logical CPU
+  from GetSystemCpuSetInformation, and L3 sizes from
+  GetLogicalProcessorInformationEx. Modes:
+  0 = auto: P-cores only on Intel hybrid, the larger-L3 CCD on AMD X3D, the
+  NUMA node with local memory on Threadripper / multi-socket, one thread per
+  physical core, pinned. 1 = unpinned, all logical CPUs. 2 = one L3 group.
+  3 = one NUMA node. 4 = all physical cores, pinned. 5 = all logical CPUs,
+  pinned. `sw_threads N` caps the count. The choice is printed to the console.
 
 ## View edge strips fix
 

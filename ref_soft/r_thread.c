@@ -5,13 +5,30 @@
 ** thread, and returns when all jobs are done.  Jobs are handed out through an
 ** atomic counter, so uneven jobs balance themselves.
 **
-** sw_threads 0 = automatic (logical CPUs, at most 32), 1 = single-threaded,
-** N = N threads in total.
+** sw_threads 0 = automatic, 1 = single-threaded, N = N threads in total.
+**
+** sw_threadaffinity picks which CPUs the pool runs on (Windows; elsewhere
+** threads are left to the OS):
+**   0  auto: performance cores only (Intel hybrid), the CCD with the
+**      biggest L3 (AMD X3D), the NUMA node with local memory (Threadripper
+**      / multi-socket), one thread per physical core
+**   1  no pinning: every logical CPU, scheduled by the OS (the old way)
+**   2  one L3 group (one CCX on Zen 1/2, one CCD on Zen 3+)
+**   3  one NUMA node
+**   4  every physical core (no SMT siblings), pinned
+**   5  every logical CPU, pinned
+** The topology comes from GetSystemCpuSetInformation (cores, last-level
+** cache, NUMA node and efficiency class per logical CPU) plus the L3 sizes
+** from GetLogicalProcessorInformationEx, so new CPUs need no table.
 */
 
 #include "r_local.h"
 
 #ifdef _WIN32
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0601
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 typedef HANDLE				rt_thread_t;
@@ -29,6 +46,211 @@ static int RT_NumCPUs (void)
 		return n;
 	GetSystemInfo (&si);
 	return si.dwNumberOfProcessors;
+}
+
+/*
+** CPU topology
+*/
+#define MAX_TOPO_CPUS	256
+
+typedef struct
+{
+	WORD	group;
+	BYTE	index;			// within the group
+	BYTE	core;			// CoreIndex (same for SMT siblings)
+	BYTE	llc;			// LastLevelCacheIndex
+	BYTE	node;			// NumaNodeIndex
+	BYTE	eff;			// EfficiencyClass: higher = faster core
+	BYTE	primary;		// first logical CPU of its core
+	DWORD	l3size;
+} topocpu_t;
+
+static topocpu_t	topo[MAX_TOPO_CPUS];
+static int			topo_count;
+static int			sel[MAX_TOPO_CPUS];	// chosen CPUs, indices into topo
+static int			sel_count;
+static char			topo_desc[256];
+
+typedef BOOL (WINAPI *GSCSI_t)(PSYSTEM_CPU_SET_INFORMATION, ULONG, PULONG, HANDLE, ULONG);
+
+static void RT_ReadTopology (void)
+{
+	GSCSI_t		pGSCSI;
+	ULONG		len = 0;
+	byte		*buf, *p;
+	DWORD		len2 = 0;
+	int			i, j;
+
+	topo_count = 0;
+	pGSCSI = (GSCSI_t)GetProcAddress (GetModuleHandleA ("kernel32.dll"), "GetSystemCpuSetInformation");
+	if (!pGSCSI)
+		return;		// before Windows 10: no pinning
+
+	pGSCSI (NULL, 0, &len, GetCurrentProcess (), 0);
+	if (!len || !(buf = malloc (len)))
+		return;
+	if (pGSCSI ((PSYSTEM_CPU_SET_INFORMATION)buf, len, &len, GetCurrentProcess (), 0))
+	{
+		for (p = buf ; p < buf + len && topo_count < MAX_TOPO_CPUS ; p += ((PSYSTEM_CPU_SET_INFORMATION)p)->Size)
+		{
+			PSYSTEM_CPU_SET_INFORMATION c = (PSYSTEM_CPU_SET_INFORMATION)p;
+			topocpu_t *t;
+			if (c->Type != CpuSetInformation)
+				continue;
+			t = &topo[topo_count++];
+			t->group = c->CpuSet.Group;
+			t->index = c->CpuSet.LogicalProcessorIndex;
+			t->core = c->CpuSet.CoreIndex;
+			t->llc = c->CpuSet.LastLevelCacheIndex;
+			t->node = c->CpuSet.NumaNodeIndex;
+			t->eff = c->CpuSet.EfficiencyClass;
+			t->l3size = 0;
+		}
+	}
+	free (buf);
+
+	for (i=0 ; i<topo_count ; i++)
+	{
+		topo[i].primary = 1;
+		for (j=0 ; j<i ; j++)
+			if (topo[j].core == topo[i].core && topo[j].group == topo[i].group)
+				topo[i].primary = 0;
+	}
+
+	// L3 sizes, by the cache's processor mask
+	GetLogicalProcessorInformationEx (RelationCache, NULL, &len2);
+	if (len2 && (buf = malloc (len2)))
+	{
+		if (GetLogicalProcessorInformationEx (RelationCache, (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buf, &len2))
+		{
+			for (p = buf ; p < buf + len2 ; p += ((PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)p)->Size)
+			{
+				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX e = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)p;
+				if (e->Relationship != RelationCache || e->Cache.Level != 3)
+					continue;
+				for (i=0 ; i<topo_count ; i++)
+					if (topo[i].group == e->Cache.GroupMask.Group
+						&& (e->Cache.GroupMask.Mask & ((KAFFINITY)1 << topo[i].index)))
+						topo[i].l3size = e->Cache.CacheSize;
+			}
+		}
+		free (buf);
+	}
+}
+
+/*
+** RT_SelectCPUs: fill sel[] for an affinity mode
+*/
+static int RT_Keep (int i, int mode, int bestllc, int bestnode, int besteff)
+{
+	topocpu_t *t = &topo[i];
+
+	switch (mode)
+	{
+	case 0:	return t->eff == besteff && t->node == bestnode && (bestllc < 0 || t->llc == bestllc) && t->primary;
+	case 2:	return t->llc == bestllc;
+	case 3:	return t->node == bestnode;
+	case 4:	return t->primary;
+	default: return 1;
+	}
+}
+
+static void RT_SelectCPUs (int mode)
+{
+	int		i, besteff = 0, bestnode = 0, bestllc = -1, nnodes = 0, nllc = 0;
+	int		nodecount[256], llccount[256];
+	DWORD	maxl3 = 0, minl3 = 0xFFFFFFFF;
+	int		bestnodescore = -1, bestllcscore = -1;
+
+	sel_count = 0;
+	if (!topo_count)
+		return;
+
+	memset (nodecount, 0, sizeof(nodecount));
+	memset (llccount, 0, sizeof(llccount));
+
+	for (i=0 ; i<topo_count ; i++)
+		if (topo[i].eff > besteff)
+			besteff = topo[i].eff;
+
+	// NUMA node: the one with local memory and the most fast cores
+	for (i=0 ; i<topo_count ; i++)
+		if (topo[i].eff == besteff)
+			nodecount[topo[i].node]++;
+	for (i=0 ; i<256 ; i++)
+	{
+		ULONGLONG mem = 1;
+		int score;
+		if (!nodecount[i])
+			continue;
+		nnodes++;
+		if (!GetNumaAvailableMemoryNodeEx ((USHORT)i, &mem))
+			mem = 1;
+		score = nodecount[i] + (mem ? 1000 : 0);
+		if (score > bestnodescore)
+		{
+			bestnodescore = score;
+			bestnode = i;
+		}
+	}
+
+	// L3 group: biggest cache (X3D), then the most fast cores, on that node
+	for (i=0 ; i<topo_count ; i++)
+	{
+		if (topo[i].l3size > maxl3) maxl3 = topo[i].l3size;
+		if (topo[i].l3size < minl3) minl3 = topo[i].l3size;
+		if (topo[i].eff == besteff && topo[i].node == bestnode)
+			llccount[topo[i].llc]++;
+	}
+	for (i=0 ; i<topo_count ; i++)
+	{
+		int score;
+		if (topo[i].eff != besteff || topo[i].node != bestnode)
+			continue;
+		score = (topo[i].l3size == maxl3 ? 10000 : 0) + llccount[topo[i].llc];
+		if (score > bestllcscore)
+		{
+			bestllcscore = score;
+			bestllc = topo[i].llc;
+		}
+	}
+	for (i=0 ; i<256 ; i++)
+		if (llccount[i])
+			nllc++;
+
+	// auto only narrows to one L3 group when the groups differ (X3D);
+	// otherwise all of the node's fast cores are worth having
+	if (mode == 0 && maxl3 == minl3)
+		bestllc = -1;
+
+	for (i=0 ; i<topo_count ; i++)
+		if (RT_Keep (i, mode, bestllc, bestnode, besteff))
+			sel[sel_count++] = i;
+
+	Com_sprintf (topo_desc, sizeof(topo_desc), "%i logical CPUs, %i NUMA node(s), %i L3 group(s) on the chosen node, L3 %iK-%iK%s",
+		topo_count, nnodes, nllc, (int)(minl3 >> 10), (int)(maxl3 >> 10),
+		besteff ? ", hybrid (P/E) cores" : "");
+}
+
+static void RT_PinThread (HANDLE h, int cpu)
+{
+	GROUP_AFFINITY ga;
+	memset (&ga, 0, sizeof(ga));
+	ga.Group = topo[cpu].group;
+	ga.Mask = (KAFFINITY)1 << topo[cpu].index;
+	SetThreadGroupAffinity (h, &ga, NULL);
+}
+
+static void RT_PinToSelection (HANDLE h)
+{
+	GROUP_AFFINITY ga;
+	int i;
+	memset (&ga, 0, sizeof(ga));
+	ga.Group = topo[sel[0]].group;
+	for (i=0 ; i<sel_count ; i++)
+		if (topo[sel[i]].group == ga.Group)
+			ga.Mask |= (KAFFINITY)1 << topo[sel[i]].index;
+	SetThreadGroupAffinity (h, &ga, NULL);
 }
 #else
 #include <pthread.h>
@@ -123,48 +345,82 @@ void R_ThreadsShutdown (void)
 */
 void R_ThreadsFrame (void)
 {
-	int want, i;
+	int want, i, mode;
+	static cvar_t *sw_threadaffinity;
 
 	if (!sw_threads)
 	{
 		sw_threads = ri.Cvar_Get ("sw_threads", "0", CVAR_ARCHIVE);
+		sw_threadaffinity = ri.Cvar_Get ("sw_threadaffinity", "0", CVAR_ARCHIVE);
 		sw_threads->modified = true;
 	}
-	if (!sw_threads->modified)
+	if (!sw_threads->modified && !sw_threadaffinity->modified)
 		return;
 	sw_threads->modified = false;
+	sw_threadaffinity->modified = false;
+	mode = (int)sw_threadaffinity->value;
 
-	want = (int)sw_threads->value;
-	if (want <= 0)
-		want = RT_NumCPUs ();
+	want = RT_NumCPUs ();
+#ifdef _WIN32
+	if (!topo_count)
+		RT_ReadTopology ();
+	sel_count = 0;
+	if (mode != 1)
+		RT_SelectCPUs (mode);
+	if (sel_count)
+		want = sel_count;
+#endif
+	if (sw_threads->value > 0)
+		want = (int)sw_threads->value;
 	if (want > MAX_RTHREADS)
 		want = MAX_RTHREADS;
 	if (want < 1)
 		want = 1;
 
-	if (want == r_numthreads)
-		return;
-
 	R_ThreadsShutdown ();
-	if (want == 1)
-		return;
 
-	RT_SemCreate (rt_start);
-	RT_SemCreate (rt_done);
-	for (i=0 ; i<want-1 ; i++)
-	{
 #ifdef _WIN32
-		rt_handles[i] = CreateThread (NULL, 256*1024, RT_Thread, NULL, 0, NULL);
-		if (!rt_handles[i])
-			break;
-#else
-		if (pthread_create (&rt_handles[i], NULL, RT_Thread, NULL))
-			break;
-#endif
+	// the main thread draws its share too, so it joins the chosen CPUs
+	if (sel_count)
+		RT_PinToSelection (GetCurrentThread ());
+	else if (topo_count)
+	{
+		DWORD_PTR proc, sys;
+		if (GetProcessAffinityMask (GetCurrentProcess (), &proc, &sys))
+			SetThreadAffinityMask (GetCurrentThread (), proc);
 	}
-	rt_workers = i;
-	r_numthreads = rt_workers + 1;
-	ri.Con_Printf (PRINT_ALL, "software renderer: %i threads\n", r_numthreads);
+#endif
+
+	if (want > 1)
+	{
+		RT_SemCreate (rt_start);
+		RT_SemCreate (rt_done);
+		for (i=0 ; i<want-1 ; i++)
+		{
+#ifdef _WIN32
+			rt_handles[i] = CreateThread (NULL, 256*1024, RT_Thread, NULL, CREATE_SUSPENDED, NULL);
+			if (!rt_handles[i])
+				break;
+			if (sel_count)
+				RT_PinThread (rt_handles[i], sel[(i + 1) % sel_count]);	// sel[0] is the main thread's
+			ResumeThread (rt_handles[i]);
+#else
+			if (pthread_create (&rt_handles[i], NULL, RT_Thread, NULL))
+				break;
+#endif
+		}
+		rt_workers = i;
+		r_numthreads = rt_workers + 1;
+	}
+
+#ifdef _WIN32
+	if (topo_count)
+		ri.Con_Printf (PRINT_ALL, "cpu topology: %s\n", topo_desc[0] ? topo_desc : "not used");
+	ri.Con_Printf (PRINT_ALL, "software renderer: %i thread(s), affinity mode %i%s\n", r_numthreads, mode,
+		sel_count ? ", pinned" : ", unpinned");
+#else
+	ri.Con_Printf (PRINT_ALL, "software renderer: %i thread(s)\n", r_numthreads);
+#endif
 }
 
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg)
