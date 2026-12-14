@@ -46,6 +46,8 @@ cvar_t	*cl_timeout;
 cvar_t	*cl_predict;
 //cvar_t	*cl_minfps;
 cvar_t	*cl_maxfps;
+cvar_t	*cl_async;
+cvar_t	*vid_maxfps;
 cvar_t	*cl_gun;
 
 cvar_t	*cl_add_particles;
@@ -1436,7 +1438,9 @@ void CL_InitLocal (void)
 	cl_autoskins = Cvar_Get ("cl_autoskins", "0", 0);
 	cl_predict = Cvar_Get ("cl_predict", "1", 0);
 //	cl_minfps = Cvar_Get ("cl_minfps", "5", 0);
-	cl_maxfps = Cvar_Get ("cl_maxfps", "90", 0);
+	cl_maxfps = Cvar_Get ("cl_maxfps", "90", 0);	// moves sent per second (and frames, with cl_async 0)
+	cl_async = Cvar_Get ("cl_async", "1", CVAR_ARCHIVE);
+	vid_maxfps = Cvar_Get ("vid_maxfps", "-1", CVAR_ARCHIVE);
 
 	cl_upspeed = Cvar_Get ("cl_upspeed", "200", 0);
 	cl_forwardspeed = Cvar_Get ("cl_forwardspeed", "200", 0);
@@ -1674,53 +1678,17 @@ CL_Frame
 
 ==================
 */
-void CL_Frame (int msec)
+/*
+==================
+CL_FrameEnd
+
+The rest of a client frame after the move is sent and predicted: the
+screen (when "draw"), sound, and local effects.
+==================
+*/
+static void CL_FrameEnd (qboolean draw)
 {
-	static int	extratime;
 	static int  lasttimecalled;
-
-	if (dedicated->value)
-		return;
-
-	extratime += msec;
-
-	if (!cl_timedemo->value)
-	{
-		if (cls.state == ca_connected && extratime < 100)
-			return;			// don't flood packets out while connecting
-		if (extratime < 1000/cl_maxfps->value)
-			return;			// framerate is too high
-	}
-
-	// let the mouse activate or deactivate
-	IN_Frame ();
-
-	// decide the simulation time
-	cls.frametime = extratime/1000.0;
-	cl.time += extratime;
-	cls.realtime = curtime;
-
-	extratime = 0;
-#if 0
-	if (cls.frametime > (1.0 / cl_minfps->value))
-		cls.frametime = (1.0 / cl_minfps->value);
-#else
-	if (cls.frametime > (1.0 / 5))
-		cls.frametime = (1.0 / 5);
-#endif
-
-	// if in the debugger last frame, don't timeout
-	if (msec > 5000)
-		cls.netchan.last_received = Sys_Milliseconds ();
-
-	// fetch results from server
-	CL_ReadPackets ();
-
-	// send a new command message to the server
-	CL_SendCommand ();
-
-	// predict all unacknowledged movements
-	CL_PredictMovement ();
 
 	// allow rendering DLL change
 	VID_CheckChanges ();
@@ -1728,11 +1696,14 @@ void CL_Frame (int msec)
 		CL_PrepRefresh ();
 
 	// update the screen
-	if (host_speeds->value)
-		time_before_ref = Sys_Milliseconds ();
-	SCR_UpdateScreen ();
-	if (host_speeds->value)
-		time_after_ref = Sys_Milliseconds ();
+	if (draw)
+	{
+		if (host_speeds->value)
+			time_before_ref = Sys_Milliseconds ();
+		SCR_UpdateScreen ();
+		if (host_speeds->value)
+			time_after_ref = Sys_Milliseconds ();
+	}
 
 	// update audio
 	S_Update (cl.refdef.vieworg, cl.v_forward, cl.v_right, cl.v_up);
@@ -1767,6 +1738,173 @@ void CL_Frame (int msec)
 			}
 		}
 	}
+}
+
+/*
+==================
+CL_FrameSync
+
+id's client frame: one move sent and one picture drawn per frame, at most
+cl_maxfps a second (cl_async 0, and timedemo).
+==================
+*/
+static void CL_FrameSync (int msec)
+{
+	static int	extratime;
+
+	extratime += msec;
+
+	if (!cl_timedemo->value)
+	{
+		if (cls.state == ca_connected && extratime < 100)
+			return;			// don't flood packets out while connecting
+		if (extratime < 1000/cl_maxfps->value)
+			return;			// framerate is too high
+	}
+
+	// let the mouse activate or deactivate
+	IN_Frame ();
+
+	// decide the simulation time
+	cls.frametime = extratime/1000.0;
+	cl.time += extratime;
+	cls.realtime = curtime;
+
+	extratime = 0;
+	if (cls.frametime > (1.0 / 5))
+		cls.frametime = (1.0 / 5);
+
+	// if in the debugger last frame, don't timeout
+	if (msec > 5000)
+		cls.netchan.last_received = Sys_Milliseconds ();
+
+	// fetch results from server
+	CL_ReadPackets ();
+
+	// send a new command message to the server
+	CL_SendCommand ();
+
+	// predict all unacknowledged movements
+	CL_PredictMovement ();
+
+	CL_FrameEnd (true);
+}
+
+/*
+==================
+CL_FrameAsync
+
+cl_async 1: moves go to the server at cl_maxfps exactly as in id's client
+(same move lengths, so movement and jumping behave as they always did),
+while frames are drawn as fast as vid_maxfps allows.  Between moves the
+view turns every frame and the player is predicted with the move so far;
+entities are interpolated by the client clock as before.
+==================
+*/
+static void CL_FrameAsync (int msec)
+{
+	static int					extratime, packettime;
+	static unsigned long long	lastdraw;
+	unsigned long long			now;
+	qboolean					packetframe, drawframe;
+	float						maxfps;
+	double						period;
+
+	extratime += msec;
+	packettime += msec;
+
+	// moves: id's rate and rule
+	packetframe = true;
+	if (cls.state == ca_connected && packettime < 100)
+		packetframe = false;	// don't flood packets out while connecting
+	if (packettime < 1000/cl_maxfps->value)
+		packetframe = false;
+
+	// pictures: vid_maxfps
+	now = Sys_Microseconds ();
+	maxfps = vid_maxfps->value;
+	if (maxfps < 0)
+		maxfps = VID_GetRefreshRate ();
+	drawframe = true;
+	if (maxfps > 0)
+	{
+		period = 1000000.0 / maxfps;
+		if (now - lastdraw < period)
+			drawframe = false;
+		else if (now - lastdraw < 2 * period)
+			lastdraw += (unsigned long long)period;	// keep an even pace
+		else
+			lastdraw = now;
+	}
+	else
+		lastdraw = now;
+
+	if (!packetframe && !drawframe)
+		return;
+
+	// let the mouse activate or deactivate
+	IN_Frame ();
+
+	// the client clock follows real time on every frame we run, so
+	// entities and effects move smoothly between server frames
+	cls.frametime = extratime/1000.0;
+	cl.time += extratime;
+	cls.realtime = curtime;
+	extratime = 0;
+	if (cls.frametime > (1.0 / 5))
+		cls.frametime = (1.0 / 5);
+
+	// if in the debugger last frame, don't timeout
+	if (msec > 5000)
+		cls.netchan.last_received = Sys_Milliseconds ();
+
+	// fetch results from server
+	CL_ReadPackets ();
+
+	if (packetframe)
+	{
+		float	drawtime = cls.frametime;
+
+		// the move covers the time since the last move, as in id's client
+		cls.frametime = packettime/1000.0;
+		if (cls.frametime > (1.0 / 5))
+			cls.frametime = (1.0 / 5);
+		CL_SendCommand ();
+		cls.frametime = drawtime;
+		packettime = 0;
+	}
+	else
+	{
+		// input and console commands, then the move so far
+		Sys_SendKeyEvents ();
+		IN_Commands ();
+		Cbuf_Execute ();
+		CL_FixCvarCheats ();
+		CL_AsyncAngles ();
+		CL_RefreshCmd (packettime);
+	}
+
+	// predict all unacknowledged movements (and the move so far)
+	CL_PredictMovement ();
+
+	CL_FrameEnd (drawframe);
+}
+
+/*
+==================
+CL_Frame
+
+==================
+*/
+void CL_Frame (int msec)
+{
+	if (dedicated->value)
+		return;
+
+	if (cl_async->value && !cl_timedemo->value)
+		CL_FrameAsync (msec);
+	else
+		CL_FrameSync (msec);
 }
 
 

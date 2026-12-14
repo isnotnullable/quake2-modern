@@ -64,7 +64,25 @@ static struct
 } cin_ov;
 
 static cvar_t	*sw_keepaspect;
-static cvar_t	*sw_vsync;
+static cvar_t	*sw_vsync;		// the vid_vsync cvar
+
+/*
+** SWimp_ApplyVSync
+**
+** vid_vsync: 0 off, 1 on, 2 adaptive (tears only when a frame is late;
+** falls back to on where the driver lacks it).
+*/
+static void SWimp_ApplyVSync( void )
+{
+	int v = ( int ) sw_vsync->value;
+
+	sw_vsync->modified = false;
+	if ( !sws.renderer )
+		return;
+	if ( v == 2 && SDL_SetRenderVSync( sws.renderer, SDL_RENDERER_VSYNC_ADAPTIVE ) )
+		return;
+	SDL_SetRenderVSync( sws.renderer, v ? 1 : 0 );
+}
 
 static qboolean SWimp_CinematicHook( int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac );
 static qboolean SWimp_CinematicRGBAHook( int x, int y, int w, int h, int cols, int rows, const byte *rgba );
@@ -81,7 +99,7 @@ int SWimp_Init( void *hInstance, void *wndProc )
 	}
 
 	sw_keepaspect = ri.Cvar_Get( "sw_keepaspect", "1", CVAR_ARCHIVE );
-	sw_vsync = ri.Cvar_Get( "sw_vsync", "0", CVAR_ARCHIVE );
+	sw_vsync = ri.Cvar_Get( "vid_vsync", "0", CVAR_ARCHIVE );	// 0 off, 1 on, 2 adaptive
 	return true;
 }
 
@@ -145,8 +163,7 @@ static qboolean SWimp_InitGraphics( int fsmode )
 		SWimp_DestroyWindow();
 		return false;
 	}
-	SDL_SetRenderVSync( sws.renderer, sw_vsync->value ? 1 : 0 );
-	sw_vsync->modified = false;
+	SWimp_ApplyVSync();
 
 	sws.frame = SDL_CreateTexture( sws.renderer, SDL_PIXELFORMAT_XRGB8888,
 		SDL_TEXTUREACCESS_STREAMING, vid.width, vid.height );
@@ -494,10 +511,7 @@ void SWimp_EndFrame( void )
 		return;
 
 	if ( sw_vsync->modified )
-	{
-		SDL_SetRenderVSync( sws.renderer, sw_vsync->value ? 1 : 0 );
-		sw_vsync->modified = false;
-	}
+		SWimp_ApplyVSync();
 
 	if ( SDL_LockTexture( sws.frame, NULL, ( void ** ) &pixels, &pitch ) )
 	{

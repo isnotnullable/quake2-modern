@@ -49,6 +49,7 @@ cvar_t		*scr_conspeed;
 cvar_t		*scr_centertime;
 cvar_t		*scr_showturtle;
 cvar_t		*scr_showpause;
+static cvar_t	*scr_showfps;
 cvar_t		*scr_printspeed;
 
 cvar_t		*scr_netgraph;
@@ -412,6 +413,7 @@ void SCR_Init (void)
 	scr_conspeed = Cvar_Get ("scr_conspeed", "3", 0);
 	scr_showturtle = Cvar_Get ("scr_showturtle", "0", 0);
 	scr_showpause = Cvar_Get ("scr_showpause", "1", 0);
+	scr_showfps = Cvar_Get ("scr_showfps", "0", CVAR_ARCHIVE);
 	scr_centertime = Cvar_Get ("scr_centertime", "2.5", 0);
 	scr_printspeed = Cvar_Get ("scr_printspeed", "8", 0);
 	scr_netgraph = Cvar_Get ("netgraph", "0", 0);
@@ -440,6 +442,41 @@ void SCR_Init (void)
 SCR_DrawNet
 ==============
 */
+/*
+==============
+SCR_DrawFPS
+
+scr_showfps 1: frames drawn per second, top right, in the console font.
+Averaged over half a second.
+==============
+*/
+static void SCR_DrawFPS (void)
+{
+	static int	frames, lasttime, shown;
+	char		str[16];
+	int			now;
+
+	if (!scr_showfps->value)
+	{
+		lasttime = 0;
+		return;
+	}
+
+	now = Sys_Milliseconds ();
+	frames++;
+	if (!lasttime)
+		lasttime = now;
+	else if (now - lasttime >= 500)
+	{
+		shown = (int)(frames * 1000.0 / (now - lasttime) + 0.5);
+		frames = 0;
+		lasttime = now;
+	}
+
+	Com_sprintf (str, sizeof(str), "%i fps", shown);
+	DrawString (viddef.width - 8 - (int)strlen(str)*8, 4, str);
+}
+
 void SCR_DrawNet (void)
 {
 	if (cls.netchan.outgoing_sequence - cls.netchan.incoming_acknowledged 
@@ -1560,6 +1597,8 @@ void SCR_UpdateScreen (void)
 				SCR_DrawDebugGraph ();
 
 			SCR_DrawPause ();
+
+			SCR_DrawFPS ();
 
 			SCR_DrawConsole ();
 

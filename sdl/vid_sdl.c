@@ -108,6 +108,31 @@ SDL_Window *VID_GetWindow( void )
 }
 
 /*
+** VID_GetRefreshRate
+**
+** Refresh rate of the monitor the game window is on, in Hz (60 when it
+** can't be read).  Used by vid_maxfps -1.
+*/
+float VID_GetRefreshRate( void )
+{
+	static Uint64		last;
+	static float		rate = 60;
+	SDL_Window			*w;
+	const SDL_DisplayMode	*dm;
+	Uint64				now = SDL_GetTicks();
+
+	// a mode lookup each frame is cheap, but there is no need for it
+	if ( last && now - last < 500 )
+		return rate;
+	last = now;
+
+	w = VID_GetWindow();
+	dm = SDL_GetCurrentDisplayMode( w ? SDL_GetDisplayForWindow( w ) : SDL_GetPrimaryDisplay() );
+	rate = ( dm && dm->refresh_rate > 1 ) ? dm->refresh_rate : 60;
+	return rate;
+}
+
+/*
 ** VID_ToggleFullscreen
 **
 ** Alt+Enter: switch between windowed and the last fullscreen style used

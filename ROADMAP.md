@@ -23,13 +23,14 @@ Ground rules for everything below:
 - Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
 - Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 - Base version brought up to id's final 3.21 (all portable 3.20/3.21 fixes); version shows `3.21 modern r<N> <hash>` ([PR #7](https://github.com/isnotnullable/quake2-modern/pull/7))
+- Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 
 ## In progress
 
 | Item | Where | Status |
 |---|---|---|
 | Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler | [PR #3](https://github.com/isnotnullable/quake2-modern/pull/3) | In review; being measured on the owner's PC (see Software renderer performance below) |
-| Full settings menus | not started | Next |
+| Full settings menus | not started | Next (frame rate and vsync options go in the video menu) |
 
 ## Software renderer performance
 
@@ -95,7 +96,6 @@ All rendering work comes first, then the other features.
 5. **Controller support**, with no aim assist beyond what the original game had.
 6. **First-run setup** (find the game data, pick display and controls).
 7. **Quality of life**
-   - Uncapped framerate
    - Multiple quicksave slots
    - Subtitles
    - Colorblind-friendly HUD options

@@ -164,10 +164,28 @@ tree but are no longer built.
 * **Software renderer:** renders at `sw_mode` and the GPU scales the frame to the
   window with nearest-neighbour filtering, so it stays pixel-sharp.
   `sw_keepaspect 1` (default) adds letterbox/pillarbox bars; 0 stretches.
-  `sw_vsync 1` turns on vsync for the software present.
 * **OpenGL renderer:** borderless always renders at the monitor's native
-  resolution. Vsync is `gl_swapinterval`.
+  resolution.
 * The window only minimizes on focus loss in exclusive mode.
+* **Vsync** is one setting for both renderers, `vid_vsync`: 0 off (default),
+  1 on, 2 adaptive (tears only when a frame is late; on where the driver
+  lacks it). It replaces `sw_vsync` and id's `gl_swapinterval`.
+
+### Frame rate
+
+id's client drew one frame per move it sent to the server, at most
+`cl_maxfps` (90) a second. Now the two are separate (`cl_async 1`, default):
+
+* Moves still go to the server at `cl_maxfps`, built exactly as before, so
+  movement, jumping and strafe-jumping behave as they always did, and the
+  server still runs at 10 frames a second.
+* Frames are drawn at `vid_maxfps`: -1 the monitor's refresh rate (default),
+  0 no limit, or a number. Between moves the view turns every frame (mouse
+  and keys) and your own movement is predicted with the move so far, so
+  high refresh rates are smooth; other entities are interpolated as before.
+* `cl_async 0` gives id's behaviour back. Timedemos always use it, so their
+  results compare with the original.
+* `scr_showfps 1` shows the frame rate in the top right corner.
 * The Windows build is DPI-aware, so display scaling (125%, 150%) does not blur
   the window or misreport the desktop size.
 
@@ -337,7 +355,11 @@ All are saved to `config.cfg` unless noted.
 | `sw_mode` / `gl_mode` | 25 with modern defaults | modes 10 to 25 and -1 added (see [Widescreen modes](#widescreen-modes)) |
 | `r_customwidth`, `r_customheight` | 1920, 1080 | size for mode -1 |
 | `sw_keepaspect` | 1 | software: bars instead of stretching when scaling |
-| `sw_vsync` | 0 | software: vsync on present |
+| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (both renderers) |
+| `vid_maxfps` | -1 | frames drawn per second: -1 monitor refresh, 0 no limit, N |
+| `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
+| `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
+| `scr_showfps` | 0 | frame rate counter |
 | `sw_texfilter` | 0 | software: 1 = ordered-dither texture smoothing |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
@@ -403,6 +425,7 @@ These are not on `main` yet. Each pull request updates this file and
 | PR #7 | id's 3.20 and 3.21 fixes; version string with build id |
 | PR #5 | fix "Bad modeltype" after switching renderer mid-game |
 | PR #9 | HD/AI cinematic timing with skipped frames |
+| PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
