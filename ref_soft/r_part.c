@@ -556,7 +556,22 @@ void R_DrawParticle( void )
 
 				if (pz[i] > izi)
 					continue;
-				pz[i] = izi;
+
+				w = 256;
+				if (pix >= 3)
+				{
+					// distance from the centre, in half-pixel units
+					dx = 2*i + 1 - pix;
+					dy = 2*j + 1 - pix;
+					d2 = dx*dx + dy*dy;
+					if (d2 >= half2)
+						continue;		// outside the dot: leave the pixel alone
+					if (d2 * 4 > half2)		// outer half of the radius fades out
+						w = (int)(256 * (1.0f - (sqrtf ((float)d2 / half2) - 0.5f) * 2.0f));
+				}
+
+				// no z write: like GL's particles, a dot is blended over what is
+				// there, so its transparent edge can't hide particles behind it
 				ofs = (pdest + i) - (byte *)d_viewbuffer;
 				cur = TC_CURRENT (ofs);
 
@@ -568,18 +583,6 @@ void R_DrawParticle( void )
 					out = color;
 				pdest[i] = out;
 
-				w = 256;
-				if (pix >= 3)
-				{
-					// distance from the centre, in half-pixel units
-					dx = 2*i + 1 - pix;
-					dy = 2*j + 1 - pix;
-					d2 = dx*dx + dy*dy;
-					if (d2 >= half2)
-						w = 0;
-					else if (d2 * 4 > half2)		// outer half of the radius fades out
-						w = (int)(256 * (1.0f - (sqrtf ((float)d2 / half2) - 0.5f) * 2.0f));
-				}
 				TC_PUT (ofs, TC_Lerp (cur, src, (alpha * w) >> 8), out);
 			}
 		}
