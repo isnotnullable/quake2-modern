@@ -383,7 +383,8 @@ Two options in the OpenGL video menu, both off ("original") by default:
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
   anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. On
+  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
   1.5 inpainting) around the original, so it isn't stretched; with the option
@@ -565,12 +566,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+- **`pending`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #23
+  The help screen's small and dim lettering ("U.S. MARINE", "SECRETS") stays
+  legible with AI menu and HUD art on; the 16:9 console background step runs
+  the VAE in tiles and the text encoder on the CPU, after a GPU device loss.
+  - `pending` isnotnullable (Opus 5.5): AI menu and HUD art: keep small and dim lettering legible; gentler console outpaint
+- **`b4d7774`** · 2026-12-14 22:52 · isnotnullable (Opus 5.5) · merge of PR #22
   AI textures keep their fine grain: results that lost over 30% of the
   original's contrast get it back by back-projection. HUD icons where the AI
   invents content, the space sky, the explosion skin and warp liquids keep
   the original.
-  - `pending` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
+  - `abf66f7` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
 - **`1d6f89b`** · 2026-12-14 22:48 · isnotnullable (Opus 5.5) · merge of PR #21
   AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
   background and the original's text, digits and outlines are drawn with

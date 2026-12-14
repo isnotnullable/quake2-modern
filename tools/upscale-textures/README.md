@@ -28,13 +28,17 @@ and smears their text, so pics are a hybrid: the AI result is kept for the backg
 wherever it no longer matches the original (its 4x4 block average is off) and, in the text
 pics (`text_pics` in `q2texprep.c`: quit, help, inventory, menu banners and items, HUD
 digits, console font...), on every high-contrast pixel, the original is drawn with Scale4x,
-which keeps every glyph pixel-exact and rounds diagonal steps. Their cut-outs use Scale4x
+which keeps every glyph pixel-exact and rounds diagonal steps. Small or dim lettering
+(steps under 48) is caught where fainter steps cluster (8 or more over 20 in a 7x7 window),
+and that whole patch is drawn with Scale4x. Their cut-outs use Scale4x
 too. `-Pics` also makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
 the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
 `outpaint.dgl`) paints the strips either side, Real-ESRGAN sharpens them, and
 `q2texprep wide-finish` puts the full-resolution original back in the middle. That step
+runs the VAE in 256-pixel tiles and the text encoder on the CPU to keep GPU passes short
+(a single full-size pass lost the device on a GTX 1080 Ti). It
 downloads stable-diffusion.cpp and the 4.3 GB inpainting model on first use; `-NoWide` skips it. `-Mod xatrix` (or `rogue`,
 etc.) does a mission pack; `-Tile 200` if the GPU runs out of memory. Re-running resumes.
 
