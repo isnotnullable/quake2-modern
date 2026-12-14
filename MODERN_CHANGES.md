@@ -526,11 +526,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #pending
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #16
   Docs refresh: every .md checked against `main`. Changelog completed (every
   commit listed, times on every entry); roadmap, README feature list, open
   PR summaries, History and CI notes brought up to date.
-  - `pending` isnotnullable (Opus 5.5): Docs: refresh all .md files against main
+  - `688f3af` isnotnullable (Opus 5.5): Docs: refresh all .md files against main
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #16 number and commit hash
 - **`14fe2b8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5)
   Changelog: PR #15 hashes filled in.
 - **`e3ab6d8`** · 2026-12-14 22:06 · isnotnullable (Opus 5.5) · merge of PR #15
