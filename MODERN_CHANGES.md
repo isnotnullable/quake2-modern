@@ -403,4 +403,14 @@ elsewhere).
   allocator flushes the queue before it reuses one.
 - Present: the 8-to-32-bit conversion and the true-colour composite run in
   row bands.
-- Still serial: building surface caches, edge sorting, models and particles.
+- Surface caches: lighting is computed serially (it reads shared state), and
+  the texel work (8-bit and 32-bit planes) is queued and filled in parallel,
+  one surface per job, before the queued spans are drawn.
+- Still serial: edge sorting, models and particles.
+
+## View edge strips fix
+
+SCR_CalcVrect rounds the view width down to a multiple of 8 virtual pixels.
+With UI scaling (e.g. 3x at 1440p) that left 6 and 10 pixel strips at the
+screen edges with no 3D view in every renderer. A full-size view is now
+snapped to the real screen edges, keeping the vertical FOV.

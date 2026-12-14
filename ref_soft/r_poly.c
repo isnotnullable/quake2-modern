@@ -1066,6 +1066,7 @@ void R_BuildPolygonFromSurface(msurface_t *fa)
 		surfcache_t *scache;
 
 		scache = D_CacheSurface( fa, 0 );
+		D_FlushCacheJobs ();	// used right away, outside the parallel span path
 
 		r_polydesc.pixels       = scache->data;
 		r_polydesc.pixel_width  = scache->width;

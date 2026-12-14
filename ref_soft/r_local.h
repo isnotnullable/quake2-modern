@@ -539,6 +539,10 @@ extern int		sw_tc_supported;
 extern int		r_tc_cachemode;
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);
+const int *R_TC_LightFactors (void);
+void R_TC_FillSurface (struct surfcache_s *cache, msurface_t *surf, image_t *mt, int mip,
+	int w, int h, const int *bl, int chanstride);
+void D_FlushCacheJobs (void);
 void D_DrawSpans16_TC (espan_t *pspan, struct surfcache_s *cache);
 void R_TC_BeginFrame (void);
 void R_TC_SetupFrame (void);

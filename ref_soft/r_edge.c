@@ -1004,6 +1004,7 @@ static void D_SolidBand (int band, void *arg)
 
 void D_FlushSolidJobs (void)
 {
+	D_FlushCacheJobs ();	// queued spans may read caches still being filled
 	if (num_solidjobs)
 	{
 		int nbands = r_numthreads * 4;

@@ -243,24 +243,39 @@ R_TC_DrawSurface
 Fill the 32-bit plane of a surface cache entry: texture * smooth RGB light.
 =================
 */
+const int *R_TC_LightFactors (void)
+{
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
+	R_TC_BuildLightMap ();
+	return &tc_bl[0][0];
+}
+
 void R_TC_DrawSurface (surfcache_t *cache)
 {
-	msurface_t	*surf = r_drawsurf.surf;
-	image_t		*mt = r_drawsurf.image;
-	int			mip = r_drawsurf.surfmip;
+	const int *bl = R_TC_LightFactors ();
+	R_TC_FillSurface (cache, r_drawsurf.surf, r_drawsurf.image, r_drawsurf.surfmip,
+		r_drawsurf.surfwidth, r_drawsurf.surfheight, bl, 1024);
+}
+
+/*
+=================
+R_TC_FillSurface
+
+Thread-safe: everything comes in through the arguments.  bl holds the
+three channels' factors, chanstride ints apart.
+=================
+*/
+void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mip,
+	int w, int h, const int *bl, int chanstride)
+{
 	byte		*src = mt->pixels[mip];
 	int			smax = mt->width >> mip, tmax = mt->height >> mip;
-	int			w = r_drawsurf.surfwidth, h = r_drawsurf.surfheight;
 	int			bshift = 4 - mip, bs = 1 << bshift;
 	int			lw = (surf->extents[0]>>4)+1;
 	int			soff, toff, x, y, c, sx;
 	unsigned	*dest = (unsigned *)(cache->data + cache->tcoffset);
 	int			rowl[3][64+2];
-
-	if (!tc_tables_ok)
-		R_TC_InitTables ();
-
-	R_TC_BuildLightMap ();
 
 	soff = ((surf->texturemins[0] >> mip) + (smax << 16)) % smax;
 	toff = ((surf->texturemins[1] >> mip) + (tmax << 16)) % tmax;
@@ -276,7 +291,7 @@ void R_TC_DrawSurface (surfcache_t *cache)
 		// light down this texel row at every lightmap column
 		for (c=0 ; c<3 ; c++)
 		{
-			int *g0 = &tc_bl[c][ly*lw], *g1 = &tc_bl[c][(ly+1)*lw];
+			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
 				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
 		}
