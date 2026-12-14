@@ -380,7 +380,10 @@ Two options in the OpenGL video menu, both off ("original") by default:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites.
-* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics. On
+* **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
+  hybrid: the AI paints the background, but text, digits and outlines, and
+  anything the AI changed, are drawn from the original with the pixel-exact
+  Scale4x, so letters are never misspelt or smeared. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
   1.5 inpainting) around the original, so it isn't stretched; with the option
@@ -394,7 +397,17 @@ with [`tools/upscale-textures`](tools/upscale-textures) (`q2texprep`, built
 with the game, plus Real-ESRGAN `realesrgan-x4plus` at 4x), and are never
 stored in this repository. Tiling textures get a wrapped border while being
 upscaled so they stay seamless, each keeps the original's average colour, and cut-outs keep the original's crisp
-transparency. The engine keeps every texture's original size for texture
+transparency. Real-ESRGAN reads fine dither (diamond plate, rust, the
+console's grain) as noise and smooths it away, so when a result keeps less
+than 70% of the original's contrast at the original size, `q2texprep`
+restores it by back-projection: the difference between the original and the
+result shrunk back is grown and added, a few times over, which puts the
+original's grain back under the AI's sharper edges (the original is kept if
+that still falls short). A short list keeps the original outright, where the
+AI invents content: the armor, key, bandolier, help and commander's head HUD
+icons, the space sky (`env/space1*`, it loses faint stars), the rocket
+explosion skin, and warp liquids (water, lava, slime; found by their warp
+flag). The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
@@ -560,7 +573,28 @@ they were re-authored in UTC with the same content.)
   focus, cover the screen or grab the mouse while the PC is in use. Docs:
   v24 fps (68.7 with the filter on, 123.2 off); README gets the same frame
   side by side in software, OpenGL and Vulkan.
+  - `db724a2` isnotnullable (Opus 5.5): README: the same frame in software, OpenGL and Vulkan
+  - `b69843d` isnotnullable (Opus 5.5): Docs: v24 fps (threaded particles: 68.7 with the filter on)
+  - `7160582` isnotnullable (Opus 5.5): Docs: test_background, PR #18 hashes
   - `dac3737` isnotnullable (Opus 5.5): sdl: test_background keeps test runs out of the way
+- **`b4d7774`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #22
+  AI textures keep their fine grain: results that lost over 30% of the
+  original's contrast get it back by back-projection. HUD icons where the AI
+  invents content, the space sky, the explosion skin and warp liquids keep
+  the original.
+  - `abf66f7` isnotnullable (Opus 5.5): AI textures: restore lost grain, keep originals where the AI invents content
+- **`1d6f89b`** · 2026-12-14 22:48 · isnotnullable (Opus 5.5) · merge of PR #21
+  AI menu and HUD art keeps AI upscaling on text pics too: the AI paints the
+  background and the original's text, digits and outlines are drawn with
+  the pixel-exact Scale4x, so nothing falls back to the plain original.
+  - `f88b1b1` isnotnullable (Opus 5.5): AI menu and HUD art: text-safe hybrid instead of falling back
+  - `3e208df` isnotnullable (Opus 5.5): Changelog: PR #21 number
+- **`80d8528`** · 2026-12-14 22:44 · isnotnullable (Opus 5.5) · merge of PR #19
+  AI menu and HUD art: pics whose text the AI misspelt or smeared (quit
+  screen credits, help, inventory, menu banners and items, HUD digits,
+  console font) or whose detail it lost keep the original; the upscale
+  script handles Windows PowerShell 5.1's stderr handling.
+  - `58890f2` isnotnullable (Opus 5.5): AI menu and HUD art: keep the original where the AI reads worse
 - **`4be9065`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #18
   The cinematics upscale script works under Windows PowerShell 5.1, which
   stops a script when a tool like ffmpeg prints a warning. It now also stops

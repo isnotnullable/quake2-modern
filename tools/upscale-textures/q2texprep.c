@@ -30,6 +30,7 @@ Software's data: keep them on your own machine, never commit or share them.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <errno.h>
 #include <sys/stat.h>
 
@@ -358,6 +359,103 @@ static void WorkName (char *out, int size, const char *name)
 /* -------------------------------------------------------------- export */
 
 enum { K_WALL, K_SKIN, K_SPRITE, K_SKY, K_PIC };
+
+/*
+Menu, HUD and console pics that are mostly text or pixel-exact shapes. AI
+upscaling alone misspells or smears their text (the quit screen's credits
+came out "Quako", "Doslgn"), breaks the HUD digits and the console font,
+and invents detail on a few icons; checked one by one at 4x on the owner's
+PC.  These still get the AI background, but every high-contrast pixel of
+the original (text, digits, outlines) is drawn with the text-safe Scale4x
+instead (see HybridPic).  A trailing '*' matches any ending.
+*/
+static const char *text_pics[] =
+{
+	"quit", "help", "inventory", "conchars", "loading", "pause", "areyousure",
+	"num_*", "anum_*", "m_banner_*",
+	"m_main_game*", "m_main_multiplayer*", "m_main_options*", "m_main_video*", "m_main_quit*",
+	"backtile", "tag2", "ch1", "ch2", "ch3",
+	"w_bfg", "w_chaingun", "w_railgun", "i_powerscreen", "i_powershield", "k_powercube",
+	NULL
+};
+
+// "pics/quit.pcx" -> true if it is in text_pics
+static int TextPic (const char *name)
+{
+	char		base[64];
+	const char	*dot;
+	int			i, len;
+
+	if (strncmp (name, "pics/", 5))
+		return 0;
+	name += 5;
+	dot = strrchr (name, '.');
+	len = dot ? (int)(dot - name) : (int)strlen (name);
+	if (len >= (int)sizeof(base))
+		return 0;
+	memcpy (base, name, len);
+	base[len] = 0;
+	for (i = 0 ; text_pics[i] ; i++)
+	{
+		const char	*p = text_pics[i];
+		int			plen = (int)strlen (p);
+
+		if (p[plen-1] == '*' ? !strncmp (base, p, plen-1) : !strcmp (base, p))
+			return 1;
+	}
+	return 0;
+}
+/*
+Images where the AI's version reads worse than the original even with the
+fixes below, from a side-by-side review of the owner's set: HUD icons where
+it invents content (armor and key icons, the commander's head), the space
+sky's faint stars and asteroids, and the rocket explosion's skin.  These
+keep the original: export skips them and removes an earlier upscale.  Warp
+liquids (water, lava, slime) are found by their SURF_WARP flag instead.
+'*' matches any run of characters.  Names have no extension.
+*/
+static const char *keep_original[] =
+{
+	"pics/k_comhead", "pics/i_combatarmor", "pics/i_bodyarmor", "pics/i_jacketarmor",
+	"pics/k_security", "pics/k_bluekey", "pics/k_redkey", "pics/p_bandolier", "pics/i_help",
+	"env/space1*", "models/objects/r_explode/*",
+	NULL
+};
+
+static int Glob (const char *p, const char *s)
+{
+	if (*p == '*')
+	{
+		for ( ; ; s++)
+		{
+			if (Glob (p + 1, s))
+				return 1;
+			if (!*s)
+				return 0;
+		}
+	}
+	if (!*p)
+		return !*s;
+	return *p == *s && Glob (p + 1, s + 1);
+}
+
+// "env/space1ft.tga" -> true if it is in keep_original
+static int KeepOriginal (const char *name)
+{
+	char		base[256];
+	const char	*dot = strrchr (name, '.');
+	int			i, len = dot ? (int)(dot - name) : (int)strlen (name);
+
+	if (len >= (int)sizeof(base))
+		return 0;
+	memcpy (base, name, len);
+	base[len] = 0;
+	for (i = 0 ; keep_original[i] ; i++)
+		if (Glob (keep_original[i], base))
+			return 1;
+	return 0;
+}
+
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
 
 static int Kind (const char *name, int pics)
@@ -425,13 +523,26 @@ static byte *LoadOriginal (const entry_t *e, int kind, int *w, int *h)
 	return rgba;
 }
 
+// water, lava and slime: the warp effect makes upscaled detail look busier
+static int WarpWall (const entry_t *e)
+{
+	byte	*raw = ReadEntry (e);
+	int		warp = 0;
+
+	// miptex_t: name[32], width, height, offsets[4], animname[32], flags
+	if (raw && e->len >= 100)
+		warp = (LE32 (raw + 88) & 8) != 0;		// SURF_WARP
+	free (raw);
+	return warp;
+}
+
 static int Export (const char *gamedir, const char *workdir, const char *outdir, int pics)
 {
 	char	path[1024], work[256];
 	FILE	*manifest;
 	entry_t	*e;
 	byte	*raw, *pic;
-	int		i, n = 0, skipped = 0, w, h;
+	int		i, n = 0, skipped = 0, kept = 0, removed = 0, w, h;
 
 	if (!OpenPaks (gamedir))
 	{
@@ -468,6 +579,13 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		if (kind < 0)
 			continue;
 		OutputPath (path, sizeof(path), outdir, entries[i].name);
+		if (KeepOriginal (entries[i].name) || (kind == K_WALL && WarpWall (&entries[i])))
+		{
+			if (FileExists (path) && !remove (path))
+				removed++;
+			kept++;
+			continue;
+		}
 		if (FileExists (path))
 		{
 			skipped++;
@@ -523,7 +641,10 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		free (rgba);
 	}
 	fclose (manifest);
-	printf ("%i images to upscale, %i already done\n", n, skipped);
+	printf ("%i images to upscale, %i already done, %i kept original", n, skipped, kept);
+	if (removed)
+		printf (" (%i earlier upscales removed)", removed);
+	printf ("\n");
 
 	// finish reads the originals again for their transparency
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
@@ -536,13 +657,252 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 	return 0;
 }
 
+
+/* ------------------------------------------------- text-safe hybrid */
+
+// Scale2x (EPX): doubles a picture keeping every original pixel's colour
+// exactly, rounding off diagonal stair steps.  RGBA compared as a whole.
+static byte *Scale2x (const byte *in, int w, int h)
+{
+	const unsigned	*src = (const unsigned *)in;
+	unsigned		*out = malloc (w*2 * h*2 * 4);
+	int				x, y;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			unsigned	p = src[y*w + x];
+			unsigned	A = src[(y > 0 ? y-1 : y)*w + x];
+			unsigned	B = src[y*w + (x < w-1 ? x+1 : x)];
+			unsigned	C = src[y*w + (x > 0 ? x-1 : x)];
+			unsigned	D = src[(y < h-1 ? y+1 : y)*w + x];
+			unsigned	*o = out + (y*2)*(w*2) + x*2;
+
+			o[0] = (C == A && C != D && A != B) ? A : p;
+			o[1] = (A == B && A != C && B != D) ? B : p;
+			o[w*2] = (D == C && D != B && C != A) ? C : p;
+			o[w*2+1] = (B == D && B != A && D != C) ? D : p;
+		}
+	return (byte *)out;
+}
+
+static byte *Scale4x (const byte *in, int w, int h)
+{
+	byte	*x2 = Scale2x (in, w, h);
+	byte	*x4 = Scale2x (x2, w*2, h*2);
+
+	free (x2);
+	return x4;
+}
+
+static int Luma (const byte *p)
+{
+	return (p[0]*77 + p[1]*150 + p[2]*29) >> 8;
+}
+
+#define HYBRID_ERR		32	// AI block average this far from the original: AI changed it
+#define HYBRID_EDGE		48	// luma step that counts as text or an outline in text pics
+
+/*
+Menu and HUD pics: the AI upscale (final, w*4 x h*4 RGBA) keeps its
+painted background, but where it no longer matches the original -- its
+4x4 block averages differ from the original pixel -- and, in text pics,
+on every high-contrast pixel of the original, the text-safe Scale4x of
+the original is used, blended over a pixel.  The result's glyphs are the
+original's exactly.  Alpha always comes from Scale4x, which rounds the
+cut-out's stair steps.  Returns the share of pixels taken from Scale4x.
+*/
+static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
+{
+	byte	*s4 = Scale4x (orig, w, h);
+	byte	*mask = calloc (w * h, 1), *grown = calloc (w * h, 1);
+	int		W = w*SCALE, H = h*SCALE, x, y, c, n = 0;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			const byte	*o = orig + (y*w + x)*4;
+			int			sum[3] = {0, 0, 0}, xx, yy, err = 0;
+
+			if (!o[3])
+				continue;
+			for (yy = 0 ; yy < SCALE ; yy++)
+				for (xx = 0 ; xx < SCALE ; xx++)
+					for (c = 0 ; c < 3 ; c++)
+						sum[c] += final[((y*SCALE + yy)*W + x*SCALE + xx)*4 + c];
+			for (c = 0 ; c < 3 ; c++)
+			{
+				int	d = sum[c] / (SCALE*SCALE) - o[c];
+				if (d < 0) d = -d;
+				if (d > err) err = d;
+			}
+			if (err > HYBRID_ERR)
+				mask[y*w + x] = 1;
+			if (textpic)
+				for (yy = -1 ; yy <= 1 ; yy++)
+					for (xx = -1 ; xx <= 1 ; xx++)
+					{
+						int	nx = x + xx, ny = y + yy, d;
+						const byte *q;
+
+						if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+							continue;
+						q = orig + (ny*w + nx)*4;
+						d = Luma (o) - Luma (q);
+						if (!q[3] || d > HYBRID_EDGE || d < -HYBRID_EDGE)
+							mask[y*w + x] = 1;
+					}
+		}
+	// one pixel of margin around each masked pixel
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			int	xx, yy;
+
+			for (yy = -1 ; yy <= 1 && !grown[y*w + x] ; yy++)
+				for (xx = -1 ; xx <= 1 ; xx++)
+				{
+					int nx = x + xx, ny = y + yy;
+					if (nx >= 0 && ny >= 0 && nx < w && ny < h && mask[ny*w + nx])
+					{
+						grown[y*w + x] = 1;
+						break;
+					}
+				}
+		}
+
+	for (y = 0 ; y < H ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			// mask weight, bilinear between original pixel centres
+			double	fx = (x + 0.5) / SCALE - 0.5, fy = (y + 0.5) / SCALE - 0.5, a, ax, ay;
+			int		x0, y0, x1, y1;
+			byte	*d = final + (y*W + x)*4;
+			const byte *s = s4 + (y*W + x)*4;
+
+			if (fx < 0) fx = 0;
+			if (fy < 0) fy = 0;
+			x0 = (int)fx; y0 = (int)fy;
+			x1 = x0 + 1 < w ? x0 + 1 : w - 1;
+			y1 = y0 + 1 < h ? y0 + 1 : h - 1;
+			ax = fx - x0; ay = fy - y0;
+			a = (grown[y0*w + x0] * (1 - ax) + grown[y0*w + x1] * ax) * (1 - ay)
+			  + (grown[y1*w + x0] * (1 - ax) + grown[y1*w + x1] * ax) * ay;
+			if (a > 0.5)
+				n++;
+			for (c = 0 ; c < 3 ; c++)
+				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
+			d[3] = s[3];
+		}
+	free (s4);
+	free (mask);
+	free (grown);
+	return (double)n / (W * H);
+}
+
 /* -------------------------------------------------------------- finish */
+
+/* ------------------------------------------------- contrast restore */
+
+#define MIN_STD_RATIO	0.7		// downscaled AI must keep this much of the original's contrast
+#define BACKPROJECT_PASSES	3
+
+// std of luma over opaque pixels; with scale > 1, of scale x scale block averages
+static double LumaStd (const byte *rgba, int w, int h, int scale)
+{
+	double	sum = 0, sum2 = 0;
+	int		n = 0, x, y, i, j;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			double	l = 0;
+
+			for (j = 0 ; j < scale ; j++)
+				for (i = 0 ; i < scale ; i++)
+				{
+					const byte *p = rgba + ((y*scale + j) * w*scale + x*scale + i) * 4;
+					l += 0.299*p[0] + 0.587*p[1] + 0.114*p[2];
+				}
+			l /= scale * scale;
+			if (!rgba[((y*scale) * w*scale + x*scale) * 4 + 3])
+				continue;
+			sum += l;
+			sum2 += l * l;
+			n++;
+		}
+	if (n < 2)
+		return 0;
+	sum /= n;
+	sum2 = sum2 / n - sum * sum;
+	return sum2 > 0 ? sqrt (sum2) : 0;
+}
+
+/*
+Real-ESRGAN reads fine dither (diamond plate, rust, the console's grain) as
+noise and smooths it away: a few percent of the walls come out with a
+fifth of their contrast.  Back-projection puts the lost detail back without
+giving up the upscale: shrink the result to the original size, take the
+difference from the original, grow that bilinearly and add it.  A few
+passes make the result shrink back to (almost) exactly the original, so it
+keeps the original's grain at its scale and the AI's sharper edges above it.
+Returns the contrast ratio afterwards.
+*/
+static double BackProject (byte *final, const byte *orig, int w, int h, int wrap)
+{
+	int		pass, x, y, c, i, j, W = w*SCALE;
+	float	*res = malloc (w * h * 3 * sizeof(float));
+
+	for (pass = 0 ; pass < BACKPROJECT_PASSES ; pass++)
+	{
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < w ; x++)
+				for (c = 0 ; c < 3 ; c++)
+				{
+					int		sum = 0;
+
+					for (j = 0 ; j < SCALE ; j++)
+						for (i = 0 ; i < SCALE ; i++)
+							sum += final[((y*SCALE + j) * W + x*SCALE + i) * 4 + c];
+					res[(y*w + x)*3 + c] = orig[(y*w + x)*4 + c] - (float)sum / (SCALE*SCALE);
+				}
+		for (y = 0 ; y < h*SCALE ; y++)
+			for (x = 0 ; x < W ; x++)
+			{
+				float	fx = (x + 0.5f) / SCALE - 0.5f, fy = (y + 0.5f) / SCALE - 0.5f;
+				int		x0 = (int)floorf (fx), y0 = (int)floorf (fy), x1, y1;
+				float	ax = fx - x0, ay = fy - y0;
+				byte	*d = final + (y*W + x)*4;
+
+				if (wrap)
+				{
+					x1 = (x0 + 1) % w; y1 = (y0 + 1) % h;
+					x0 = (x0 + w) % w; y0 = (y0 + h) % h;
+				}
+				else
+				{
+					x1 = x0 + 1 >= w ? w - 1 : x0 + 1; y1 = y0 + 1 >= h ? h - 1 : y0 + 1;
+					x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0;
+				}
+				for (c = 0 ; c < 3 ; c++)
+				{
+					float	r = (1-ay) * ((1-ax) * res[(y0*w + x0)*3 + c] + ax * res[(y0*w + x1)*3 + c])
+							  + ay * ((1-ax) * res[(y1*w + x0)*3 + c] + ax * res[(y1*w + x1)*3 + c]);
+					int		v = (int)floorf (d[c] + r + 0.5f);
+
+					d[c] = v < 0 ? 0 : v > 255 ? 255 : v;
+				}
+			}
+	}
+	free (res);
+	return LumaStd (final, w, h, SCALE) / LumaStd (orig, w, h, 1);
+}
 
 static int Finish (const char *workdir, const char *outdir)
 {
 	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
 	FILE	*manifest, *f;
-	int		w, h, pad, done = 0, missing = 0;
+	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0;
 
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
 	f = fopen (path, "r");
@@ -660,7 +1020,39 @@ static int Finish (const char *workdir, const char *outdir)
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
 
+		if (k == K_PIC)
+		{
+			int		textpic = TextPic (name);
+			double	share = HybridPic (final, orig, w, h, textpic);
+
+			if (textpic || share > 0.02)
+				printf ("%s: %.0f%% text-safe%s\n", name, share * 100, textpic ? " (text pic)" : "");
+		}
+
 		OutputPath (path, sizeof(path), outdir, name);
+		{
+			double	ostd = LumaStd (orig, w, h, 1), ratio;
+
+			ratio = ostd > 2 ? LumaStd (final, w, h, SCALE) / ostd : 1;
+			if (ratio < MIN_STD_RATIO)
+			{
+				double	after = BackProject (final, orig, w, h, k == K_WALL);
+
+				printf ("%s: contrast %.2fx, restored to %.2fx%s\n", name, ratio, after,
+					after < MIN_STD_RATIO ? ": keeping the original" : "");
+				restored++;
+				if (after < MIN_STD_RATIO)
+				{
+					if (FileExists (path))
+						remove (path);
+					kept++;
+					free (final);
+					free (orig);
+					stbi_image_free (up);
+					continue;
+				}
+			}
+		}
 		MakeDirs (path);
 		if (!stbi_write_png (path, w*SCALE, h*SCALE, 4, final, w*SCALE*4))
 			fprintf (stderr, "can't write %s\n", path);
@@ -672,6 +1064,10 @@ static int Finish (const char *workdir, const char *outdir)
 	}
 	fclose (manifest);
 	printf ("%i upscaled textures written to %s", done, outdir);
+	if (restored)
+		printf (", %i had their contrast restored", restored);
+	if (kept)
+		printf (", %i kept the original", kept);
 	if (missing)
 		printf (", %i not upscaled yet", missing);
 	printf ("\n");
