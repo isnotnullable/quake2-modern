@@ -1,12 +1,20 @@
-# Builds Quake 2 for Windows and macOS on every push and pull request.
-# The zips under each run's Artifacts are ready to drop next to a baseq2
-# folder that holds the game's pak files (not included).
+# Builds Quake 2 for Windows on every pull request and every push to main,
+# and for macOS on pushes to main (and on demand). The zips under each run's
+# Artifacts are ready to drop next to a baseq2 folder that holds the game's
+# pak files (not included).
 name: build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# One run per branch or PR: a newer push cancels the older run still waiting
+# or running, so superseded commits don't hold the (small) macOS runner queue.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
   SDL_VERSION: 3.4.22
@@ -16,7 +24,7 @@ jobs:
     name: Windows (32-bit, Visual Studio)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0   # full history: the build id counts commits
 
@@ -34,7 +42,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: quake2-windows-x86-msvc
           path: build/release/
@@ -43,7 +51,7 @@ jobs:
     name: Windows (32-bit, MinGW cross build)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0   # full history: the build id counts commits
 
@@ -64,7 +72,7 @@ jobs:
       - name: Build
         run: cmake --build build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: quake2-windows-x86-mingw
           path: build/release/
@@ -73,12 +81,15 @@ jobs:
     name: macOS (universal, untested)
     # Intel runner: the arm64 pool has had no capacity for this repo; the
     # build is universal (arm64 + x86_64) either way
+    # macOS runners are scarce, so the Mac build runs for main and on demand
+    # only; pull requests are covered by the Windows jobs
+    if: github.event_name != 'pull_request'
     runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0   # full history: the build id counts commits
 
@@ -112,7 +123,26 @@ jobs:
           otool -L quake2 ref_gl.dylib
           tar czf ../../quake2-macos-universal.tar.gz .
 
-      - uses: actions/upload-artifact@v4
+      # GitHub's artifact service sometimes times out (CreateArtifact); the
+      # build itself is fine then, so wait and try the upload once more
+      - name: Upload
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
         with:
           name: quake2-macos-universal
           path: quake2-macos-universal.tar.gz
+          if-no-files-found: error
+
+      - name: Wait before retrying the upload
+        if: steps.upload.outcome == 'failure'
+        run: sleep 60
+
+      - name: Upload (retry)
+        if: steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: quake2-macos-universal
+          path: quake2-macos-universal.tar.gz
+          if-no-files-found: error
+          overwrite: true
