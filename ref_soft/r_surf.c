@@ -167,202 +167,66 @@ void R_DrawSurface (void)
 
 /*
 ================
-R_DrawSurfaceBlock8_mip0
+R_DrawSurfaceBlock8_mip0..3
+
+Light and texture a 16/8/4/2 texel block column of a surface cache entry.
+Same arithmetic as id's version, but generated from one macro and run on
+locals: the original stepped the lightleft/lightright globals and re-read
+vid.colormap for every texel, because every byte store may alias them.
 ================
 */
-void R_DrawSurfaceBlock8_mip0 (void)
-{
-	int				v, i, b, lightstep, lighttemp, light;
-	unsigned char	pix, *psource, *prowdest;
-
-	psource = pbasesource;
-	prowdest = prowdestbase;
-
-	for (v=0 ; v<r_numvblocks ; v++)
-	{
-	// FIXME: make these locals?
-	// FIXME: use delta rather than both right and left, like ASM?
-		lightleft = r_lightptr[0];
-		lightright = r_lightptr[1];
-		r_lightptr += r_lightwidth;
-		lightleftstep = (r_lightptr[0] - lightleft) >> 4;
-		lightrightstep = (r_lightptr[1] - lightright) >> 4;
-
-		for (i=0 ; i<16 ; i++)
-		{
-			lighttemp = lightleft - lightright;
-			lightstep = lighttemp >> 4;
-
-			light = lightright;
-
-			for (b=15; b>=0; b--)
-			{
-				pix = psource[b];
-				prowdest[b] = ((unsigned char *)vid.colormap)
-						[(light & 0xFF00) + pix];
-				light += lightstep;
-			}
-	
-			psource += sourcetstep;
-			lightright += lightrightstep;
-			lightleft += lightleftstep;
-			prowdest += surfrowbytes;
-		}
-
-		if (psource >= r_sourcemax)
-			psource -= r_stepback;
-	}
+#define SURFBLOCK_FUNC(name, shift)											\
+void name (void)															\
+{																			\
+	int				v, i, b, lightstep, light;								\
+	int				lleft, lright, lleftstep, lrightstep;					\
+	unsigned char	*psource = pbasesource;									\
+	unsigned char	*prowdest = (unsigned char *)prowdestbase;				\
+	const unsigned char *colormap = (const unsigned char *)vid.colormap;	\
+	unsigned		*lightptr = r_lightptr;									\
+	const int		lightwidth = r_lightwidth;								\
+	const int		srcstep = sourcetstep;									\
+	const int		dststep = surfrowbytes;									\
+	const int		numvblocks = r_numvblocks;								\
+	unsigned char	*sourcemax = r_sourcemax;								\
+	const int		stepback = r_stepback;									\
+																			\
+	for (v=0 ; v<numvblocks ; v++)											\
+	{																		\
+		lleft = lightptr[0];												\
+		lright = lightptr[1];												\
+		lightptr += lightwidth;												\
+		lleftstep = (lightptr[0] - lleft) >> shift;							\
+		lrightstep = (lightptr[1] - lright) >> shift;						\
+																			\
+		for (i=0 ; i<(1<<shift) ; i++)										\
+		{																	\
+			lightstep = (lleft - lright) >> shift;							\
+			light = lright;													\
+																			\
+			for (b=(1<<shift)-1; b>=0; b--)									\
+			{																\
+				prowdest[b] = colormap[(light & 0xFF00) + psource[b]];		\
+				light += lightstep;											\
+			}																\
+																			\
+			psource += srcstep;												\
+			lright += lrightstep;											\
+			lleft += lleftstep;												\
+			prowdest += dststep;											\
+		}																	\
+																			\
+		if (psource >= sourcemax)											\
+			psource -= stepback;											\
+	}																		\
+																			\
+	r_lightptr = lightptr;													\
 }
 
-
-/*
-================
-R_DrawSurfaceBlock8_mip1
-================
-*/
-void R_DrawSurfaceBlock8_mip1 (void)
-{
-	int				v, i, b, lightstep, lighttemp, light;
-	unsigned char	pix, *psource, *prowdest;
-
-	psource = pbasesource;
-	prowdest = prowdestbase;
-
-	for (v=0 ; v<r_numvblocks ; v++)
-	{
-	// FIXME: make these locals?
-	// FIXME: use delta rather than both right and left, like ASM?
-		lightleft = r_lightptr[0];
-		lightright = r_lightptr[1];
-		r_lightptr += r_lightwidth;
-		lightleftstep = (r_lightptr[0] - lightleft) >> 3;
-		lightrightstep = (r_lightptr[1] - lightright) >> 3;
-
-		for (i=0 ; i<8 ; i++)
-		{
-			lighttemp = lightleft - lightright;
-			lightstep = lighttemp >> 3;
-
-			light = lightright;
-
-			for (b=7; b>=0; b--)
-			{
-				pix = psource[b];
-				prowdest[b] = ((unsigned char *)vid.colormap)
-						[(light & 0xFF00) + pix];
-				light += lightstep;
-			}
-	
-			psource += sourcetstep;
-			lightright += lightrightstep;
-			lightleft += lightleftstep;
-			prowdest += surfrowbytes;
-		}
-
-		if (psource >= r_sourcemax)
-			psource -= r_stepback;
-	}
-}
-
-
-/*
-================
-R_DrawSurfaceBlock8_mip2
-================
-*/
-void R_DrawSurfaceBlock8_mip2 (void)
-{
-	int				v, i, b, lightstep, lighttemp, light;
-	unsigned char	pix, *psource, *prowdest;
-
-	psource = pbasesource;
-	prowdest = prowdestbase;
-
-	for (v=0 ; v<r_numvblocks ; v++)
-	{
-	// FIXME: make these locals?
-	// FIXME: use delta rather than both right and left, like ASM?
-		lightleft = r_lightptr[0];
-		lightright = r_lightptr[1];
-		r_lightptr += r_lightwidth;
-		lightleftstep = (r_lightptr[0] - lightleft) >> 2;
-		lightrightstep = (r_lightptr[1] - lightright) >> 2;
-
-		for (i=0 ; i<4 ; i++)
-		{
-			lighttemp = lightleft - lightright;
-			lightstep = lighttemp >> 2;
-
-			light = lightright;
-
-			for (b=3; b>=0; b--)
-			{
-				pix = psource[b];
-				prowdest[b] = ((unsigned char *)vid.colormap)
-						[(light & 0xFF00) + pix];
-				light += lightstep;
-			}
-	
-			psource += sourcetstep;
-			lightright += lightrightstep;
-			lightleft += lightleftstep;
-			prowdest += surfrowbytes;
-		}
-
-		if (psource >= r_sourcemax)
-			psource -= r_stepback;
-	}
-}
-
-
-/*
-================
-R_DrawSurfaceBlock8_mip3
-================
-*/
-void R_DrawSurfaceBlock8_mip3 (void)
-{
-	int				v, i, b, lightstep, lighttemp, light;
-	unsigned char	pix, *psource, *prowdest;
-
-	psource = pbasesource;
-	prowdest = prowdestbase;
-
-	for (v=0 ; v<r_numvblocks ; v++)
-	{
-	// FIXME: make these locals?
-	// FIXME: use delta rather than both right and left, like ASM?
-		lightleft = r_lightptr[0];
-		lightright = r_lightptr[1];
-		r_lightptr += r_lightwidth;
-		lightleftstep = (r_lightptr[0] - lightleft) >> 1;
-		lightrightstep = (r_lightptr[1] - lightright) >> 1;
-
-		for (i=0 ; i<2 ; i++)
-		{
-			lighttemp = lightleft - lightright;
-			lightstep = lighttemp >> 1;
-
-			light = lightright;
-
-			for (b=1; b>=0; b--)
-			{
-				pix = psource[b];
-				prowdest[b] = ((unsigned char *)vid.colormap)
-						[(light & 0xFF00) + pix];
-				light += lightstep;
-			}
-	
-			psource += sourcetstep;
-			lightright += lightrightstep;
-			lightleft += lightleftstep;
-			prowdest += surfrowbytes;
-		}
-
-		if (psource >= r_sourcemax)
-			psource -= r_stepback;
-	}
-}
+SURFBLOCK_FUNC(R_DrawSurfaceBlock8_mip0, 4)
+SURFBLOCK_FUNC(R_DrawSurfaceBlock8_mip1, 3)
+SURFBLOCK_FUNC(R_DrawSurfaceBlock8_mip2, 2)
+SURFBLOCK_FUNC(R_DrawSurfaceBlock8_mip3, 1)
 
 #endif
 
@@ -390,9 +254,14 @@ void R_InitCaches (void)
 	{
 		size = SURFCACHE_SIZE_AT_320X240;
 
+		// The 1997 sizing (3 bytes per pixel above 320x200) was chosen for
+		// 8-16 MB machines and thrashes at widescreen / HD resolutions:
+		// every eviction means re-lighting and re-texturing a surface in
+		// R_DrawSurface.  Budget 12 bytes per pixel instead (about 25 MB at
+		// 1920x1080), which is nothing for a modern machine.
 		pix = vid.width*vid.height;
 		if (pix > 64000)
-			size += (pix-64000)*3;
+			size += (pix-64000)*12;
 	}		
 
 	// round up to page size

@@ -31,6 +31,13 @@ typedef struct
 } viddef_t;
 
 extern	viddef_t	viddef;				// global video state
+// viddef is the *virtual* 2D screen the menus, HUD and console are laid out
+// in: the real size divided by the UI scale.  These are the real pixels.
+extern	int			vid_realwidth, vid_realheight;
+extern	int			ui_scale;
+
+void	SCR_SetVideoSize (int width, int height);	// called by the platform VID_NewWindow
+void	SCR_WrapRefresh (void);						// call after every refresh DLL load
 
 // Video module initialisation etc
 void	VID_Init (void);

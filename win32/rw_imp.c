@@ -29,7 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 ** SWimp_SetPalette
 ** SWimp_Shutdown
 */
-#include "..\ref_soft\r_local.h"
+#include "../ref_soft/r_local.h"
 #include "rw_win.h"
 #include "winquake.h"
 
@@ -42,22 +42,16 @@ swwstate_t sww_state;
 */
 #define	WINDOW_CLASS_NAME "Quake 2"
 
-void VID_CreateWindow( int width, int height, int stylebits )
+void VID_CreateWindow( int width, int height, int fsmode )
 {
 	WNDCLASS		wc;
 	RECT			r;
-	cvar_t			*vid_xpos, *vid_ypos, *vid_fullscreen;
+	cvar_t			*vid_xpos, *vid_ypos;
 	int				x, y, w, h;
-	int				exstyle;
+	int				exstyle, stylebits;
 
 	vid_xpos = ri.Cvar_Get ("vid_xpos", "0", 0);
 	vid_ypos = ri.Cvar_Get ("vid_ypos", "0", 0);
-	vid_fullscreen = ri.Cvar_Get ("vid_fullscreen", "0", CVAR_ARCHIVE );
-
-	if ( vid_fullscreen->value )
-		exstyle = WS_EX_TOPMOST;
-	else
-		exstyle = 0;
 
 	/* Register the frame class */
     wc.style         = 0;
@@ -67,24 +61,43 @@ void VID_CreateWindow( int width, int height, int stylebits )
     wc.hInstance     = sww_state.hInstance;
     wc.hIcon         = 0;
     wc.hCursor       = LoadCursor (NULL,IDC_ARROW);
-	wc.hbrBackground = (void *)COLOR_GRAYTEXT;
+	wc.hbrBackground = (void *)GetStockObject( BLACK_BRUSH );
     wc.lpszMenuName  = 0;
     wc.lpszClassName = WINDOW_CLASS_NAME;
 
     if (!RegisterClass (&wc) )
 		ri.Sys_Error (ERR_FATAL, "Couldn't register window class");
 
-	r.left = 0;
-	r.top = 0;
-	r.right  = width;
-	r.bottom = height;
+	if ( fsmode == VIDFS_BORDERLESS )
+	{
+		// borderless windowed fullscreen: an undecorated window exactly
+		// covering the monitor, no display mode change.  The frame is
+		// scaled to the window in DIB_EndFrame.
+		VIDW_GetMonitorRect( ( int ) vid_xpos->value + 1, ( int ) vid_ypos->value + 1, &r );
+		exstyle   = 0;
+		stylebits = WS_POPUP;
+		x = r.left;
+		y = r.top;
+		w = r.right - r.left;
+		h = r.bottom - r.top;
+	}
+	else
+	{
+		exstyle   = ( fsmode == VIDFS_EXCLUSIVE ) ? WS_EX_TOPMOST : 0;
+		stylebits = WINDOW_STYLE;
 
-	AdjustWindowRect (&r, stylebits, FALSE);
+		r.left = 0;
+		r.top = 0;
+		r.right  = width;
+		r.bottom = height;
 
-	w = r.right - r.left;
-	h = r.bottom - r.top;
-	x = vid_xpos->value;
-	y = vid_ypos->value;
+		AdjustWindowRect (&r, stylebits, FALSE);
+
+		w = r.right - r.left;
+		h = r.bottom - r.top;
+		x = vid_xpos->value;
+		y = vid_ypos->value;
+	}
 
 	sww_state.hWnd = CreateWindowEx (
 		exstyle,
@@ -133,16 +146,19 @@ int SWimp_Init( void *hInstance, void *wndProc )
 ** The necessary width and height parameters are grabbed from
 ** vid.width and vid.height.
 */
-static qboolean SWimp_InitGraphics( qboolean fullscreen )
+static qboolean SWimp_InitGraphics( int fsmode )
 {
 	// free resources in use
 	SWimp_Shutdown ();
 
-	// create a new window
-	VID_CreateWindow (vid.width, vid.height, WINDOW_STYLE);
+	sww_state.fsmode = fsmode;
 
-	// initialize the appropriate subsystem
-	if ( !fullscreen )
+	// create a new window
+	VID_CreateWindow (vid.width, vid.height, fsmode);
+
+	// initialize the appropriate subsystem: DirectDraw only for the
+	// exclusive (mode changing) fullscreen, DIB sections otherwise
+	if ( fsmode != VIDFS_EXCLUSIVE )
 	{
 		if ( !DIB_Init( &vid.buffer, &vid.rowbytes ) )
 		{
@@ -175,27 +191,9 @@ static qboolean SWimp_InitGraphics( qboolean fullscreen )
 */
 void SWimp_EndFrame (void)
 {
-	if ( !sw_state.fullscreen )
+	if ( sw_state.fullscreen != VIDFS_EXCLUSIVE )
 	{
-		if ( sww_state.palettized )
-		{
-//			holdpal = SelectPalette(hdcScreen, hpalDIB, FALSE);
-//			RealizePalette(hdcScreen);
-		}
-
-	    
-		BitBlt( sww_state.hDC,
-			    0, 0,
-				vid.width,
-				vid.height,
-				sww_state.hdcDIBSection,
-				0, 0,
-				SRCCOPY );
-
-		if ( sww_state.palettized )
-		{
-//			SelectPalette(hdcScreen, holdpal, FALSE);
-		}
+		DIB_EndFrame ();
 	}
 	else
 	{
@@ -263,10 +261,11 @@ void SWimp_EndFrame (void)
 /*
 ** SWimp_SetMode
 */
-rserr_t SWimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen )
+rserr_t SWimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen_ )
 {
-	const char *win_fs[] = { "W", "FS" };
+	const char *win_fs[] = { "W", "FS", "BORDERLESS" };
 	rserr_t retval = rserr_ok;
+	int fullscreen = VIDW_FullscreenMode( ( float ) fullscreen_ );
 
 	ri.Con_Printf (PRINT_ALL, "setting mode %d:", mode );
 
@@ -278,12 +277,18 @@ rserr_t SWimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen 
 
 	ri.Con_Printf( PRINT_ALL, " %d %d %s\n", *pwidth, *pheight, win_fs[fullscreen] );
 
+	if ( *pwidth > MAXWIDTH || *pheight > MAXHEIGHT )
+	{
+		ri.Con_Printf( PRINT_ALL, "...too large for the software renderer (max %dx%d)\n", MAXWIDTH, MAXHEIGHT );
+		return rserr_invalid_mode;
+	}
+
 	sww_state.initializing = true;
 	if ( fullscreen )
 	{
-		if ( !SWimp_InitGraphics( 1 ) )
+		if ( !SWimp_InitGraphics( fullscreen ) )
 		{
-			if ( SWimp_InitGraphics( 0 ) )
+			if ( SWimp_InitGraphics( VIDFS_WINDOWED ) )
 			{
 				// mode is legal but not as fullscreen
 				fullscreen = 0;
@@ -340,7 +345,7 @@ void SWimp_SetPalette( const unsigned char *palette )
 	if ( !palette )
 		palette = ( const unsigned char * ) sw_state.currentpalette;
 
-	if ( !sw_state.fullscreen )
+	if ( sw_state.fullscreen != VIDFS_EXCLUSIVE )
 	{
 		DIB_SetPalette( ( const unsigned char * ) palette );
 	}
@@ -391,7 +396,9 @@ void SWimp_AppActivate( qboolean active )
 		{
 			if ( sww_state.initializing )
 				return;
-			if ( vid_fullscreen->value )
+			// only exclusive fullscreen minimizes on alt-tab; borderless
+			// stays on screen like any other window
+			if ( sw_state.fullscreen == VIDFS_EXCLUSIVE )
 				ShowWindow( sww_state.hWnd, SW_MINIMIZE );
 		}
 	}

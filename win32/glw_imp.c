@@ -35,6 +35,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "../ref_gl/gl_local.h"
 #include "glw_win.h"
 #include "winquake.h"
+#include "vid_monitor.h"
 
 static qboolean GLimp_SwitchFullscreen( int width, int height );
 qboolean GLimp_InitGL (void);
@@ -61,7 +62,7 @@ static qboolean VerifyDriver( void )
 */
 #define	WINDOW_CLASS_NAME	"Quake 2"
 
-qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
+qboolean VID_CreateWindow( int width, int height, int fullscreen )
 {
 	WNDCLASS		wc;
 	RECT			r;
@@ -85,7 +86,12 @@ qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
     if (!RegisterClass (&wc) )
 		ri.Sys_Error (ERR_FATAL, "Couldn't register window class");
 
-	if (fullscreen)
+	if ( fullscreen == VIDFS_BORDERLESS )
+	{
+		exstyle = 0;
+		stylebits = WS_POPUP|WS_VISIBLE;
+	}
+	else if (fullscreen)
 	{
 		exstyle = WS_EX_TOPMOST;
 		stylebits = WS_POPUP|WS_VISIBLE;
@@ -106,7 +112,18 @@ qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
 	w = r.right - r.left;
 	h = r.bottom - r.top;
 
-	if (fullscreen)
+	if ( fullscreen == VIDFS_BORDERLESS )
+	{
+		// cover the monitor the window was last on
+		RECT mr;
+
+		vid_xpos = ri.Cvar_Get ("vid_xpos", "0", 0);
+		vid_ypos = ri.Cvar_Get ("vid_ypos", "0", 0);
+		VIDW_GetMonitorRect( ( int ) vid_xpos->value + 1, ( int ) vid_ypos->value + 1, &mr );
+		x = mr.left;
+		y = mr.top;
+	}
+	else if (fullscreen)
 	{
 		x = 0;
 		y = 0;
@@ -156,10 +173,11 @@ qboolean VID_CreateWindow( int width, int height, qboolean fullscreen )
 /*
 ** GLimp_SetMode
 */
-rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen )
+rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen_ )
 {
 	int width, height;
-	const char *win_fs[] = { "W", "FS" };
+	const char *win_fs[] = { "W", "FS", "BORDERLESS" };
+	int fullscreen = VIDW_FullscreenMode( ( float ) fullscreen_ );
 
 	ri.Con_Printf( PRINT_ALL, "Initializing OpenGL display\n");
 
@@ -177,6 +195,31 @@ rserr_t GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen 
 	if (glw_state.hWnd)
 	{
 		GLimp_Shutdown ();
+	}
+
+	// borderless windowed fullscreen: no display mode change, the window
+	// covers the whole monitor and we render at the monitor's resolution
+	// (gl_mode is ignored; the GPU does not care and it keeps the picture sharp)
+	if ( fullscreen == VIDFS_BORDERLESS )
+	{
+		cvar_t	*vid_xpos = ri.Cvar_Get ("vid_xpos", "0", 0);
+		cvar_t	*vid_ypos = ri.Cvar_Get ("vid_ypos", "0", 0);
+		RECT	mr;
+
+		ri.Con_Printf( PRINT_ALL, "...setting borderless fullscreen\n" );
+
+		ChangeDisplaySettings( 0, 0 );
+
+		VIDW_GetMonitorRect( ( int ) vid_xpos->value + 1, ( int ) vid_ypos->value + 1, &mr );
+		width  = mr.right - mr.left;
+		height = mr.bottom - mr.top;
+
+		*pwidth = width;
+		*pheight = height;
+		gl_state.fullscreen = false;		// nothing to undo on shutdown
+		if ( !VID_CreateWindow (width, height, VIDFS_BORDERLESS) )
+			return rserr_invalid_mode;
+		return rserr_ok;
 	}
 
 	// do a CDS if needed
@@ -610,7 +653,8 @@ void GLimp_AppActivate( qboolean active )
 	}
 	else
 	{
-		if ( vid_fullscreen->value )
+		// only exclusive fullscreen minimizes; borderless behaves like a window
+		if ( VIDW_FullscreenMode( vid_fullscreen->value ) == VIDFS_EXCLUSIVE )
 			ShowWindow( glw_state.hWnd, SW_MINIMIZE );
 	}
 }

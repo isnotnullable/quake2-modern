@@ -92,6 +92,8 @@ void D_ViewChanged (void)
 
 	d_pix_max = (int)((float)r_refdef.vrect.width / (320.0 / 4.0) + 0.5);
 	d_pix_shift = 8 - (int)((float)r_refdef.vrect.width / 320.0 + 0.5);
+	if (d_pix_shift < 0)
+		d_pix_shift = 0;	// views wider than ~2400 px made this negative (undefined shift)
 	if (d_pix_max < 1)
 		d_pix_max = 1;
 
@@ -340,11 +342,11 @@ void R_ViewChanged (vrect_t *vr)
 
 	r_refdef.fvrectx = (float)r_refdef.vrect.x;
 	r_refdef.fvrectx_adj = (float)r_refdef.vrect.x - 0.5;
-	r_refdef.vrect_x_adj_shift20 = (r_refdef.vrect.x<<20) + (1<<19) - 1;
+	r_refdef.vrect_x_adj_shift20 = (r_refdef.vrect.x<<EDGE_U_SHIFT) + (1<<(EDGE_U_SHIFT-1)) - 1;
 	r_refdef.fvrecty = (float)r_refdef.vrect.y;
 	r_refdef.fvrecty_adj = (float)r_refdef.vrect.y - 0.5;
 	r_refdef.vrectright = r_refdef.vrect.x + r_refdef.vrect.width;
-	r_refdef.vrectright_adj_shift20 = (r_refdef.vrectright<<20) + (1<<19) - 1;
+	r_refdef.vrectright_adj_shift20 = (r_refdef.vrectright<<EDGE_U_SHIFT) + (1<<(EDGE_U_SHIFT-1)) - 1;
 	r_refdef.fvrectright = (float)r_refdef.vrectright;
 	r_refdef.fvrectright_adj = (float)r_refdef.vrectright - 0.5;
 	r_refdef.vrectrightedge = (float)r_refdef.vrectright - 0.99;
@@ -460,11 +462,11 @@ void R_SetupFrame (void)
 	{	// warp into off screen buffer
 		vrect.x = 0;
 		vrect.y = 0;
-		vrect.width = r_newrefdef.width < WARP_WIDTH ? r_newrefdef.width : WARP_WIDTH;
-		vrect.height = r_newrefdef.height < WARP_HEIGHT ? r_newrefdef.height : WARP_HEIGHT;
+		vrect.width = r_newrefdef.width;
+		vrect.height = r_newrefdef.height;
 
 		d_viewbuffer = r_warpbuffer;
-		r_screenwidth = WARP_WIDTH;
+		r_screenwidth = r_warpstride;
 	}
 	else
 	{

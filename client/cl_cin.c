@@ -532,6 +532,72 @@ void SCR_RunCinematic (void)
 
 /*
 ==================
+SCR_DrawCinematicFrame
+
+The 1998 code stretched the 320x240 video over the whole screen (wrong
+aspect on widescreen, nearest-neighbour scaling) and showed each 14 fps
+frame unchanged until the next.  Now:
+
+  cin_keepaspect 1  keep the video's aspect, black bars at the sides
+  cin_smooth 1      bilinear scaling (0 = original sharp pixels)
+  cin_blend 1       cross-fade between consecutive frames so motion is
+                    less juddery (0 = original hard frame changes)
+==================
+*/
+static void SCR_DrawCinematicFrame (void)
+{
+	static cvar_t	*cin_keepaspect, *cin_smooth, *cin_blend;
+	int		x, y, w, h;
+	float	frac;
+
+	if (!cin_keepaspect)
+	{
+		cin_keepaspect = Cvar_Get ("cin_keepaspect", "1", CVAR_ARCHIVE);
+		cin_smooth = Cvar_Get ("cin_smooth", "1", CVAR_ARCHIVE);
+		cin_blend = Cvar_Get ("cin_blend", "1", CVAR_ARCHIVE);
+	}
+
+	x = 0;
+	y = 0;
+	w = viddef.width;
+	h = viddef.height;
+
+	if (cin_keepaspect->value && cin.width > 0 && cin.height > 0)
+	{
+		if (w * cin.height > h * cin.width)
+			w = (h * cin.width) / cin.height;		// screen is wider: pillarbox
+		else
+			h = (w * cin.height) / cin.width;		// screen is taller: letterbox
+		x = (viddef.width - w) / 2;
+		y = (viddef.height - h) / 2;
+
+		// palette index 0 is black in the game and cinematic palettes
+		if (x > 0 || y > 0)
+			re.DrawFill (0, 0, viddef.width, viddef.height, 0);
+	}
+
+	// how far we are between the shown frame (cin.pic) and the next one
+	// (cin.pic_pending); see SCR_RunCinematic for the frame bookkeeping
+	frac = 0;
+	if (cin_blend->value && cin.pic_pending && cl.cinematicframe != -1 && cls.key_dest == key_game)
+	{
+		float f = (cls.realtime - cl.cinematictime) * 14.0f / 1000.0f;
+
+		frac = f - (int)f;
+		if (frac < 0)
+			frac = 0;
+		else if (frac > 1)
+			frac = 1;
+	}
+
+	if (cin_smooth->value && re.DrawCinematic)
+		re.DrawCinematic (x, y, w, h, cin.width, cin.height, cin.pic, cin.pic_pending, frac);
+	else
+		re.DrawStretchRaw (x, y, w, h, cin.width, cin.height, cin.pic);
+}
+
+/*
+==================
 SCR_DrawCinematic
 
 Returns true if a cinematic is active, meaning the view rendering
@@ -561,8 +627,7 @@ qboolean SCR_DrawCinematic (void)
 	if (!cin.pic)
 		return true;
 
-	re.DrawStretchRaw (0, 0, viddef.width, viddef.height,
-		cin.width, cin.height, cin.pic);
+	SCR_DrawCinematicFrame ();
 
 	return true;
 }

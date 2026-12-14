@@ -1038,6 +1038,15 @@ void R_PolysetDrawSpansConstant8_66( spanpackage_t *pspanpackage)
 void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 {
 	int		lcount;
+	// hoisted out of the per-pixel loop: the IR goggles test used to be
+	// evaluated for every pixel, and the colormap pointer and step values
+	// were re-read from globals after every store
+	const byte	*colormap = (const byte *)vid.colormap;
+	const int	irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
+	const int	zistepx = r_zistepx, lstepx = r_lstepx;
+	const int	ststepxwhole = a_ststepxwhole;
+	const int	sstepxfrac = a_sstepxfrac, tstepxfrac = a_tstepxfrac;
+	const int	skinwidth = r_affinetridesc.skinwidth;
 
 	do
 	{
@@ -1076,25 +1085,25 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 				if ((lzi >> 16) >= *lpz)
 				{
 //PGM
-					if(r_newrefdef.rdflags & RDF_IRGOGGLES && currententity->flags & RF_IR_VISIBLE)
-						*lpdest = ((byte *)vid.colormap)[irtable[*lptex]];
+					if (irmode)
+						*lpdest = colormap[irtable[*lptex]];
 					else
-					*lpdest = ((byte *)vid.colormap)[*lptex + (llight & 0xFF00)];
+						*lpdest = colormap[*lptex + (llight & 0xFF00)];
 //PGM
 					*lpz = lzi >> 16;
 				}
 				lpdest++;
-				lzi += r_zistepx;
+				lzi += zistepx;
 				lpz++;
-				llight += r_lstepx;
-				lptex += a_ststepxwhole;
-				lsfrac += a_sstepxfrac;
+				llight += lstepx;
+				lptex += ststepxwhole;
+				lsfrac += sstepxfrac;
 				lptex += lsfrac >> 16;
 				lsfrac &= 0xFFFF;
-				ltfrac += a_tstepxfrac;
+				ltfrac += tstepxfrac;
 				if (ltfrac & 0x10000)
 				{
-					lptex += r_affinetridesc.skinwidth;
+					lptex += skinwidth;
 					ltfrac &= 0xFFFF;
 				}
 			} while (--lcount);

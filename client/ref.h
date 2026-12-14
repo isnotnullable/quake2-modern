@@ -123,7 +123,7 @@ typedef struct
 
 
 
-#define	API_VERSION		3
+#define	API_VERSION		4		// 4: added DrawCinematic
 
 //
 // these are the functions exported by the refresh module
@@ -180,6 +180,17 @@ typedef struct
 	void	(*EndFrame) (void);
 
 	void	(*AppActivate)( qboolean activate );
+
+	// Smooth cinematic drawing: data is the current frame, next the
+	// following frame (may be NULL) and frac (0..1) how far playback is
+	// between them.  The refresh blends the two frames and scales them with
+	// bilinear filtering where it can, and falls back to DrawStretchRaw.
+	void	(*DrawCinematic) (int x, int y, int w, int h, int cols, int rows, byte *data, byte *next, float frac);
+
+	// Pixel-sharp integer scaled 2D drawing for the high-resolution UI
+	// (nearest neighbour, transparency kept).  scale 1 = DrawChar/DrawPic.
+	void	(*DrawCharScaled) (int x, int y, int num, int scale);
+	void	(*DrawPicScaled) (int x, int y, int scale, char *name);
 
 } refexport_t;
 

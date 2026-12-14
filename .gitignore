@@ -1,0 +1,16 @@
+# Build output
+build/
+*.exe
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.obj
+*.zip
+
+# Game data (never commit)
+*.pak
+*.pk3
+*.cin
+video/

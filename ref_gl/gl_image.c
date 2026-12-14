@@ -401,6 +401,9 @@ void Scrap_Upload (void)
 	scrap_uploads++;
 	GL_Bind(TEXNUM_SCRAPS);
 	GL_Upload8 (scrap_texels[0], BLOCK_WIDTH, BLOCK_HEIGHT, false, false );
+	// 2D art is drawn pixel-sharp (also when the UI is scaled up)
+	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	scrap_dirty = false;
 }
 
@@ -1293,6 +1296,40 @@ nonscrap:
 		image->scrap = false;
 		image->texnum = TEXNUM_IMAGES + (image - gltextures);
 		GL_Bind(image->texnum);
+
+		// 2D pics: pad to a power of two instead of letting GL_Upload
+		// resample them (which blurs), and filter nearest, so menus, HUD
+		// and console art stay pixel-sharp when the UI is scaled up
+		if (image->type == it_pic && bits == 8 && width <= 256 && height <= 256)
+		{
+			int		pw, ph, r;
+			byte	*padded;
+
+			for (pw = 1 ; pw < width ; pw <<= 1)
+				;
+			for (ph = 1 ; ph < height ; ph <<= 1)
+				;
+			padded = malloc (pw * ph);
+			if (padded)
+			{
+				memset (padded, 255, pw * ph);
+				for (r = 0 ; r < height ; r++)
+					memcpy (padded + r * pw, pic + r * width, width);
+				image->has_alpha = GL_Upload8 (padded, pw, ph, false, false);
+				free (padded);
+				qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+				qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+				image->upload_width = upload_width;
+				image->upload_height = upload_height;
+				image->paletted = uploaded_paletted;
+				image->sl = 0;
+				image->sh = (float)width / pw;
+				image->tl = 0;
+				image->th = (float)height / ph;
+				return image;
+			}
+		}
+
 		if (bits == 8)
 			image->has_alpha = GL_Upload8 (pic, width, height, (image->type != it_pic && image->type != it_sky), image->type == it_sky );
 		else

@@ -78,6 +78,8 @@ cvar_t		*s_khz;
 cvar_t		*s_show;
 cvar_t		*s_mixahead;
 cvar_t		*s_primary;
+cvar_t		*s_debug;
+int			S_DebugActive (void);
 
 
 int		s_rawend;
@@ -131,6 +133,7 @@ void S_Init (void)
 		s_show = Cvar_Get ("s_show", "0", 0);
 		s_testsound = Cvar_Get ("s_testsound", "0", 0);
 		s_primary = Cvar_Get ("s_primary", "0", CVAR_ARCHIVE);	// win32 specific
+		s_debug = Cvar_Get ("s_debug", "0", 0);
 
 		Cmd_AddCommand("play", S_Play);
 		Cmd_AddCommand("stopsound", S_StopAllSounds);
@@ -147,6 +150,7 @@ void S_Init (void)
 
 		soundtime = 0;
 		paintedtime = 0;
+		S_ResetSoundtime ();
 
 		Com_Printf ("sound sampling rate: %i\n", dma.speed);
 
@@ -1013,6 +1017,24 @@ void S_Update(vec3_t origin, vec3_t forward, vec3_t right, vec3_t up)
 	channel_t	*ch;
 	channel_t	*combine;
 
+	if (s_debug && s_debug->value)
+	{
+		static int lastprint;
+		int now = Sys_Milliseconds ();
+		if (now - lastprint > 1000)
+		{
+			int active = 0;
+			for (i=0 ; i<MAX_CHANNELS ; i++)
+				if (channels[i].sfx)
+					active++;
+			lastprint = now;
+			Com_Printf ("s_debug: started %i plaque %i speed %i samples %i pos %i soundtime %i painted %i chans %i buf %p %s\n",
+				sound_started, cls.disable_screen != 0, dma.speed, dma.samples,
+				sound_started ? SNDDMA_GetDMAPos() : -1, soundtime, paintedtime,
+				active, dma.buffer, S_DebugActive() ? "dsbuf" : "NO-DSBUF");
+		}
+	}
+
 	if (!sound_started)
 		return;
 
@@ -1079,12 +1101,22 @@ void S_Update(vec3_t origin, vec3_t forward, vec3_t right, vec3_t up)
 	S_Update_();
 }
 
+static int	snd_buffers;
+static int	snd_oldsamplepos;
+
+/* called whenever the DMA buffer is (re)created: its play cursor starts
+   again at 0 and the old cursor history is meaningless */
+void S_ResetSoundtime (void)
+{
+	snd_buffers = 0;
+	snd_oldsamplepos = 0;
+}
+
 void GetSoundtime(void)
 {
 	int		samplepos;
-	static	int		buffers;
-	static	int		oldsamplepos;
 	int		fullsamples;
+	int		jitter;
 	
 	fullsamples = dma.samples / dma.channels;
 
@@ -1092,20 +1124,36 @@ void GetSoundtime(void)
 // calls to S_Update.  Oh well.
 	samplepos = SNDDMA_GetDMAPos();
 
-	if (samplepos < oldsamplepos)
+	// history from a buffer of a different size (sound restart, e.g. the
+	// cinematic's s_khz switch) is invalid: start over
+	if (snd_oldsamplepos >= dma.samples)
+		snd_oldsamplepos = 0;
+
+	// Modern Windows emulates DirectSound on top of WASAPI and the play
+	// cursor it reports can step back by a few samples.  id counted any
+	// backward step as a full buffer wrap, which threw the mixer a whole
+	// buffer ahead.  Only a tiny backward step is jitter; anything larger
+	// is a wrap or a recreated buffer and is handled as id did.
+	jitter = dma.samples / 16;
+	if (jitter > 1024)
+		jitter = 1024;
+	if (samplepos < snd_oldsamplepos && snd_oldsamplepos - samplepos < jitter)
+		samplepos = snd_oldsamplepos;
+
+	if (samplepos < snd_oldsamplepos)
 	{
-		buffers++;					// buffer wrapped
+		snd_buffers++;					// buffer wrapped
 		
 		if (paintedtime > 0x40000000)
 		{	// time to chop things off to avoid 32 bit limits
-			buffers = 0;
+			snd_buffers = 0;
 			paintedtime = fullsamples;
 			S_StopAllSounds ();
 		}
 	}
-	oldsamplepos = samplepos;
+	snd_oldsamplepos = samplepos;
 
-	soundtime = buffers*fullsamples + samplepos/dma.channels;
+	soundtime = snd_buffers*fullsamples + samplepos/dma.channels;
 }
 
 

@@ -39,6 +39,7 @@ static cvar_t *gl_finish;
 
 static cvar_t *sw_mode;
 static cvar_t *sw_stipplealpha;
+static cvar_t *sw_texfilter;
 
 extern void M_ForceMenuOff( void );
 
@@ -64,6 +65,7 @@ static menuslider_s		s_screensize_slider[2];
 static menuslider_s		s_brightness_slider[2];
 static menulist_s  		s_fs_box[2];
 static menulist_s  		s_stipple_box;
+static menulist_s  		s_texfilter_box;
 static menulist_s  		s_paletted_texture_box;
 static menulist_s  		s_finish_box;
 static menuaction_s		s_cancel_action[2];
@@ -110,6 +112,26 @@ static void BrightnessCallback( void *s )
 	}
 }
 
+/*
+** the mode list has one extra entry at the end for the custom mode (-1)
+*/
+#define MENU_NUM_MODES		26		// entries of vid_modes[]
+#define MENU_CUSTOM_MODE	MENU_NUM_MODES
+
+static int ModeToMenu( float mode )
+{
+	if ( mode < 0 || mode >= MENU_NUM_MODES )
+		return MENU_CUSTOM_MODE;
+	return ( int ) mode;
+}
+
+static int MenuToMode( int item )
+{
+	if ( item >= MENU_CUSTOM_MODE )
+		return -1;
+	return item;
+}
+
 static void ResetDefaults( void *unused )
 {
 	VID_MenuInit();
@@ -133,12 +155,13 @@ static void ApplyChanges( void *unused )
 
 	Cvar_SetValue( "vid_gamma", gamma );
 	Cvar_SetValue( "sw_stipplealpha", s_stipple_box.curvalue );
+	Cvar_SetValue( "sw_texfilter", s_texfilter_box.curvalue );
 	Cvar_SetValue( "gl_picmip", 3 - s_tq_slider.curvalue );
 	Cvar_SetValue( "vid_fullscreen", s_fs_box[s_current_menu_index].curvalue );
 	Cvar_SetValue( "gl_ext_palettedtexture", s_paletted_texture_box.curvalue );
 	Cvar_SetValue( "gl_finish", s_finish_box.curvalue );
-	Cvar_SetValue( "sw_mode", s_mode_list[SOFTWARE_MENU].curvalue );
-	Cvar_SetValue( "gl_mode", s_mode_list[OPENGL_MENU].curvalue );
+	Cvar_SetValue( "sw_mode", MenuToMode( s_mode_list[SOFTWARE_MENU].curvalue ) );
+	Cvar_SetValue( "gl_mode", MenuToMode( s_mode_list[OPENGL_MENU].curvalue ) );
 
 	switch ( s_ref_list[s_current_menu_index].curvalue )
 	{
@@ -208,18 +231,37 @@ static void CancelChanges( void *unused )
 */
 void VID_MenuInit( void )
 {
+	// must match vid_modes[] in vid_dll.c, plus a final "custom" entry that
+	// selects mode -1 (r_customwidth x r_customheight)
 	static const char *resolutions[] = 
 	{
-		"[320 240  ]",
-		"[400 300  ]",
-		"[512 384  ]",
-		"[640 480  ]",
-		"[800 600  ]",
-		"[960 720  ]",
-		"[1024 768 ]",
-		"[1152 864 ]",
-		"[1280 960 ]",
-		"[1600 1200]",
+		"[320 240   4:3 ]",
+		"[400 300   4:3 ]",
+		"[512 384   4:3 ]",
+		"[640 480   4:3 ]",
+		"[800 600   4:3 ]",
+		"[960 720   4:3 ]",
+		"[1024 768  4:3 ]",
+		"[1152 864  4:3 ]",
+		"[1280 960  4:3 ]",
+		"[1600 1200 4:3 ]",
+		"[640 360   16:9]",
+		"[854 480   16:9]",
+		"[960 540   16:9]",
+		"[1280 720  16:9]",
+		"[1366 768  16:9]",
+		"[1600 900  16:9]",
+		"[1920 1080 16:9]",
+		"[2560 1440 16:9]",
+		"[3840 2160 16:9]",
+		"[1280 800 16:10]",
+		"[1440 900 16:10]",
+		"[1680 1050 16:10]",
+		"[1920 1200 16:10]",
+		"[2560 1080 21:9]",
+		"[3440 1440 21:9]",
+		"[desktop       ]",
+		"[custom        ]",
 		0
 	};
 	static const char *refs[] =
@@ -237,6 +279,13 @@ void VID_MenuInit( void )
 		"yes",
 		0
 	};
+	static const char *fullscreen_names[] =
+	{
+		"windowed",
+		"exclusive",
+		"borderless",
+		0
+	};
 	int i;
 
 	if ( !gl_driver )
@@ -244,9 +293,9 @@ void VID_MenuInit( void )
 	if ( !gl_picmip )
 		gl_picmip = Cvar_Get( "gl_picmip", "0", 0 );
 	if ( !gl_mode )
-		gl_mode = Cvar_Get( "gl_mode", "3", 0 );
+		gl_mode = Cvar_Get( "gl_mode", "25", 0 );
 	if ( !sw_mode )
-		sw_mode = Cvar_Get( "sw_mode", "0", 0 );
+		sw_mode = Cvar_Get( "sw_mode", "25", 0 );
 	if ( !gl_ext_palettedtexture )
 		gl_ext_palettedtexture = Cvar_Get( "gl_ext_palettedtexture", "1", CVAR_ARCHIVE );
 	if ( !gl_finish )
@@ -254,9 +303,11 @@ void VID_MenuInit( void )
 
 	if ( !sw_stipplealpha )
 		sw_stipplealpha = Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
+	if ( !sw_texfilter )
+		sw_texfilter = Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );
 
-	s_mode_list[SOFTWARE_MENU].curvalue = sw_mode->value;
-	s_mode_list[OPENGL_MENU].curvalue = gl_mode->value;
+	s_mode_list[SOFTWARE_MENU].curvalue = ModeToMenu( sw_mode->value );
+	s_mode_list[OPENGL_MENU].curvalue = ModeToMenu( gl_mode->value );
 
 	if ( !scr_viewsize )
 		scr_viewsize = Cvar_Get ("viewsize", "100", CVAR_ARCHIVE);
@@ -324,8 +375,8 @@ void VID_MenuInit( void )
 		s_fs_box[i].generic.x	= 0;
 		s_fs_box[i].generic.y	= 40;
 		s_fs_box[i].generic.name	= "fullscreen";
-		s_fs_box[i].itemnames = yesno_names;
-		s_fs_box[i].curvalue = vid_fullscreen->value;
+		s_fs_box[i].itemnames = fullscreen_names;
+		s_fs_box[i].curvalue = vid_fullscreen->value < 0 ? 0 : ( vid_fullscreen->value > 2 ? 2 : vid_fullscreen->value );
 
 		s_defaults_action[i].generic.type = MTYPE_ACTION;
 		s_defaults_action[i].generic.name = "reset to defaults";
@@ -346,6 +397,13 @@ void VID_MenuInit( void )
 	s_stipple_box.generic.name	= "stipple alpha";
 	s_stipple_box.curvalue = sw_stipplealpha->value;
 	s_stipple_box.itemnames = yesno_names;
+
+	s_texfilter_box.generic.type = MTYPE_SPINCONTROL;
+	s_texfilter_box.generic.x	= 0;
+	s_texfilter_box.generic.y	= 70;
+	s_texfilter_box.generic.name	= "texture filter";
+	s_texfilter_box.curvalue = sw_texfilter->value ? 1 : 0;
+	s_texfilter_box.itemnames = yesno_names;
 
 	s_tq_slider.generic.type	= MTYPE_SLIDER;
 	s_tq_slider.generic.x		= 0;
@@ -375,6 +433,7 @@ void VID_MenuInit( void )
 	Menu_AddItem( &s_software_menu, ( void * ) &s_brightness_slider[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_fs_box[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_stipple_box );
+	Menu_AddItem( &s_software_menu, ( void * ) &s_texfilter_box );
 
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_ref_list[OPENGL_MENU] );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_mode_list[OPENGL_MENU] );

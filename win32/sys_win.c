@@ -39,7 +39,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 qboolean s_win95;
 
 int			starttime;
-int			ActiveApp;
+qboolean	ActiveApp;
 qboolean	Minimized;
 
 static HANDLE		hinput, houtput;
@@ -591,6 +591,35 @@ WinMain
 */
 HINSTANCE	global_hInstance;
 
+/*
+** Sys_SetDPIAware
+**
+** Without this, Windows 8.1+ with display scaling (125%, 150%...) lies to us
+** about the desktop size and bitmap-stretches our window, which makes the
+** "desktop" video mode and borderless fullscreen blurry and the wrong size.
+** Looked up dynamically so the exe still starts on old Windows versions.
+*/
+static void Sys_SetDPIAware( void )
+{
+	HMODULE user32 = GetModuleHandle( "user32.dll" );
+	typedef BOOL ( WINAPI *setdpictx_t )( HANDLE );
+	typedef BOOL ( WINAPI *setdpiaware_t )( void );
+	setdpictx_t		pSetCtx;
+	setdpiaware_t	pSetAware;
+
+	if ( !user32 )
+		return;
+
+	// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 == (HANDLE)-4 (Windows 10 1703+)
+	pSetCtx = ( setdpictx_t ) GetProcAddress( user32, "SetProcessDpiAwarenessContext" );
+	if ( pSetCtx && pSetCtx( ( HANDLE ) -4 ) )
+		return;
+
+	pSetAware = ( setdpiaware_t ) GetProcAddress( user32, "SetProcessDPIAware" );
+	if ( pSetAware )
+		pSetAware();
+}
+
 int WINAPI WinMain (HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
     MSG				msg;
@@ -602,6 +631,8 @@ int WINAPI WinMain (HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLin
         return 0;
 
 	global_hInstance = hInstance;
+
+	Sys_SetDPIAware ();
 
 	ParseCommandLine (lpCmdLine);
 

@@ -38,7 +38,8 @@ model_t		*currentmodel;
 
 model_t		*r_worldmodel;
 
-byte		r_warpbuffer[WARP_WIDTH * WARP_HEIGHT];
+byte		*r_warpbuffer;
+int			r_warpstride;
 
 swstate_t sw_state;
 
@@ -120,6 +121,7 @@ cvar_t  *sw_mode;
 cvar_t	*sw_reportedgeout;
 cvar_t	*sw_reportsurfout;
 cvar_t  *sw_stipplealpha;
+cvar_t  *sw_texfilter;
 cvar_t	*sw_surfcacheoverride;
 cvar_t	*sw_waterwarp;
 
@@ -256,9 +258,10 @@ void R_Register (void)
 	sw_reportedgeout = ri.Cvar_Get ("sw_reportedgeout", "0", 0);
 	sw_reportsurfout = ri.Cvar_Get ("sw_reportsurfout", "0", 0);
 	sw_stipplealpha = ri.Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
+	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = dithered "bilinear" look
 	sw_surfcacheoverride = ri.Cvar_Get ("sw_surfcacheoverride", "0", 0);
 	sw_waterwarp = ri.Cvar_Get ("sw_waterwarp", "1", 0);
-	sw_mode = ri.Cvar_Get( "sw_mode", "0", CVAR_ARCHIVE );
+	sw_mode = ri.Cvar_Get( "sw_mode", "25", CVAR_ARCHIVE );
 
 	r_lefthand = ri.Cvar_Get( "hand", "0", CVAR_USERINFO | CVAR_ARCHIVE );
 	r_speeds = ri.Cvar_Get ("r_speeds", "0", 0);
@@ -270,7 +273,7 @@ void R_Register (void)
 	r_lerpmodels = ri.Cvar_Get( "r_lerpmodels", "1", 0 );
 	r_novis = ri.Cvar_Get( "r_novis", "0", 0 );
 
-	vid_fullscreen = ri.Cvar_Get( "vid_fullscreen", "0", CVAR_ARCHIVE );
+	vid_fullscreen = ri.Cvar_Get( "vid_fullscreen", "2", CVAR_ARCHIVE );
 	vid_gamma = ri.Cvar_Get( "vid_gamma", "1.0", CVAR_ARCHIVE );
 
 	ri.Cmd_AddCommand ("modellist", Mod_Modellist_f);
@@ -349,6 +352,12 @@ void R_Shutdown (void)
 	{
 		free (d_pzbuffer);
 		d_pzbuffer = NULL;
+	}
+
+	if (r_warpbuffer)
+	{
+		free (r_warpbuffer);
+		r_warpbuffer = NULL;
 	}
 	// free surface cache
 	if (sc_base)
@@ -1084,6 +1093,13 @@ void R_InitGraphics( int width, int height )
 
 	d_pzbuffer = malloc(vid.width*vid.height*2);
 
+	// the underwater warp renders the view at full resolution into this
+	// buffer and then warps it onto the screen
+	if ( r_warpbuffer )
+		free( r_warpbuffer );
+	r_warpbuffer = malloc( vid.width * vid.height );
+	r_warpstride = vid.width;
+
 	R_InitCaches ();
 
 	R_GammaCorrectAndSetPalette( ( const unsigned char *) d_8to24table );
@@ -1378,6 +1394,9 @@ refexport_t GetRefAPI (refimport_t rimp)
 	re.DrawFadeScreen= Draw_FadeScreen;
 
 	re.DrawStretchRaw = Draw_StretchRaw;
+	re.DrawCinematic = Draw_Cinematic;
+	re.DrawCharScaled = Draw_CharScaled;
+	re.DrawPicScaled = Draw_PicScaled;
 
 	re.Init = R_Init;
 	re.Shutdown = R_Shutdown;
