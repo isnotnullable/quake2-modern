@@ -903,7 +903,11 @@ and skies stay original. Model skins are sampled from a 2x copy in the opaque
 and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
 and everything with `r_upscaled 0` draw exactly as before. The surface cache
 is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
-it on or off rebuilds the cache, with no renderer restart.
+it on or off rebuilds the cache, with no renderer restart. An animated texture
+keeps its 2x block between frames; a frame without an upscaled copy fills it
+from its 8-bit texels. Cost, `timedemo demo1` at 2560x1440 on a 4-thread
+cloud machine (Xvfb, stand-in textures): 51.7 fps off (51.5 on `main`, and
+the picture is identical), 42 fps on.
 
 ## Sound
 

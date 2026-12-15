@@ -347,7 +347,9 @@ R_TC_FillSurfaceUp
 
 R_TC_FillSurface for a 2x plane (cache->tcshift 1, mip 0 only): colour
 from the upscaled image, light interpolated at the finer step, and
-fullbright decided by the 8-bit texel underneath.
+fullbright decided by the 8-bit texel underneath.  An animated texture
+keeps its 2x block from frame to frame; a frame without an upscaled copy
+fills it from its 8-bit texels.
 =================
 */
 static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
@@ -368,7 +370,7 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 		int			ly = y >> bshift, fy = y & (bs-1);
 		int			ty = (toff << sh) + y;
 		const byte	*srow = mt->pixels[0] + (((ty >> sh)) % tmax) * smax;
-		const unsigned *urow = up + (ty % tmax2) * smax2;
+		const unsigned *urow = up ? up + (ty % tmax2) * smax2 : NULL;
 		int			ncols = (w >> 4) + 1;
 		int			sx = (soff << sh) % smax2;
 
@@ -384,7 +386,7 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 		for (x=0 ; x<w2 ; x++)
 		{
 			int			lx = x >> bshift, fx = x & (bs-1);
-			unsigned	p = urow[sx];
+			unsigned	p = urow ? urow[sx] : tc_pal[srow[sx >> sh]];
 			int			r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
 
 			if (!tc_fullbright[srow[sx >> sh]])
@@ -484,7 +486,16 @@ D_DrawSpans16_TC
 D_DrawSpans16 plus a bilinear 32-bit pixel into tc_buffer.
 =================
 */
-void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
+#if defined(__GNUC__)
+#define TC_INLINE static inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define TC_INLINE static __forceinline
+#else
+#define TC_INLINE static inline
+#endif
+
+// sh is a constant in each caller, so the 8-bit-sized path is unchanged
+TC_INLINE void D_DrawSpans16_TC_Sh (espan_t *pspan, const spanparams_t *p, int v0, int v1, const int sh)
 {
 	surfcache_t		*cache = p->cache;
 	int				count, spancount;
@@ -496,8 +507,7 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
 	const int		cw = p->cachewidth;
 	const int		maxs = p->bbextents, maxt = p->bbextentt;
-	// the 32-bit plane may have 1 << tcshift texels per 8-bit one (r_upscaled)
-	const int		sh = p->cacheblock32 ? 0 : p->tcshift;
+	// the 32-bit plane may have 1 << sh texels per 8-bit one (r_upscaled)
 	const int		cw32 = cw << sh;
 	const int		maxx = (((p->bbextents >> 16) + 1) << sh) - 1;
 	const int		maxy = (((p->bbextentt >> 16) + 1) << sh) - 1;
@@ -633,6 +643,14 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 		} while (count > 0);
 
 	} while ((pspan = pspan->pnext) != NULL);
+}
+
+void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
+{
+	if (p->tcshift && !p->cacheblock32)
+		D_DrawSpans16_TC_Sh (pspan, p, v0, v1, 1);
+	else
+		D_DrawSpans16_TC_Sh (pspan, p, v0, v1, 0);
 }
 
 /*

@@ -1200,7 +1200,14 @@ at texel i0 plus (fx, fy)/256, in the 2x skin when there is one.  Its texel
 K sits at 8-bit position K/2 - 1/4, so the 2x picture lines up with the
 8-bit one (which puts texel k at k and blends toward k+1).
 */
-static void TC_SkinTaps (const aliasspanstate_t *st, int i0, int *fx, int *fy, int idx[4])
+#if defined(__GNUC__)
+static inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+static __forceinline
+#else
+static inline
+#endif
+void TC_SkinTaps (const aliasspanstate_t *st, int i0, int *fx, int *fy, int idx[4])
 {
 	const int	skinwidth = st->skinwidth, skinlast = st->skinlast;
 

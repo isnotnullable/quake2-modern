@@ -318,7 +318,8 @@ surfcache_t     *D_SCAlloc (int width, int size)
 	if ((width < 0) || (width > 256))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache width %d\n", width);
 
-	if ((size <= 0) || (size > 0x10000*5+4))
+	// 8 bits plus a 32-bit plane: 5 bytes a texel, 17 with a 2x plane (r_upscaled)
+	if ((size <= 0) || (size > 0x10000*(r_tc_upmode ? 17 : 5)+4))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache size %d\n", size);
 	
 	size = (int)(offsetof(surfcache_t, data) + size);
@@ -532,6 +533,11 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 	
 	if (cache->batch == sc_batch)
 		D_FlushSolidJobs ();	// a queued job still reads this block
+
+	// an animated texture reuses its 2x block: load the new frame's copy now
+	// (main thread); a frame without one is filled from its 8-bit texels
+	if (cache->tcshift)
+		R_TC_UpscaledPixels (r_drawsurf.image);
 
 	if (surface->dlightframe == r_framecount)
 		cache->dlight = 1;
