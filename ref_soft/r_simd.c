@@ -49,6 +49,8 @@ tc_pal_fn_t		tc_pal_row;
 tc_fillrow_fn_t	tc_fill_row;		// NULL: the C loop in R_TC_FillSurface
 tc_aliasrun_fn_t	tc_alias_run;	// NULL: the C loop in R_AliasSpans_S
 
+static int	r_simd_sse41;			// the CPU has SSE4.1 (for the four-pixel fill and model skins)
+
 #ifdef SIMD_X86
 
 /*
@@ -723,7 +725,6 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 }
 
 /* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
-static int	r_simd_sse41;			// the CPU has SSE4.1 (for the four-pixel fill and model skins)
 
 static int R_SimdDetect (void)
 {
