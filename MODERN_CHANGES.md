@@ -84,6 +84,7 @@ Ground rules for everything below:
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); see [Water reflections](#water-reflections)
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33)); see [Other machines](#other-machines)
 
 ### In progress
 
@@ -113,13 +114,16 @@ All rendering work comes first, then the other features.
    [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31); see
    [Water reflections](#water-reflections)). `r_reflect` stays off by default.
 3. **Profiling round on the feature-complete renderers**, with OpenGL as the
-   baseline: run the busy multiplayer stress-test demo in each renderer,
-   record every frame's time, and index each frame's fps to OpenGL's on the
-   same frame (software/OpenGL and Vulkan/OpenGL per frame, with a chart).
-   OpenGL and Vulkan get no further optimization; the numbers guide the
-   software renderer's next step.
+   baseline: run demo1 and the busy multiplayer stress-test demo in each
+   renderer with `tools/benchmark`, which records every frame's time, and
+   index each frame's fps to OpenGL's on the same frame (software/OpenGL and
+   Vulkan/OpenGL per frame; `charts.py` draws it). Run on the owner's
+   machines, including a Ryzen 7 with an RX 7800 XT and a Bulldozer with an
+   RX 480. OpenGL and Vulkan get no further optimization; the numbers guide
+   the software renderer's next step.
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
-   runtime detection, NEON on ARM Macs), keeping the plain C path as the
+   runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
+   path, NEON on ARM Macs), keeping the plain C path as the
    reference.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
@@ -454,6 +458,18 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | 8 cores, 8 threads | 43.3 | 87.9 |
 | 8 cores, 16 threads (one die) | 49.2 | 93.5 |
 | 32 cores, 64 threads (auto) | 52.9 | 86.2 |
+
+#### Other machines
+
+Results files from `tools/benchmark` (`benchmark.bat` on Windows: every
+renderer on the benchmark demos, one JSON file per machine in `benchmarks/`,
+optionally uploaded as a pull request); `python3 tools/benchmark/charts.py`
+rebuilds this part from all of them. See
+[tools/benchmark/README.md](tools/benchmark/README.md).
+
+<!-- bench:begin -->
+No results yet.
+<!-- bench:end -->
 
 #### By core count (v18)
 
@@ -847,7 +863,10 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
-| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos). Test runs don't write `config.cfg` |
+| `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
+| `bench_demo` | "" | the demo's name, recorded in the results |
+| `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 
 Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -912,10 +931,21 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
+  Benchmark mode for other machines: a timedemo with `bench_out` writes a
+  results file (system, renderers, fps, every frame's time, nothing
+  personal); `tools/benchmark` runs every renderer, can open a pull request
+  with the file, and `charts.py` draws the charts. Test runs no longer write
+  `config.cfg`.
+  - `7b48b9f` isnotnullable (Opus 5.5): Benchmark mode: results files, charts, optional upload
+  - `16b4b26` isnotnullable (Opus 5.5): Docs: benchmark mode; plan
+  - `d9bdb35` isnotnullable (Opus 5.5): Merge main into bench-mode
+
+- **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Plan: rail colours, the mod installer and subtitles kept as Modern-only
   (never on in Pure Q2), review flags cleared; uncapped framerate marked
   done. Changelog: PRs #28, #30, #31 hashes and missing sub-commits.
+
 - **`abd7152`** · 2026-12-15 00:39 · isnotnullable (Opus 5.5) · merge of PR #31
   Water reflections in the software renderer: the same plane, mirrored view
   and fresnel blend as OpenGL and Vulkan, true colour only.

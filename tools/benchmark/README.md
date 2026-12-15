@@ -1,0 +1,82 @@
+# Benchmarks
+
+One command runs every renderer (software, OpenGL, Vulkan) on the benchmark
+demos and writes one results file for the machine, ready to commit.
+
+## Running
+
+Copy `benchmark.bat` and `benchmark.ps1` next to `quake2.exe` and run
+`benchmark.bat`. To pick demos or renderers, run the script directly:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Renderers soft,gl
+```
+
+By default it runs `demo1`, plus `stress` when `baseq2\demos\stress.dm2` is
+there. Each run is a `timedemo` in a hidden window (`test_background 2`),
+with vsync, the frame cap and sound off, at the resolution in your config.
+Test runs never write `config.cfg`, so your settings stay as they were.
+
+The results go to `benchmarks\<date>-<cpu>-<gpu>.json` next to the game. That
+file holds:
+
+- the system: CPU model and instruction sets (SSE2 to AVX-512, so a CPU
+  without AVX2 such as Bulldozer shows as such), logical cores, RAM, OS
+  version;
+- for each run: date, build, demo, renderer, GPU and driver strings,
+  resolution, the settings that matter for speed, frames, seconds, fps,
+  median and 99th-percentile frame time, and every frame's time in ms.
+
+It holds no user name, computer name, paths, serial numbers or addresses.
+
+On other systems, any timedemo with `bench_out` set writes the same file:
+
+```sh
+./quake2 +set test_background 2 +set vid_ref gl +set bench_out bench.json \
+    +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +map demo1.dm2
+```
+
+## Charts
+
+Put results files in the repository's `benchmarks/` folder and run, from the
+repository root:
+
+```sh
+python3 tools/benchmark/charts.py
+```
+
+It writes `docs/bench/fps-by-machine.svg` (each renderer's fps on each
+machine), `docs/bench/index-<file>-<demo>.svg` (each frame's speed against
+OpenGL's on the same frame, for software and Vulkan), and the table between
+the `bench:begin` and `bench:end` markers in `MODERN_CHANGES.md`. It needs
+only Python 3's standard library.
+
+## Uploading results
+
+`benchmark.ps1 -Upload` (or `benchmark.bat -Upload`) opens a pull request
+that adds the results file to `benchmarks/`; it never pushes to `main`. It
+needs a GitHub token, set up once:
+
+1. On GitHub: Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → Generate new token.
+   - Repository access: *Only select repositories* → `quake2-modern`.
+   - Permissions: *Contents* read and write, *Pull requests* read and write.
+   - Pick an expiry; nothing else is needed.
+2. In PowerShell, store it in your user environment without it showing on
+   screen or in the command history:
+
+   ```powershell
+   $t = Read-Host 'Paste the token' -AsSecureString
+   [Environment]::SetEnvironmentVariable('Q2_BENCH_TOKEN',
+       [Net.NetworkCredential]::new('', $t).Password, 'User')
+   ```
+
+   Open a new window afterwards so it is picked up. To remove it later:
+   `[Environment]::SetEnvironmentVariable('Q2_BENCH_TOKEN', $null, 'User')`.
+
+If the GitHub CLI (`gh`) is installed and signed in, the script uses it
+instead and no token needs setting up.
+
+The token is only read from that variable (or from `gh`). It is never put on
+a command line, written to a file or into the results, and the script never
+asks for a password.
