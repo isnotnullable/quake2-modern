@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #61](https://github.com/isnotnullable/quake2-modern/pull/61): smooth menu lettering; 4x model skins in the software renderer
+- [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
 
 ## Plan
 
@@ -1153,6 +1153,7 @@ nothing more landed until the owner was back.
 | PR #58 | software: AI-upscaled walls and skins at 2x |
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
+| PR #62 | AI walls and skins with lettering: text-safe |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1174,6 +1175,12 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+  AI walls and skins with lettering (signs, panels, crates, rocket and bomb
+  markings) take their letters from the smoothly scaled original, no grain.
+  - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #62
 
 - **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
   AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;
