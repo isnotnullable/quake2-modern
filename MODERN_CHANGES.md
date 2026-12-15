@@ -40,9 +40,8 @@ changelog. Every pull request updates it in the same change.
 Quake 2 runs and looks on today's PCs; it doesn't change how the game plays.
 Any feature that risks changing gameplay (movement, weapons, damage, AI,
 what the player knows or sees that the original didn't show) gets cut, even
-if it's already in the plan. Items marked **⚠ review** in the plan are candidates
-that may conflict with this rule and need a keep-or-cut decision from the
-owner before any work starts.
+if it's already in the plan. Items marked **Modern only** are kept, but only
+in the Modern option: they are never on in "Pure Q2".
 
 Gameplay changes that do make the cut never go into id's game code: they
 live only in the separate **Modern** game DLL (see
@@ -78,13 +77,13 @@ Ground rules for everything below:
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
 - AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
-- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28))
+- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); see [Water reflections](#water-reflections)
 
 ### In progress
 
@@ -92,7 +91,6 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Water reflections, software renderer | renderer work | Same plane, view and fresnel as OpenGL and Vulkan (`ref_shared/r_reflect.h`) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
@@ -109,12 +107,11 @@ All rendering work comes first, then the other features.
 
 1. ~~**Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs~~
    (done, [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
-2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
-   one shared description in `ref_shared/r_reflect.h` (the water plane chosen
-   each frame, the mirrored view and its clip plane). OpenGL and Vulkan are
-   done in [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) (see
-   [Water reflections](#water-reflections)), and the software renderer
-   matches them; `r_reflect` stays off until all three match.
+2. ~~**Modern water reflections** in every renderer (software, OpenGL,
+   Vulkan)~~ (done: OpenGL and Vulkan in
+   [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29), software in
+   [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31); see
+   [Water reflections](#water-reflections)). `r_reflect` stays off by default.
 3. **Profiling round on the feature-complete renderers**, with OpenGL as the
    baseline: run demo1 and the busy multiplayer stress-test demo in each
    renderer with `tools/benchmark`, which records every frame's time, and
@@ -130,8 +127,7 @@ All rendering work comes first, then the other features.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
-     Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
-     a curated list); possible scope creep.
+     Starts with the top 10 mods. **Modern only.**
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -144,8 +140,7 @@ All rendering work comes first, then the other features.
      - Research stretch goal: train bots by imitation learning from old
        recorded demos of mods being played.
    - **Per-player railgun trail colours** (for railgun/instagib matches).
-     **⚠ review:** cosmetic only, but it needs an engine protocol extension,
-     so it is scope to weigh.
+     **Modern only.**
      Each player picks a colour (`cl_railcolor`, with a menu option) and
      everyone sees each shooter's trail in that shooter's colour. Done in the
      engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
@@ -187,10 +182,9 @@ All rendering work comes first, then the other features.
      - Client-only visual and comfort options stay cvars that work with
        either DLL; only gameplay changes may live in the Modern DLL.
 8. **Quality of life**
-   - Uncapped framerate (in progress, PR #8)
+   - Uncapped framerate (done, PR #8)
    - Multiple quicksave slots
-   - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
-     an accessibility option if it only transcribes what is said.
+   - Subtitles: transcribe what is said, nothing more. **Modern only.**
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch. Lives in the Modern game DLL.
@@ -653,7 +647,8 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
 ## Water reflections
 
 In [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) (OpenGL
-and Vulkan; the software renderer follows with the same design).
+and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
+(software renderer, same design).
 
 * `r_reflect 1` makes water reflect the room above it. It is off by default,
   and with it off nothing is drawn differently from before: the water keeps
@@ -689,6 +684,24 @@ and Vulkan; the software renderer follows with the same design).
   is the second scene pass: turning in place over base2's water
   (`timerefresh`), OpenGL drops from about 1,280 to 730 fps and Vulkan from
   about 1,260 to 880 fps.
+* The software renderer (`ref_soft/r_mirror.c`) does the same with true
+  colour on (`sw_texfilter 1`; the 8-bit renderer has none). The mirrored
+  view is drawn by the ordinary renderer into the top left of the view
+  before the main view draws over it, and its pixels are kept. The water
+  plane is a fifth clip plane for the edge clipper, which makes an edge
+  along the cut as it does for the screen sides (the sky box, only a box
+  around the eye, is left uncut). Entities and particles under the water are
+  left out. Water spans on the plane, opaque and translucent, blend the
+  reflection in per pixel, bilinear, with the view ray, ripple and weight
+  worked out every 16 pixels and stepped between.
+* Checked against OpenGL on base2's water scene: the same reflection (the
+  tunnel and the sky above the viewer), the same weight and ripple. The
+  software renderer's translucent water is 0.30 opaque against OpenGL's
+  0.33, as before, so its pool floor shows a little more. Headless on 4
+  cores at 2560x1440, turning in place over the water goes from about 27 to
+  18 fps; the mirrored view's world pass is most of it, and its size
+  (`r_reflect_scale`) changes little, since the cost is in the BSP walk and
+  edge setup rather than in pixels.
 
 ## Cinematics
 
@@ -837,7 +850,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
-| `r_reflect` | 0 | OpenGL and Vulkan: 1 = water reflects the room above it (see [Water reflections](#water-reflections)) |
+| `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
 | `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
 | `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
@@ -924,9 +937,29 @@ they were re-authored in UTC with the same content.)
   with the file, and `charts.py` draws the charts. Test runs no longer write
   `config.cfg`.
   - `7b48b9f` isnotnullable (Opus 5.5): Benchmark mode: results files, charts, optional upload
+  - `16b4b26` isnotnullable (Opus 5.5): Docs: benchmark mode; plan
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Plan: rail colours, the mod installer and subtitles kept as Modern-only
+  (never on in Pure Q2), review flags cleared; uncapped framerate marked
+  done. Changelog: PRs #28, #30, #31 hashes and missing sub-commits.
+
+- **`abd7152`** · 2026-12-15 00:39 · isnotnullable (Opus 5.5) · merge of PR #31
+  Water reflections in the software renderer: the same plane, mirrored view
+  and fresnel blend as OpenGL and Vulkan, true colour only.
+  - `5edbc02` isnotnullable (Opus 5.5): Water reflections in the software renderer
+  - `d3ddf76` isnotnullable (Opus 5.5): Docs: water reflections in the software renderer
+
+- **`25f73c2`** · 2026-12-15 00:37 · isnotnullable (Opus 5.5) · merge of PR #30
+  Test scenes on fast GPUs: with `fixedtime` every frame is drawn, so a
+  screenshot shows the scripted moment instead of a picture from long before.
+  - `7b60bb8` isnotnullable (Opus 5.5): Draw every frame under fixedtime
+  - `765a326` isnotnullable (Opus 5.5): Docs: PR #30 merged
+  - `605adc0` isnotnullable (Opus 5.5): Docs: fixedtime draws every frame; PR #28 hash
+
+- **`c45e31d`** · 2026-12-15 00:17 · isnotnullable (Opus 5.5)
   Changelog: PR #29 merge hash filled in.
+
 - **`62b203a`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5) · merge of PR #29
   Water reflections in OpenGL and Vulkan (`r_reflect`, off by default): one
   water level a frame, the scene drawn again from the mirrored eye with
@@ -939,14 +972,17 @@ they were re-authored in UTC with the same content.)
   - `a4dbb05` isnotnullable (Opus 5.5): Docs: water reflections
   - `578894a` isnotnullable (Opus 5.5): Docs: water reflections on the GTX 1080 Ti
   - `ef0b631` isnotnullable (Opus 5.5): Merge main into water-reflections; docs: PR #29 merged
-- **`6a21845`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
+- **`6a21845`** · 2026-12-15 00:15 · isnotnullable (Opus 5.5) · merge of PR #28
   Test scenes time the same in every renderer: `waitready` holds a script
   until the map is running, and `wait N` counts real frames. Plan: a
   profiling round against OpenGL comes before the intrinsics pass.
   - `f6dc9da` isnotnullable (Opus 5.5): Test scenes: waitready, and wait N counts real frames
   - `be0db18` isnotnullable (Opus 5.5): Docs: plan a profiling round against OpenGL before the intrinsics pass
+  - `b67fe98` isnotnullable (Opus 5.5): Docs: PR #28 merged
+  - `9f05cf7` isnotnullable (Opus 5.5): Docs: changelog for the plan update
+  - `128db35` isnotnullable (Opus 5.5): Docs: waitready
 
-- **`ad8a2b2`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`ad8a2b2`** · 2026-12-14 23:56 · isnotnullable (Opus 5.5)
   Plan: Pure and Modern game DLLs, so gameplay extras can be switched on
   the next map without touching id's game code; scope rule updated to
   match. Changelog: PR #27 hash and sub-commits, times on entries.

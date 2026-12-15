@@ -51,6 +51,11 @@ int		blanktable[1280];		// PGM
 mvertex_t	r_leftenter, r_leftexit;
 mvertex_t	r_rightenter, r_rightexit;
 
+// the water plane in the reflection pass (r_reflect_clip, marked by
+// reserved[0]): where the face's outline crosses it, for the edge along it
+static qboolean	r_reflclipped;
+static mvertex_t	r_reflenter, r_reflexit;
+
 typedef struct
 {
 	float	u,v;
@@ -439,6 +444,11 @@ void R_ClipEdge (mvertex_t *pv0, mvertex_t *pv1, clipplane_t *clip)
 					r_rightclipped = true;
 					r_rightexit = clipvert;
 				}
+				else if (clip->reserved[0])
+				{
+					r_reflclipped = true;
+					r_reflexit = clipvert;
+				}
 
 				R_ClipEdge (pv0, &clipvert, clip->next);
 				return;
@@ -479,6 +489,11 @@ void R_ClipEdge (mvertex_t *pv0, mvertex_t *pv1, clipplane_t *clip)
 				{
 					r_rightclipped = true;
 					r_rightenter = clipvert;
+				}
+				else if (clip->reserved[0])
+				{
+					r_reflclipped = true;
+					r_reflenter = clipvert;
 				}
 
 				R_ClipEdge (&clipvert, pv1, clip->next);
@@ -532,6 +547,10 @@ void R_RenderFace (msurface_t *fa, int clipflags)
 	medge_t		*pedges, tedge;
 	clipplane_t	*pclip;
 
+	// the mirrored view leaves out the water that mirrors it
+	if (r_reflect_pass && (fa->flags & SURF_DRAWTURB) && R_Reflect_SurfOnPlane (fa))
+		return;
+
 	// translucent surfaces are not drawn by the edge renderer
 	if (fa->texinfo->flags & (SURF_TRANS33|SURF_TRANS66))
 	{
@@ -564,8 +583,10 @@ void R_RenderFace (msurface_t *fa, int clipflags)
 
 	c_faceclip++;
 
-// set up clip planes
-	pclip = NULL;
+// set up clip planes (the water plane last, in the reflection pass; not
+// for the sky box, which is only a box around the eye)
+	pclip = (r_reflect_pass && !(fa->flags & SURF_DRAWSKYBOX)) ? &r_reflect_clip : NULL;
+	r_reflclipped = false;
 
 	for (i=3, mask = 0x08 ; i>=0 ; i--, mask >>= 1)
 	{
@@ -699,6 +720,16 @@ void R_RenderFace (msurface_t *fa, int clipflags)
 		R_ClipEdge (&r_rightexit, &r_rightenter, view_clipplanes[1].next);
 	}
 
+// the edge along the water plane where it cut the face; its ends were found
+// after the screen sides cut it, so it lies on screen
+	if (r_reflclipped)
+	{
+		r_pedge = &tedge;
+		r_lastvertvalid = false;
+		r_nearzionly = false;
+		R_ClipEdge (&r_reflexit, &r_reflenter, NULL);
+	}
+
 // if no edges made it out, return without posting the surface
 	if (!r_emitted)
 		return;
@@ -771,8 +802,9 @@ void R_RenderBmodelFace (bedge_t *pedges, msurface_t *psurf)
 // this is a dummy to give the caching mechanism someplace to write to
 	r_pedge = &tedge;
 
-// set up clip planes
-	pclip = NULL;
+// set up clip planes (the water plane last, in the reflection pass)
+	pclip = r_reflect_pass ? &r_reflect_clip : NULL;
+	r_reflclipped = false;
 
 	for (i=3, mask = 0x08 ; i>=0 ; i--, mask >>= 1)
 	{
@@ -818,6 +850,16 @@ void R_RenderBmodelFace (bedge_t *pedges, msurface_t *psurf)
 		r_pedge = &tedge;
 		r_nearzionly = true;
 		R_ClipEdge (&r_rightexit, &r_rightenter, view_clipplanes[1].next);
+	}
+
+// the edge along the water plane where it cut the face; its ends were found
+// after the screen sides cut it, so it lies on screen
+	if (r_reflclipped)
+	{
+		r_pedge = &tedge;
+		r_lastvertvalid = false;
+		r_nearzionly = false;
+		R_ClipEdge (&r_reflexit, &r_reflenter, NULL);
 	}
 
 // if no edges made it out, return without posting the surface
