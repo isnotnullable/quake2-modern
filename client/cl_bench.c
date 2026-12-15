@@ -270,10 +270,12 @@ static void write_run (FILE *f, int frames, float seconds)
 	fprintf (f, ",\n      \"driver\": ");
 	json_str (f, Cvar_VariableString ("r_driver"));
 	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", vid_realwidth, vid_realheight);
-	fprintf (f, ",\n      \"settings\": {\"sw_texfilter\": %g, \"sw_threads\": %g, \"r_reflect\": %g, \"vid_vsync\": %g, \"vid_maxfps\": %g, \"r_upscaled\": %g}",
+	fprintf (f, ",\n      \"settings\": {\"sw_texfilter\": %g, \"sw_threads\": %g, \"r_reflect\": %g, \"vid_vsync\": %g, \"vid_maxfps\": %g, \"r_upscaled\": %g, \"sw_simd\": %g, \"sw_threadspin\": %g, \"sw_threadaffinity\": %g}",
 		Cvar_VariableValue ("sw_texfilter"), Cvar_VariableValue ("sw_threads"),
 		Cvar_VariableValue ("r_reflect"), Cvar_VariableValue ("vid_vsync"),
-		Cvar_VariableValue ("vid_maxfps"), Cvar_VariableValue ("r_upscaled"));
+		Cvar_VariableValue ("vid_maxfps"), Cvar_VariableValue ("r_upscaled"),
+		Cvar_VariableValue ("sw_simd"), Cvar_VariableValue ("sw_threadspin"),
+		Cvar_VariableValue ("sw_threadaffinity"));
 	fprintf (f, ",\n      \"frames\": %d,\n      \"seconds\": %.3f,\n      \"fps\": %.1f", frames, seconds,
 		seconds > 0 ? frames / seconds : 0);
 	fprintf (f, ",\n      \"median_ms\": %.2f,\n      \"p99_ms\": %.2f", median, p99);
