@@ -868,7 +868,7 @@ void D_DrawZSpans_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	// we count on FP exceptions being turned off to avoid range problems
 		izi = (int)(zi * 0x8000 * 0x10000);
 
-		if ((long)pdest & 0x02)
+		if ((size_t)pdest & 0x02)
 		{
 			*pdest++ = (short)(izi >> 16);
 			izi += izistep;

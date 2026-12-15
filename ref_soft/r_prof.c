@@ -17,7 +17,7 @@
 #include <tlhelp32.h>
 
 #define PROF_HASH		(1 << 17)
-#define PROF_THREADS	(1 + 32)
+#define PROF_THREADS	(1 + 64)
 
 typedef struct
 {
@@ -122,7 +122,7 @@ static DWORD WINAPI Prof_Thread (LPVOID unused)
 			if (GetThreadContext (prof_threads[i], &ctx))
 			{
 #ifdef _WIN64
-				Prof_Add ((uintptr_t)ctx.Rip, i);
+				Prof_Add (ctx.Rip, i);
 #else
 				Prof_Add (ctx.Eip, i);
 #endif
@@ -158,7 +158,7 @@ static void Prof_Finish (void)
 
 void R_Profile_f (void)
 {
-	HANDLE	workers[32];
+	HANDLE	workers[64];
 	int		n, i;
 
 	if (prof_sampler)
@@ -192,7 +192,7 @@ void R_Profile_f (void)
 	prof_numthreads = 0;
 	DuplicateHandle (GetCurrentProcess (), GetCurrentThread (), GetCurrentProcess (),
 		&prof_threads[prof_numthreads++], 0, FALSE, DUPLICATE_SAME_ACCESS);
-	n = RT_GetThreadHandles (workers, 32);
+	n = RT_GetThreadHandles (workers, 64);
 	for (i=0 ; i<n && prof_numthreads < PROF_THREADS ; i++)
 		DuplicateHandle (GetCurrentProcess (), workers[i], GetCurrentProcess (),
 			&prof_threads[prof_numthreads++], 0, FALSE, DUPLICATE_SAME_ACCESS);

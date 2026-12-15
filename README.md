@@ -15,7 +15,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
   unchanged movement physics, and one vsync setting for both renderers
 * Classic, HD remaster or AI-upscaled cinematics
-* Optional AI-upscaled textures (OpenGL and Vulkan; world textures and model skins in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
+* Optional AI-upscaled textures (OpenGL and Vulkan; world textures, model skins, menu and HUD art in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * An experimental 64-bit Windows build that still runs existing 32-bit

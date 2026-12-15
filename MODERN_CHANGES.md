@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x; menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -95,13 +95,12 @@ Ground rules for everything below:
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
-| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65) | Works in a 64-bit Linux build on base1, base2, save/load and map changes, and the 64-bit Windows build compiles; the same `gamex86.dll` run natively (32-bit build) and bridged (64-bit build) on the owner's 2990WX is next. See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
+| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65) | Works: base1, base2, jail1, save/load and map changes; on the owner's 2990WX the same `gamex86.dll` bridged matches native frame for frame (base1 after the clip-brush fix in this PR; a last PC run confirms it) at 2.6x to 3.1x the native game-code cost (0.2 ms a server frame). See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
 - [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 emulator; experimental 64-bit Windows build in CI; `gamebench` command
 
 ## Plan
@@ -455,20 +454,31 @@ to wait for a client that never came. On Windows it also no longer stops with
 "Error getting # of console events" when a script starts it with stdin
 redirected or closed: it just reads no console input then.)
 
-First results, base1, 1,000 frames, in a cloud container (Intel Xeon, 2.3 GHz,
-64-bit Linux build; the same game sources built three ways):
+Results, 1,000 scripted frames per map:
 
-| game code | per 100 ms frame | checksums |
-|---|---:|---|
-| native 64-bit `game.so` | 49 µs | (different compiler and `rand()`, so not comparable) |
-| `gamex86.dll` (MinGW, SSE2 like the release build), bridged, JIT | 140 µs | JIT = interpreter |
-| `gamex86.dll` (MinGW, x87 like 1990s mods), bridged, JIT | 170 µs | JIT = interpreter |
-| the same, bridge32's interpreter (`BRIDGE32_JIT=0`) | 401 µs / 453 µs | |
+* **Same world, frame for frame.** On the owner's Threadripper 2990WX, the
+  installed `gamex86.dll` in the 32-bit build and the same file bridged in the
+  64-bit build give identical checksums every frame on base2 and jail1. base1
+  parted ways at frame 118, where the player lands on a clip brush (see "Clip
+  brushes" above); with that fixed, base1, base2 and jail1 also match frame for
+  frame in a cloud container between the 64-bit native `game.so` and the
+  32-bit SSE2 `gamex86.dll` bridged. bridge32's JIT and interpreter always
+  agree. An x87 build of the same sources differs for a while (80-bit
+  intermediates), as it would natively.
+* **Speed.** Game code per 100 ms server frame, median of each run (the PC
+  ran each three times; they agree within a few percent):
 
-That is about 3x the native 64-bit cost, and well under 1% of a 100 ms server
-frame. The exact comparison (the same DLL natively in the 32-bit build and
-bridged in the 64-bit build, which must match checksum for checksum) is being
-run on the owner's 2990WX.
+| map | native 32-bit | bridged (JIT) | ratio |
+|---|---:|---:|---:|
+| base1 | 63 µs | 166 µs | 2.6x |
+| base2 | 88 µs | 244 µs | 2.8x |
+| jail1 | 82 µs | 257 µs | 3.1x |
+| base1, bridge32's interpreter (`BRIDGE32_JIT=0`) | | 666 µs | 10.6x |
+
+  That is 0.2 to 0.3% of a server frame, so single player and small servers
+  don't notice it; a 32-player server with bots would want the native 64-bit
+  `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
+  64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
 
 ## Display
 
@@ -591,7 +601,39 @@ Full-game numbers (timedemo, by build and CPU setup) are in
 
 ### Software renderer performance
 
-![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+![Software renderer fps / 100 by CPU cores and threads, three looks](docs/bench/sw-thread-scaling.svg)
+
+Thread scaling on the Threadripper 2990WX (Zen+, 32 cores / 64 threads, GTX
+1080 Ti), timedemo demo1 at 2560 × 1440, 64-bit build r308 (`main` plus the
+64-bit fixes and `sw_threads` up to 64 from
+[PR #63](https://github.com/isnotnullable/quake2-modern/pull/63); the renderer
+is otherwise unchanged and its default, `sw_threads 0`, still stops at 32
+threads), 2 runs a cell. Each setup is a process affinity mask over whole cores
+(with or without their SMT sibling) and as many render threads as logical
+CPUs, main thread included, unpinned. The scale is fps / 100 like the other
+benchmark charts: 1.00 = 100 fps. Raw numbers:
+[docs/bench/sw-thread-scaling.csv](docs/bench/sw-thread-scaling.csv).
+
+| Setup | 8-bit | true colour | true colour + AI textures | 32-bit build: 8-bit / true colour / AI |
+|---|---|---|---|---|
+| 8c8t | 136.6 | 69.9 | 52.1 | 141.1 / 74.0 / 49.7 |
+| 8c16t | 146.6 | 75.5 | 56.3 | 155.2 / 81.3 / 57.6 |
+| 16c16t | 131.8 | 79.7 | 65.2 | 144.9 / 82.7 / 61.5 |
+| 16c32t | 138.2 | 87.2 | 69.3 | 152.2 / 93.3 / 68.1 |
+| 32c32t | 140.2 | 90.8 | 77.4 | (a 32-bit process can use at most 32 logical CPUs) |
+| 32c64t | 133.2 | 93.2 | 76.0 | |
+
+- The 8-bit renderer peaks at one die with SMT (8c16t); spreading over more
+  dies doesn't help it, as its serial part and the present dominate.
+- True colour keeps scaling to all 32 cores and 64 threads (70 to 93 fps).
+- The AI-upscaled textures cost about a quarter of true colour's speed and
+  scale best: 52 to 77 fps from 8 to 32 cores, flat from 32 to 64 threads.
+- The 64-bit build picks AVX2 (start-up timing: C 280, SSE2 250, AVX2 230 us)
+  where the 32-bit one picks SSE2 + SSE4.1, and is 4 to 10% slower in 8-bit
+  and true colour; it is faster with the AI textures from 16 cores up.
+
+Earlier builds (32-bit, sw_threads auto, filter on and off), from the history
+chart this one replaces ([docs/fps-history.svg](docs/fps-history.svg)):
 
 All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
 
@@ -731,7 +773,7 @@ single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 
 | cvar | default | meaning |
 |---|---|---|
-| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
+| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
 | `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
 | `sw_threadspin` | 0 | microseconds a render thread keeps spinning for the next batch of work before it sleeps; 0 = sleep at once, fastest on the 2990WX (not saved) |
@@ -948,8 +990,9 @@ re-created after `vid_restart`.
 
 ## AI-upscaled textures
 
-Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default; the software renderer has the first:
+Two options in the video menu, both off ("original") by default. OpenGL and
+Vulkan have both; the software renderer has both in true colour
+(`sw_texfilter 1`):
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites. In the software renderer, with the texture filter (true
@@ -1022,6 +1065,19 @@ demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
 AVX2): about 50 fps off, the same as `main` and the same picture, and about
 30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
 the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
+
+Menu and HUD art in the software renderer (`r_upscaled_pics 1`, true colour
+only, [PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)): every
+scaled pic (menu, HUD, the console font and background) is drawn from its
+upscaled file into the true-colour plane. A 4x file shrunk to the screen (the
+8-pixel font at 3x on 1440p) is area-averaged, so no texel row is skipped and
+thin strokes stay whole; a magnified one is bilinear. Both are weighted by
+alpha and blended over what is under them. The 8-bit index stays the plain
+blit's, and composing gives these pixels gamma only, so the HUD gets no damage
+or powerup tint, as in 8-bit. The 16:9 console background
+(`conback_wide.png`) isn't used yet: the software renderer stretches the
+original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
+unchanged (`timedemo demo1` identical to `main`).
 
 ### Examples
 
@@ -1111,7 +1167,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
+| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
 | `sw_threadspin` | 0 | software: microseconds render threads spin between batches before sleeping; 0 = sleep at once |
@@ -1126,7 +1182,7 @@ All are saved to `config.cfg` unless noted.
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
 | `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls at 2x, model skins at 4x |
-| `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
+| `r_upscaled_pics` | 0 | 1 = AI-upscaled menu, HUD and console pics (software: with `sw_texfilter 1`) |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
 | `vk_validation` | 0 | Vulkan: Khronos validation layer, needs the Vulkan SDK (not saved) |
@@ -1243,6 +1299,8 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
+| PR #67 | software: AI menu, HUD and console art in true colour |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1274,13 +1332,33 @@ they were re-authored in UTC with the same content.)
   - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
   - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
   - `63b4979` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
-  - `pending` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
+  - `be29bc0` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
+  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
+  Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
+  in true colour, shrunk files area-averaged so thin font strokes stay whole.
+  - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
+  - `06cbbb1` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #67 ready to merge
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+  Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
+  true colour, true colour + AI textures) replaces the first chart of the
+  performance section. For it: a 64-bit Windows build works (id's pointer
+  casts to long cut addresses above 4 GB; the profiler builds), and
+  `sw_threads N` goes up to 64 (the default still stops at 32).
+  - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
+  - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
+  - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
+
+- **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
   markings) take their letters from the smoothly scaled original, no grain.
   - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #62
+  - `23e8f0c` isnotnullable (Opus 5.5): Changelog: PR #62
 
 - **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
   AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;

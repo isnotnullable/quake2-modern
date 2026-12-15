@@ -1,0 +1,68 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='900' height='380' viewBox='0 0 900 380'>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='16.0' y='22.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='14' fill='#191919' text-anchor='start' font-weight='600'>Software renderer: fps / 100 by CPU cores and threads, timedemo demo1, 2560x1440</text>
+<text x='16.0' y='38.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='start' font-weight='normal'>Threadripper 2990WX (32 cores, 64 threads), build r308 c628e6a (64-bit); average of 2 runs; 1.00 = 100 fps, higher is faster</text>
+<rect x='16' y='50' width='10' height='10' rx='2' fill='#8a8a8a'/>
+<text x='30.0' y='59.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#191919' text-anchor='start' font-weight='normal'>8-bit (filter off)</text>
+<rect x='151.60000000000002' y='50' width='10' height='10' rx='2' fill='#257de0'/>
+<text x='165.6' y='59.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#191919' text-anchor='start' font-weight='normal'>true colour (sw_texfilter 1)</text>
+<rect x='349.20000000000005' y='50' width='10' height='10' rx='2' fill='#00b894'/>
+<text x='363.2' y='59.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#191919' text-anchor='start' font-weight='normal'>true colour + AI-upscaled textures</text>
+<line x1='56' x2='880' y1='336.0' y2='336.0' stroke='#e6e6e6'/>
+<text x='50.0' y='340.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>0</text>
+<line x1='56' x2='880' y1='297.6' y2='297.6' stroke='#e6e6e6'/>
+<text x='50.0' y='301.6' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>0.25</text>
+<line x1='56' x2='880' y1='259.3' y2='259.3' stroke='#e6e6e6'/>
+<text x='50.0' y='263.3' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>0.5</text>
+<line x1='56' x2='880' y1='220.9' y2='220.9' stroke='#e6e6e6'/>
+<text x='50.0' y='224.9' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>0.75</text>
+<line x1='56' x2='880' y1='182.5' y2='182.5' stroke='#e6e6e6'/>
+<text x='50.0' y='186.5' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>1</text>
+<line x1='56' x2='880' y1='144.2' y2='144.2' stroke='#e6e6e6'/>
+<text x='50.0' y='148.2' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>1.25</text>
+<line x1='56' x2='880' y1='105.8' y2='105.8' stroke='#e6e6e6'/>
+<text x='50.0' y='109.8' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='end' font-weight='normal'>1.5</text>
+<path d='M71.7,336.0 V130.4 Q71.7,126.4 75.7,126.4 H101.7 Q105.7,126.4 105.7,130.4 V336.0 Z' fill='#8a8a8a'><title>8c8t, 8-bit (filter off): 136.6 fps</title></path>
+<text x='88.7' y='122.4' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.37</text>
+<path d='M107.7,336.0 V232.6 Q107.7,228.6 111.7,228.6 H137.7 Q141.7,228.6 141.7,232.6 V336.0 Z' fill='#257de0'><title>8c8t, true colour (sw_texfilter 1): 69.9 fps</title></path>
+<text x='124.7' y='224.6' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.70</text>
+<path d='M143.7,336.0 V260.0 Q143.7,256.0 147.7,256.0 H173.7 Q177.7,256.0 177.7,260.0 V336.0 Z' fill='#00b894'><title>8c8t, true colour + AI-upscaled textures: 52.1 fps</title></path>
+<text x='160.7' y='252.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.52</text>
+<text x='124.7' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>8c8t</text>
+<path d='M209.0,336.0 V115.0 Q209.0,111.0 213.0,111.0 H239.0 Q243.0,111.0 243.0,115.0 V336.0 Z' fill='#8a8a8a'><title>8c16t, 8-bit (filter off): 146.6 fps</title></path>
+<text x='226.0' y='107.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.47</text>
+<path d='M245.0,336.0 V224.0 Q245.0,220.0 249.0,220.0 H275.0 Q279.0,220.0 279.0,224.0 V336.0 Z' fill='#257de0'><title>8c16t, true colour (sw_texfilter 1): 75.5 fps</title></path>
+<text x='262.0' y='216.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.76</text>
+<path d='M281.0,336.0 V253.5 Q281.0,249.5 285.0,249.5 H311.0 Q315.0,249.5 315.0,253.5 V336.0 Z' fill='#00b894'><title>8c16t, true colour + AI-upscaled textures: 56.3 fps</title></path>
+<text x='298.0' y='245.5' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.56</text>
+<text x='262.0' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>8c16t</text>
+<path d='M346.3,336.0 V137.7 Q346.3,133.7 350.3,133.7 H376.3 Q380.3,133.7 380.3,137.7 V336.0 Z' fill='#8a8a8a'><title>16c16t, 8-bit (filter off): 131.8 fps</title></path>
+<text x='363.3' y='129.7' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.32</text>
+<path d='M382.3,336.0 V217.8 Q382.3,213.8 386.3,213.8 H412.3 Q416.3,213.8 416.3,217.8 V336.0 Z' fill='#257de0'><title>16c16t, true colour (sw_texfilter 1): 79.7 fps</title></path>
+<text x='399.3' y='209.8' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.80</text>
+<path d='M418.3,336.0 V240.0 Q418.3,236.0 422.3,236.0 H448.3 Q452.3,236.0 452.3,240.0 V336.0 Z' fill='#00b894'><title>16c16t, true colour + AI-upscaled textures: 65.2 fps</title></path>
+<text x='435.3' y='232.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.65</text>
+<text x='399.3' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>16c16t</text>
+<path d='M483.7,336.0 V128.0 Q483.7,124.0 487.7,124.0 H513.7 Q517.7,124.0 517.7,128.0 V336.0 Z' fill='#8a8a8a'><title>16c32t, 8-bit (filter off): 138.2 fps</title></path>
+<text x='500.7' y='120.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.38</text>
+<path d='M519.7,336.0 V206.1 Q519.7,202.1 523.7,202.1 H549.7 Q553.7,202.1 553.7,206.1 V336.0 Z' fill='#257de0'><title>16c32t, true colour (sw_texfilter 1): 87.2 fps</title></path>
+<text x='536.7' y='198.1' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.87</text>
+<path d='M555.7,336.0 V233.6 Q555.7,229.6 559.7,229.6 H585.7 Q589.7,229.6 589.7,233.6 V336.0 Z' fill='#00b894'><title>16c32t, true colour + AI-upscaled textures: 69.3 fps</title></path>
+<text x='572.7' y='225.6' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.69</text>
+<text x='536.7' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>16c32t</text>
+<path d='M621.0,336.0 V124.8 Q621.0,120.8 625.0,120.8 H651.0 Q655.0,120.8 655.0,124.8 V336.0 Z' fill='#8a8a8a'><title>32c32t, 8-bit (filter off): 140.2 fps</title></path>
+<text x='638.0' y='116.8' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.40</text>
+<path d='M657.0,336.0 V200.6 Q657.0,196.6 661.0,196.6 H687.0 Q691.0,196.6 691.0,200.6 V336.0 Z' fill='#257de0'><title>32c32t, true colour (sw_texfilter 1): 90.8 fps</title></path>
+<text x='674.0' y='192.6' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.91</text>
+<path d='M693.0,336.0 V221.2 Q693.0,217.2 697.0,217.2 H723.0 Q727.0,217.2 727.0,221.2 V336.0 Z' fill='#00b894'><title>32c32t, true colour + AI-upscaled textures: 77.4 fps</title></path>
+<text x='710.0' y='213.2' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.77</text>
+<text x='674.0' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>32c32t</text>
+<path d='M758.3,336.0 V135.6 Q758.3,131.6 762.3,131.6 H788.3 Q792.3,131.6 792.3,135.6 V336.0 Z' fill='#8a8a8a'><title>32c64t, 8-bit (filter off): 133.2 fps</title></path>
+<text x='775.3' y='127.6' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>1.33</text>
+<path d='M794.3,336.0 V196.9 Q794.3,192.9 798.3,192.9 H824.3 Q828.3,192.9 828.3,196.9 V336.0 Z' fill='#257de0'><title>32c64t, true colour (sw_texfilter 1): 93.2 fps</title></path>
+<text x='811.3' y='188.9' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.93</text>
+<path d='M830.3,336.0 V223.3 Q830.3,219.3 834.3,219.3 H860.3 Q864.3,219.3 864.3,223.3 V336.0 Z' fill='#00b894'><title>32c64t, true colour + AI-upscaled textures: 76.0 fps</title></path>
+<text x='847.3' y='215.3' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='10' fill='#666666' text-anchor='middle' font-weight='normal'>0.76</text>
+<text x='811.3' y='354.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='12' fill='#191919' text-anchor='middle' font-weight='normal'>32c64t</text>
+<text x='468.0' y='372.0' font-family='system-ui, -apple-system, Segoe UI, sans-serif' font-size='11' fill='#666666' text-anchor='middle' font-weight='normal'>c = physical cores, t = threads (render threads, main included)</text>
+</svg>
