@@ -52,7 +52,7 @@ typedef HANDLE				rt_sem_t;
 #define RT_SemDestroy(s)	CloseHandle (s)
 #define RT_AtomicInc(p)		InterlockedIncrement ((volatile LONG *)(p))
 #define RT_AtomicXchg(p, v)	InterlockedExchange ((volatile LONG *)(p), (v))
-#define RT_AtomicLoad(p)	InterlockedCompareExchange ((volatile LONG *)(p), 0, 0)
+#define RT_AtomicLoad(p)	(*(volatile LONG *)(p))	// a plain load: x86 loads are ordered, and spinning on a locked op would fight for the line
 #define RT_Pause()			YieldProcessor ()
 static int RT_NumCPUs (void)
 {
@@ -362,7 +362,7 @@ typedef sem_t *				rt_sem_t;
 #define RT_SemDestroy(s)	(sem_destroy (s), free (s))
 #define RT_AtomicInc(p)		__sync_add_and_fetch ((p), 1)
 #define RT_AtomicXchg(p, v)	__atomic_exchange_n ((p), (v), __ATOMIC_SEQ_CST)
-#define RT_AtomicLoad(p)	__sync_add_and_fetch ((p), 0)
+#define RT_AtomicLoad(p)	__atomic_load_n ((p), __ATOMIC_SEQ_CST)	// a plain load on x86
 #if defined(__i386__) || defined(__x86_64__)
 #define RT_Pause()			__builtin_ia32_pause ()
 #else
@@ -388,8 +388,18 @@ static volatile int	rt_quit;
 static void			(*volatile rt_fn)(int job, void *arg);
 static void *volatile rt_arg;
 static volatile int	rt_numjobs;
-static volatile long rt_next;
-static volatile long rt_finished;
+
+/*
+The counters every thread hits each get a cache line of their own, so a
+spinning thread doesn't slow the job counter or the batch's end (on a
+2990WX the lines travel between four dies).
+*/
+typedef struct { volatile long v; char pad[64 - sizeof(long)]; } rt_line_t;
+static rt_line_t	rt_lines[3 + MAX_RTHREADS + 1];
+#define rt_next		rt_lines[1].v
+#define rt_finished	rt_lines[2].v
+#define rt_gen		rt_lines[3].v			// batches posted
+#define rt_asleep(i)	rt_lines[4 + (i)].v	// 1 while worker i is asleep, or about to be
 
 /*
 Waking a sleeping thread costs tens of microseconds, and a frame runs a
@@ -402,10 +412,8 @@ other's, with full barriers, so a batch is never missed.  A shared
 semaphore would not do: a fast worker could finish the batch, go back to
 sleep and take the token meant for a slow one.
 */
-static volatile long rt_gen;			// batches posted
-static volatile long rt_asleep[MAX_RTHREADS];	// 1 while worker i is asleep, or about to be
 static long			rt_gen_start;		// rt_gen when the pool was made: a new worker's first wait
-static volatile int	rt_spin_us = 300;	// sw_threadspin
+static volatile int	rt_spin_us = 0;	// sw_threadspin
 static cvar_t		*sw_threadspin;
 
 static void RT_Work (void)
@@ -441,10 +449,10 @@ static void *RT_Thread (void *arg)
 		}
 		while (RT_AtomicLoad (&rt_gen) == gen && !rt_quit)
 		{
-			RT_AtomicXchg (&rt_asleep[me], 1);
+			RT_AtomicXchg (&rt_asleep(me), 1);
 			if (RT_AtomicLoad (&rt_gen) == gen && !rt_quit)
 				RT_SemWait (rt_wake[me]);	// a stale token only costs one more trip round this loop
-			RT_AtomicXchg (&rt_asleep[me], 0);
+			RT_AtomicXchg (&rt_asleep(me), 0);
 		}
 		if (rt_quit)
 			break;
@@ -502,7 +510,7 @@ void R_ThreadsFrame (void)
 		sw_threads = ri.Cvar_Get ("sw_threads", "0", CVAR_ARCHIVE);
 		sw_threadaffinity = ri.Cvar_Get ("sw_threadaffinity", "0", CVAR_ARCHIVE);
 		sw_maincore = ri.Cvar_Get ("sw_maincore", "-1", CVAR_ARCHIVE);
-		sw_threadspin = ri.Cvar_Get ("sw_threadspin", "300", 0);	// us a worker spins between batches; 0 = sleep at once
+		sw_threadspin = ri.Cvar_Get ("sw_threadspin", "0", 0);	// us a worker spins between batches; 0 = sleep at once (fastest on the 2990WX)
 		sw_threads->modified = true;
 	}
 	rt_spin_us = (int)sw_threadspin->value;
@@ -610,7 +618,7 @@ void R_ThreadsFrame (void)
 		{
 #ifdef _WIN32
 			RT_SemCreate (rt_wake[i]);
-			rt_asleep[i] = 0;
+			rt_asleep(i) = 0;
 			rt_handles[i] = CreateThread (NULL, 256*1024, RT_Thread, (LPVOID)(size_t)i, CREATE_SUSPENDED, NULL);
 			if (!rt_handles[i])
 			{
@@ -626,7 +634,7 @@ void R_ThreadsFrame (void)
 			ResumeThread (rt_handles[i]);
 #else
 			RT_SemCreate (rt_wake[i]);
-			rt_asleep[i] = 0;
+			rt_asleep(i) = 0;
 			if (pthread_create (&rt_handles[i], NULL, RT_Thread, (void *)(size_t)i))
 			{
 				RT_SemDestroy (rt_wake[i]);
@@ -726,7 +734,7 @@ static void R_RunJobs_ (void (*fn)(int job, void *arg), int numjobs, void *arg)
 	{
 		RT_AtomicInc (&rt_gen);				// a full barrier: the setup above is visible
 		for (i=0 ; i<rt_workers ; i++)
-			if (rt_asleep[i] && RT_AtomicXchg (&rt_asleep[i], 0))
+			if (rt_asleep(i) && RT_AtomicXchg (&rt_asleep(i), 0))
 				RT_SemPost (rt_wake[i], 1);
 	}
 	RT_Work ();
