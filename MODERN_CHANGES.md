@@ -777,7 +777,12 @@ that still falls short). A short list keeps the original outright, where the
 AI invents content: the armor, key, bandolier, help and commander's head HUD
 icons, the space sky (`env/space1*`, it loses faint stars), the rocket
 explosion skin, and warp liquids (water, lava, slime; found by their warp
-flag). The engine keeps every texture's original size for texture
+flag). Fine grain the AI cleaned off is put back at the full
+resolution: new noise, matched to how grainy the original is at each spot
+and tinted like the surface, is added to walls and skins (seamless on
+tiling walls, the same every run). Model skins are padded before upscaling
+using the model's own texture coordinates, so the black gutter between UV
+islands no longer darkens the seams. The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via

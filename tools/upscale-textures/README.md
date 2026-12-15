@@ -55,7 +55,18 @@ grown bilinearly and added, three passes) and reported as "contrast 0.16x, resto
 0.9x"; if it still falls short the original is kept. `keep_original` in `q2texprep.c` lists
 images that keep the original outright because the AI invents content (armor, key and
 bandolier HUD icons, `env/space1*`, the explosion skin); warp liquids are skipped by their
-SURF_WARP flag. `export` removes an earlier upscale of any of these. To apply a newer
+SURF_WARP flag. `export` removes an earlier upscale of any of these. `finish` also adds fine grain to walls and skins:
+Real-ESRGAN cleans off speckle and rust even where the contrast check passes, and the
+original's own pixels would be blocky at 4x, so it synthesises noise at the full
+resolution (seeded from the texture's name, a [1 2 1]-softened 2-3 pixel grit, wrapped on
+walls) and adds it where the original was grainy and the result isn't: 0.8 x the original's
+local grain, less what the result already has, in proportion to each colour channel.
+`--no-grain` (`-NoGrain` in the script) leaves it out. `export` pads model skins: it reads
+the UV triangles of the `.md2` that uses each skin (for player skins, their folder's
+`tris.md2` or `weapon.md2`) and paints the unused gutter with the islands' edge colours, so
+the black gutter doesn't darken the seams. When an image's input changes like this,
+`export` deletes Real-ESRGAN's stale result for it, so delete the skins under `upscaled`
+and re-run to redo them. To apply a newer
 `q2texprep` to textures already made, delete `upscaled` (keep the work folder) and run the
 script again: only the finish step is redone for images Real-ESRGAN already did.
 
