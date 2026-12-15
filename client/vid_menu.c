@@ -134,6 +134,18 @@ static void ReflectStatus( void *self )
 		Menu_DrawStatusBar( "water mirrors the room above it; costs speed" );
 }
 
+/*
+** software: water reflections and AI world graphics are drawn only in the
+** true colour look, so turning either on switches the look to it
+*/
+static void NeedsTrueColourFunc( void *self )
+{
+	menulist_s *box = ( menulist_s * ) self;
+
+	if ( s_ref_list.curvalue == REF_SOFT && box->curvalue && s_texfilter_box.curvalue != 1 )
+		s_texfilter_box.curvalue = 1;
+}
+
 static void UpscaledStatus( void *self )
 {
 	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
@@ -521,6 +533,7 @@ void VID_MenuInit( void )
 	InitSpin( &s_upscaled_box, "world graphics", upscaled_names,
 		"AI: made locally with tools/upscale-textures" );
 	s_upscaled_box.generic.statusbarfunc = UpscaledStatus;
+	s_upscaled_box.generic.callback = NeedsTrueColourFunc;
 	s_upscaled_box.curvalue = r_upscaled->value ? 1 : 0;
 
 	InitSpin( &s_upscaled_pics_box, "menu and HUD art", upscaled_names,
@@ -529,6 +542,7 @@ void VID_MenuInit( void )
 
 	InitSpin( &s_reflect_box, "water reflections", offon_names, NULL );
 	s_reflect_box.generic.statusbarfunc = ReflectStatus;
+	s_reflect_box.generic.callback = NeedsTrueColourFunc;
 	s_reflect_box.curvalue = r_reflect->value ? 1 : 0;
 
 	s_undo_action.generic.type = MTYPE_ACTION;

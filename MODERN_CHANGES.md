@@ -1036,7 +1036,7 @@ the cursor.
 | Options | **preset** (Pure Q2, Modern), **game code** (id, Modern; only when the Modern game is installed and no other mod is loaded), then the pages below and "go to console" |
 | Sound | effects volume, CD music, sound quality, sound device |
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
-| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics (true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on |
+| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics (true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on. In software, turning on water reflections or AI world graphics switches the texture look to true colour, which both need |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames; watch a cinematic: every `video/*.cin` found, played now with these settings (ends a game in progress) |
 | Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, spinning logo (classic or smooth), objective compass (only when the Modern game is installed) |
 
@@ -1398,7 +1398,8 @@ they were re-authored in UTC with the same content.)
   - `3e852b1` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
   - `eec9aa1` isnotnullable (Opus 5.5): Smooth turning menu logo (m_smoothspin, Modern)
   - `52fbf61` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
-  - `pending` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
+  - `a3386a7` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
+  - `pending` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot
