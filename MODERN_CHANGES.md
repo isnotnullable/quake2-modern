@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #61](https://github.com/isnotnullable/quake2-modern/pull/61): smooth menu lettering; 4x model skins in the software renderer
 
 ## Plan
 
@@ -1145,6 +1145,7 @@ nothing more landed until the owner was back.
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 | PR #58 | software: AI-upscaled walls and skins at 2x |
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
+| PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1167,7 +1168,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #61
+  AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;
+  software renderer: model skins at the upscaled files' 4x.
+  - `95798a4` isnotnullable (Opus 5.5): AI menu and HUD art: smooth lettering instead of Scale4x
+  - `3f30c11` isnotnullable (Opus 5.5): Software upscaled: model skins at the files' own 4x
+  - `04ad280` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #61
+
+- **`75057ef`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
   Docs: changelog fixes: a stray duplicate sub-commit line under PR #60
   removed.
 - **`f53bb7c`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
