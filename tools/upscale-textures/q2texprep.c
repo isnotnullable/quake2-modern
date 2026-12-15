@@ -18,7 +18,7 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       Scales the filled canvas to 16:9 at the conback's height and puts the
       full-resolution conback back in the middle, blended at the seams.
 
-  q2texprep finish <workdir> <outdir>
+  q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]
       Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,
       puts back the original transparency and writes
       <outdir>/<original path>.png, e.g. upscaled/textures/e1u1/floor1_1.png.
@@ -523,6 +523,167 @@ static byte *LoadOriginal (const entry_t *e, int kind, int *w, int *h)
 	return rgba;
 }
 
+/* ------------------------------------------------- skin UV islands */
+
+/*
+Model skins are islands of texture on a gutter, usually black.  Real-ESRGAN
+blends the gutter into the island edges, so every skin came out 12-21%
+darker in a 3-pixel band along its seams.  The model's own texture
+coordinates (tris.md2) say which pixels the model uses: export paints the
+rest with the colours of the nearest used pixels before upscaling, so the
+seams see their own colours.  (The game never samples the gutter.)
+*/
+
+#define SKIN_MARGIN		0.4f	// pixel centres this close outside a triangle count as used
+
+static int LE16 (const byte *p)
+{
+	return (short)(p[0] | (p[1] << 8));
+}
+
+static void FillTriangle (byte *mask, int w, int h, const float *v)
+{
+	float	minx = v[0], maxx = v[0], miny = v[1], maxy = v[1];
+	int		x, y, i;
+	float	area = (v[2]-v[0])*(v[5]-v[1]) - (v[4]-v[0])*(v[3]-v[1]);
+
+	for (i = 1 ; i < 3 ; i++)
+	{
+		if (v[i*2] < minx) minx = v[i*2];
+		if (v[i*2] > maxx) maxx = v[i*2];
+		if (v[i*2+1] < miny) miny = v[i*2+1];
+		if (v[i*2+1] > maxy) maxy = v[i*2+1];
+	}
+	for (y = (int)floorf (miny) - 1 ; y <= (int)ceilf (maxy) + 1 ; y++)
+		for (x = (int)floorf (minx) - 1 ; x <= (int)ceilf (maxx) + 1 ; x++)
+		{
+			float	px = x + 0.5f, py = y + 0.5f, e[3], d = SKIN_MARGIN;
+			int		inside = 1;
+
+			if (x < 0 || y < 0 || x >= w || y >= h)
+				continue;
+			// distance outside each edge, with the margin; a degenerate
+			// triangle (a line) still marks its line
+			for (i = 0 ; i < 3 ; i++)
+			{
+				const float	*a = v + i*2, *b = v + ((i+1)%3)*2;
+				float		ex = b[0] - a[0], ey = b[1] - a[1];
+				float		len = sqrtf (ex*ex + ey*ey);
+
+				if (len < 1e-4f)
+				{
+					e[i] = 0;
+					continue;
+				}
+				e[i] = (ex * (py - a[1]) - ey * (px - a[0])) / len;
+				if (area < 0)
+					e[i] = -e[i];
+				if (e[i] < -d)
+					inside = 0;
+			}
+			if (inside)
+				mask[y*w + x] = 1;
+		}
+}
+
+// marks the pixels of a skin that a model's triangles use; 0 if none found
+static int SkinCoverage (const char *skinname, byte *mask, int w, int h)
+{
+	char	md2[64];
+	const char *slash;
+	int		i, found = 0;
+
+	memset (mask, 0, w * h);
+	for (i = 0 ; i < numentries ; i++)
+	{
+		const entry_t	*e = &entries[i];
+		int		len = (int)strlen (e->name), j, uses = 0;
+		byte	*raw;
+
+		if (len < 4 || strcmp (e->name + len - 4, ".md2"))
+			continue;
+		raw = ReadEntry (e);
+		if (!raw || e->len < 68 || memcmp (raw, "IDP2", 4))
+		{
+			free (raw);
+			continue;
+		}
+		{
+			int	sw = LE32 (raw + 8), sh = LE32 (raw + 12);
+			int	nskins = LE32 (raw + 20), nst = LE32 (raw + 28), ntris = LE32 (raw + 32);
+			int	oskins = LE32 (raw + 44), ost = LE32 (raw + 48), otris = LE32 (raw + 52);
+
+			for (j = 0 ; j < nskins && oskins + (j+1)*64 <= e->len ; j++)
+				if (!strncmp ((char *)raw + oskins + j*64, skinname, 64))
+					uses = 1;
+			// player skins aren't listed: they go with their folder's model
+			if (!uses && !strncmp (skinname, "players/", 8) && (slash = strrchr (skinname, '/')))
+			{
+				int		dir = (int)(slash - skinname) + 1;
+				int		weapon = !strcmp (slash + 1, "weapon.pcx");
+
+				snprintf (md2, sizeof(md2), "%.*s%s", dir, skinname, weapon ? "weapon.md2" : "tris.md2");
+				uses = !strcmp (e->name, md2);
+			}
+			if (uses && sw > 0 && sh > 0 && ost + nst*4 <= e->len && otris + ntris*12 <= e->len)
+				for (j = 0 ; j < ntris ; j++)
+				{
+					const byte	*t = raw + otris + j*12 + 6;
+					float		v[6];
+					int			k, bad = 0;
+
+					for (k = 0 ; k < 3 ; k++)
+					{
+						int	st = LE16 (t + k*2);
+						if (st < 0 || st >= nst)
+							bad = 1;
+						else
+						{
+							v[k*2] = LE16 (raw + ost + st*4) * (float)w / sw;
+							v[k*2+1] = LE16 (raw + ost + st*4 + 2) * (float)h / sh;
+						}
+					}
+					if (!bad)
+					{
+						FillTriangle (mask, w, h, v);
+						found = 1;
+					}
+				}
+		}
+		free (raw);
+	}
+	return found;
+}
+
+// paints the gutter of a skin with its islands' edge colours
+static int PadSkinIslands (const char *name, byte *rgba, int w, int h)
+{
+	byte	*mask;
+	int		i, used = 0;
+
+	if (w <= 0 || h <= 0)
+		return 0;
+	mask = malloc ((size_t)w * h);
+	if (SkinCoverage (name, mask, w, h))
+		for (i = 0 ; i < w*h ; i++)
+			used += mask[i];
+	// nothing found, or the whole skin is used: leave it as it is
+	if (!used || used > w*h * 97 / 100)
+	{
+		printf ("%s: %s, not padded\n", name, used ? "UV islands cover all of it" : "no model uses it");
+		free (mask);
+		return 0;
+	}
+	for (i = 0 ; i < w*h ; i++)
+		if (!mask[i])
+			rgba[i*4+3] = 0;
+	BleedColours (rgba, w, h);
+	for (i = 0 ; i < w*h ; i++)
+		rgba[i*4+3] = 255;
+	free (mask);
+	return 1;
+}
+
 // water, lava and slime: the warp effect makes upscaled detail look busier
 static int WarpWall (const entry_t *e)
 {
@@ -542,7 +703,7 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 	FILE	*manifest;
 	entry_t	*e;
 	byte	*raw, *pic;
-	int		i, n = 0, skipped = 0, kept = 0, removed = 0, w, h;
+	int		i, n = 0, skipped = 0, kept = 0, removed = 0, padskins = 0, redo = 0, w, h;
 
 	if (!OpenPaks (gamedir))
 	{
@@ -600,7 +761,9 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		for (x = 0 ; x < w*h ; x++)
 			if (rgba[x*4+3] != 255)
 				hasalpha = 1;
-		if (hasalpha)
+		if (kind == K_SKIN && PadSkinIslands (entries[i].name, rgba, w, h))
+			padskins++;
+		else if (hasalpha)
 			BleedColours (rgba, w, h);
 
 		// border: wrapped for tiling wall textures, clamped for the rest
@@ -630,6 +793,23 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 
 		WorkName (work, sizeof(work), entries[i].name);
 		snprintf (path, sizeof(path), "%s/in/%s.png", workdir, work);
+		{
+			// a different input than last time (e.g. a newer q2texprep pads
+			// skins): Real-ESRGAN's earlier result for it is stale
+			int		ow, oh, oc;
+			byte	*old = stbi_load (path, &ow, &oh, &oc, 3);
+
+			if (old && (ow != pw || oh != ph || memcmp (old, padded, pw * ph * 3)))
+			{
+				char	out[1024];
+
+				snprintf (out, sizeof(out), "%s/out/%s.png", workdir, work);
+				if (FileExists (out) && !remove (out))
+					redo++;
+			}
+			if (old)
+				stbi_image_free (old);
+		}
 		if (!stbi_write_png (path, pw, ph, 3, padded, pw * 3))
 		{
 			fprintf (stderr, "can't write %s\n", path);
@@ -642,6 +822,10 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 	}
 	fclose (manifest);
 	printf ("%i images to upscale, %i already done, %i kept original", n, skipped, kept);
+	if (padskins)
+		printf (", %i skins with padded UV islands", padskins);
+	if (redo)
+		printf (", %i changed since their last upscale", redo);
 	if (removed)
 		printf (" (%i earlier upscales removed)", removed);
 	printf ("\n");
@@ -942,11 +1126,208 @@ static double BackProject (byte *final, const byte *orig, int w, int h, int wrap
 	return LumaStd (final, w, h, SCALE) / LumaStd (orig, w, h, 1);
 }
 
-static int Finish (const char *workdir, const char *outdir)
+/* ------------------------------------------------------- fine grain */
+
+/*
+Real-ESRGAN makes plain surfaces cleaner than id drew them: painted metal,
+grips and panels come out smooth and plasticky.  Bringing the original's own
+pixels back would only be blocky at 4x, so finish synthesises grit at the
+full resolution and adds it to plain surfaces:
+
+* where: the original's local detail (luma minus its 3x3 median; the median
+  of its size over 5x5) is measured.  Plain areas (under GRAIN_FLAT) get
+  the full amount, busy ones (markings, panel patterns, dither the contrast
+  restore already brought back; over GRAIN_BUSY) get none, so detail stays
+  clean and only the plastic look goes;
+* how much: GRAIN_LEVELS x the strength (--grain, default 1), less what the
+  result already has there;
+* texture: noise at the upscaled resolution, softened by a [1 2 1] blur to
+  a fine, 2-3 pixel grit, the same every run (seeded from the name) and
+  seamless on tiling walls (wrapped);
+* colour: added in proportion to each channel, so a red panel gets red
+  grit, not grey; on skins only inside the UV islands.
+
+(A first version scaled grit with the original's own grain; on the owner's
+railgun that put it all on the busy barrel markings and none on the plain
+metal, the opposite of what was wanted.)
+*/
+
+#define GRAIN_STRENGTH	1.0		// default; finish --grain <n> scales it (0 = none)
+#define GRAIN_LEVELS	4.0		// grit on plain surfaces, luma levels (std) at strength 1
+#define GRAIN_FLAT		3.0		// original's local detail below this: plain, full grit
+#define GRAIN_BUSY		10.0	// above this: busy detail, no grit
+
+static double	grain_strength = GRAIN_STRENGTH;
+
+static unsigned GrainHash (const char *name)
+{
+	unsigned	h = 2166136261u;
+
+	while (*name)
+		h = (h ^ (byte)*name++) * 16777619u;
+	return h ? h : 1;
+}
+
+static float LumaF (const byte *p)
+{
+	return 0.299f*p[0] + 0.587f*p[1] + 0.114f*p[2];
+}
+
+// returns the mean added amplitude, in luma levels
+static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, const char *name, const byte *used)
+{
+	int		W = w*SCALE, H = h*SCALE, x, y, i, j, c;
+	float	*lo = malloc (w * h * sizeof(float)), *amp = malloc (w * h * sizeof(float));
+	float	*lf = malloc (W * H * sizeof(float)), *noise = malloc (W * H * sizeof(float));
+	float	*tmp = malloc (W * H * sizeof(float));
+	unsigned seed = GrainHash (name);
+	double	sum = 0, sum2 = 0, added = 0;
+
+#define WX(v, n) (wrap ? (((v) % (n)) + (n)) % (n) : ((v) < 0 ? 0 : (v) >= (n) ? (n) - 1 : (v)))
+	for (i = 0 ; i < w*h ; i++)
+		lo[i] = LumaF (orig + i*4);
+	// original's grain: high-pass, then local RMS
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			float	win[9], t;
+			int		n = 0, a, b;
+
+			// minus the 3x3 median: a line or edge stays out of its
+			// neighbours' residual, only the line's own pixels have one
+			for (j = -1 ; j <= 1 ; j++)
+				for (i = -1 ; i <= 1 ; i++)
+					win[n++] = lo[WX(y+j, h)*w + WX(x+i, w)];
+			for (a = 1 ; a < n ; a++)
+				for (b = a ; b > 0 && win[b-1] > win[b] ; b--)
+				{
+					t = win[b]; win[b] = win[b-1]; win[b-1] = t;
+				}
+			amp[y*w + x] = lo[y*w + x] - win[4];
+		}
+	/*
+	local grain: the median of |high-pass| over 5x5, scaled to an RMS
+	(x 1.4826).  Edges of markings, letters and panel lines are a minority
+	of any window, so the median ignores them; only grain everywhere in the
+	window counts, and drawn detail gets no noise.
+	*/
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			float	win[25], t;
+			int		n = 0, a, b;
+
+			for (j = -2 ; j <= 2 ; j++)
+				for (i = -2 ; i <= 2 ; i++)
+					win[n++] = fabsf (amp[WX(y+j, h)*w + WX(x+i, w)]);
+			for (a = 1 ; a < n ; a++)
+				for (b = a ; b > 0 && win[b-1] > win[b] ; b--)
+				{
+					t = win[b]; win[b] = win[b-1]; win[b-1] = t;
+				}
+			tmp[y*w + x] = win[n/2] * 1.4826f;
+		}
+	memcpy (amp, tmp, w * h * sizeof(float));
+
+	// what the result still has, per original pixel: high-pass at full
+	// resolution (minus a 5x5 average), RMS over the 4x4 block
+	for (i = 0 ; i < W*H ; i++)
+		lf[i] = LumaF (final + i*4);
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			float	e = 0, t;
+			int		xx, yy;
+
+			for (yy = 0 ; yy < SCALE ; yy++)
+				for (xx = 0 ; xx < SCALE ; xx++)
+				{
+					int		X = x*SCALE + xx, Y = y*SCALE + yy;
+					float	m = 0, v;
+
+					for (j = -2 ; j <= 2 ; j++)
+						for (i = -2 ; i <= 2 ; i++)
+							m += lf[WX(Y+j, H)*W + WX(X+i, W)];
+					v = lf[Y*W + X] - m / 25;
+					e += v * v;
+				}
+			e = sqrtf (e / (SCALE*SCALE));
+			{
+				// busy detail (markings, dither the contrast restore
+				// already brought back) gets none; plain surfaces get the
+				// full amount
+				float	a = amp[y*w + x], flat;
+
+				flat = a <= GRAIN_FLAT ? 1 : a >= GRAIN_BUSY ? 0
+					: (GRAIN_BUSY - a) / (GRAIN_BUSY - GRAIN_FLAT);
+				t = used && !used[y*w + x] ? 0 : (float)(GRAIN_LEVELS * grain_strength * flat);
+			}
+			tmp[y*w + x] = t > e ? sqrtf (t*t - e*e) : 0;
+		}
+	memcpy (amp, tmp, w * h * sizeof(float));
+
+	// fine noise at full resolution, softened, unit std
+	for (i = 0 ; i < W*H ; i++)
+	{
+		float	v = 0;
+
+		for (j = 0 ; j < 3 ; j++)
+		{
+			seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+			v += (seed & 0xffff) / 65535.0f - 0.5f;
+		}
+		tmp[i] = v;
+	}
+	for (y = 0 ; y < H ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			float	v = 0;
+
+			for (j = -1 ; j <= 1 ; j++)
+				for (i = -1 ; i <= 1 ; i++)
+					v += tmp[WX(y+j, H)*W + WX(x+i, W)] * (2 - abs (i)) * (2 - abs (j));
+			noise[y*W + x] = v;
+			sum += v;
+			sum2 += v * v;
+		}
+	sum /= W*H;
+	sum2 = sqrt (sum2 / (W*H) - sum*sum);
+	if (sum2 <= 0)
+		sum2 = 1;
+
+	for (y = 0 ; y < H ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			// amplitude, bilinear between original pixel centres
+			float	fx = (x + 0.5f) / SCALE - 0.5f, fy = (y + 0.5f) / SCALE - 0.5f;
+			int		x0 = (int)floorf (fx), y0 = (int)floorf (fy);
+			float	ax = fx - x0, ay = fy - y0, a, d, l;
+			int		x1 = WX(x0+1, w), y1 = WX(y0+1, h);
+			byte	*p = final + (y*W + x)*4;
+
+			x0 = WX(x0, w); y0 = WX(y0, h);
+			a = (1-ay) * ((1-ax) * amp[y0*w + x0] + ax * amp[y0*w + x1])
+			  + ay * ((1-ax) * amp[y1*w + x0] + ax * amp[y1*w + x1]);
+			d = (float)((noise[y*W + x] - sum) / sum2) * a;
+			l = lf[y*W + x];
+			added += a;
+			for (c = 0 ; c < 3 ; c++)
+			{
+				int	v = (int)floorf (p[c] + d * (p[c] + 4) / (l + 4) + 0.5f);
+				p[c] = v < 0 ? 0 : v > 255 ? 255 : v;
+			}
+		}
+#undef WX
+	free (lo); free (amp); free (lf); free (noise); free (tmp);
+	return added / (W*H);
+}
+
+static int Finish (const char *workdir, const char *outdir, int grain)
 {
 	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
 	FILE	*manifest, *f;
-	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0;
+	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0, grained = 0;
+	double	grainsum = 0;
 
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
 	f = fopen (path, "r");
@@ -1097,6 +1478,24 @@ static int Finish (const char *workdir, const char *outdir)
 				}
 			}
 		}
+		if (grain && (k == K_WALL || k == K_SKIN))
+		{
+			byte	*used = NULL;
+
+			// skins: none in the gutter between UV islands
+			if (k == K_SKIN)
+			{
+				used = malloc (w * h);
+				if (!SkinCoverage (name, used, w, h))
+				{
+					free (used);
+					used = NULL;
+				}
+			}
+			grainsum += AddGrain (final, orig, w, h, k == K_WALL, name, used);
+			free (used);
+			grained++;
+		}
 		MakeDirs (path);
 		if (!stbi_write_png (path, w*SCALE, h*SCALE, 4, final, w*SCALE*4))
 			fprintf (stderr, "can't write %s\n", path);
@@ -1112,6 +1511,8 @@ static int Finish (const char *workdir, const char *outdir)
 		printf (", %i had their contrast restored", restored);
 	if (kept)
 		printf (", %i kept the original", kept);
+	if (grained)
+		printf (", fine grain added to %i (%.1f levels on average)", grained, grainsum / grained);
 	if (missing)
 		printf (", %i not upscaled yet", missing);
 	printf ("\n");
@@ -1267,15 +1668,24 @@ int main (int argc, char **argv)
 {
 	if (argc >= 5 && !strcmp (argv[1], "export"))
 		return Export (argv[2], argv[3], argv[4], argc >= 6 && !strcmp (argv[5], "--pics"));
-	if (argc == 4 && !strcmp (argv[1], "finish"))
-		return Finish (argv[2], argv[3]);
+	if (argc >= 4 && !strcmp (argv[1], "finish"))
+	{
+		int		i;
+
+		for (i = 4 ; i < argc ; i++)
+			if (!strcmp (argv[i], "--no-grain"))
+				grain_strength = 0;
+			else if (!strcmp (argv[i], "--grain") && i + 1 < argc)
+				grain_strength = atof (argv[++i]);
+		return Finish (argv[2], argv[3], grain_strength > 0);
+	}
 	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
 		return WidePrep (argv[2], argv[3], argv[4]);
 	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
 		return WideFinish (argv[2], argv[3], argv[4]);
 	fprintf (stderr,
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
-		"       q2texprep finish <workdir> <outdir>\n"
+		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]\n"
 		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
 		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
 	return 1;
