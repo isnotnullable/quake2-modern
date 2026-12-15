@@ -13,7 +13,8 @@ q2texprep puts back the original transparency and writes them to
 and console pics, and makes a 16:9 console background (pics/conback_wide.png)
 by having Stable Diffusion 1.5 inpainting (stable-diffusion.cpp, Vulkan)
 paint the strips either side of the original; that downloads about 4.3 GB
-(the model) on first use.  -NoWide skips it.  Re-running resumes where it
+(the model) on first use.  -NoWide skips it.  -NoGrain leaves out the fine
+grain finish adds to walls and skins; -Grain 1.5 (default 1) sets how much.  Re-running resumes where it
 stopped.
 
 Real-ESRGAN is downloaded into tools\upscale-textures\bin on first run (or
@@ -25,6 +26,8 @@ param(
 	[string]$Mod = "baseq2",
 	[switch]$Pics,
 	[switch]$NoWide,
+	[switch]$NoGrain,
+	[double]$Grain = 0,
 	[string]$Model = "realesrgan-x4plus",
 	[string]$WorkDir = "",
 	[string]$Gpu = "auto",
@@ -102,7 +105,10 @@ if ($pending -gt 0) {
 Remove-Item -Recurse -Force $todo
 
 # 3. crop, put back transparency, write <Mod>\upscaled\...
-Invoke-Native { & $Prep finish $WorkDir $OutDir }
+$finishArgs = @("finish", $WorkDir, $OutDir)
+if ($NoGrain) { $finishArgs += "--no-grain" }
+elseif ($Grain -gt 0) { $finishArgs += @("--grain", $Grain.ToString([Globalization.CultureInfo]::InvariantCulture)) }
+Invoke-Native { & $Prep @finishArgs }
 if ($LASTEXITCODE -ne 0) { throw "q2texprep finish failed (rerun to resume)" }
 
 # 4. widescreen console background (with -Pics)

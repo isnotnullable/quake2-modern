@@ -75,7 +75,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -91,14 +91,14 @@ Ground rules for everything below:
 | Item | Where | Status |
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
+| AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Software: the sky on every thread ([PR #41](https://github.com/isnotnullable/quake2-modern/pull/41))
+None right now.
 
 ## Plan
 
@@ -797,7 +797,12 @@ that still falls short). A short list keeps the original outright, where the
 AI invents content: the armor, key, bandolier, help and commander's head HUD
 icons, the space sky (`env/space1*`, it loses faint stars), the rocket
 explosion skin, and warp liquids (water, lava, slime; found by their warp
-flag). The engine keeps every texture's original size for texture
+flag). Plain surfaces the AI made plasticky get grit back at
+the full resolution: new fine noise, tinted like the surface, is added to
+the plain parts of walls and skins and kept off busy detail such as
+markings (seamless on tiling walls, the same every run). Model skins are padded before upscaling
+using the model's own texture coordinates, so the black gutter between UV
+islands no longer darkens the seams. The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
@@ -935,6 +940,7 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #23 | software true colour: glass unlit, like GL |
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 | PR #25 | 16:9 console background step back to GPU sampling |
+| PR #37 | AI textures: grit on plain surfaces, skins padded along their UV islands |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
 
 Commits made with an AI model are authored as
@@ -963,8 +969,21 @@ they were re-authored in UTC with the same content.)
   the solid surfaces; it was the main thread's biggest job in outdoor
   scenes. Same pictures.
   - `ae5f415` isnotnullable (Opus 5.5): Software: draw the sky on every thread
+  - `5f2082f` isnotnullable (Opus 5.5): Docs: the sky on every thread (PR #41)
+  - `3a7315b` isnotnullable (Opus 5.5): Merge main into soft-sky-mt
 
-- **`9182967`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`1c1c9c2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
+  AI textures keep their grit: fine grit, synthesised at the full
+  resolution, is added to the plain parts of walls and skins (not to busy
+  detail such as markings); model skins are padded along their UV islands so seams
+  aren't darkened by the black gutter.
+  - `af1c129` isnotnullable (Opus 5.5): AI textures: synthesised fine grain; skins padded along their UV islands
+  - `67a1d16` isnotnullable (Opus 5.5): Changelog: PR #37
+  - `b34ac21` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
+  - `8578647` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
+  - `d7c3fae` isnotnullable (Opus 5.5): Grit on plain surfaces, none on busy detail
+  - `cfad02d` isnotnullable (Opus 5.5): Merge main into the PR #37 branch; status
+- **`9182967`** · 2026-12-15 01:17 · isnotnullable (Opus 5.5)
   Changelog: PR #32 and #35 merge hashes filled in.
 - **`590b1b4`** · 2026-12-15 01:18 · isnotnullable (Opus 5.5) · merge of PR #35
   Vulkan particles are round discs at OpenGL's point size, instead of id's
