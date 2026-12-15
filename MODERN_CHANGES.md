@@ -114,6 +114,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
+- [PR #75](https://github.com/isnotnullable/quake2-modern/pull/75): AI texture tool: options window, previews, console background at desktop size
 
 ## Plan
 
@@ -1812,6 +1813,7 @@ nothing more landed until the owner was back.
 | PR #70 | docs: known limitations for the 64-bit build and bridged mods |
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
 | PR #74 | software: true-colour models lit as OpenGL lights them |
+| PR #75 | AI texture tool: options window and previews |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1833,6 +1835,13 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #75
+  AI texture tool: an options window (model, 2x/4x, sharpen, grain,
+  lettering, contrast check, console background size) with previews against
+  the originals; the console background at the desktop's height by default.
+  - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #75
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
