@@ -1,7 +1,7 @@
 # AI-upscaled textures
 
 Makes the textures for **Video > world graphics: AI upscaled** (`r_upscaled 1`) and
-**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`) from the original game
+**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`; software renderer: in true colour) from the original game
 files only. Both options are off by default; with them off, or for any texture that has
 no upscaled version, the game uses the original pixel-sharp textures.
 
@@ -27,11 +27,15 @@ Options: `-Pics` also upscales the menu, HUD and console pics. Real-ESRGAN alone
 and smears their text, so pics are a hybrid: the AI result is kept for the background, but
 wherever it no longer matches the original (its 4x4 block average is off) and, in the text
 pics (`text_pics` in `q2texprep.c`: quit, help, inventory, menu banners and items, HUD
-digits, console font...), on every high-contrast pixel, the original is drawn with Scale4x,
-which keeps every glyph pixel-exact and rounds diagonal steps. Small or dim lettering
+digits, console font...), on every high-contrast pixel, the original is drawn smoothly
+scaled (Lanczos-3 on premultiplied alpha), which keeps every glyph's shape without the
+pixel stair steps that Scale4x, used before, drew 4x as big. Small or dim lettering
 (steps under 48) is caught where fainter steps cluster (8 or more over 20 in a 7x7 window),
-and that whole patch is drawn with Scale4x. Their cut-outs use Scale4x
-too. `-Pics` also makes a 16:9 console
+and that whole patch is drawn the same way. Their cut-outs are smoothed
+the same way too. Wall textures and model skins with lettering (`text_textures`:
+signs, exit boards, labelled panels, stencilled crates and doors, the rocket and bomb
+markings) are finished the same way as the text pics, and get no grain, which would
+speckle the letters. `-Pics` also makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
 the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
@@ -76,7 +80,8 @@ commit or share them.
 
 Supported in the OpenGL and Vulkan renderers (Vulkan runs the OpenGL renderer's own image
 code), and in the software renderer when its texture filter (true colour, `sw_texfilter 1`)
-is on: there "world graphics" draws walls near the camera and model skins at twice the
-original resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`).
+is on: there "world graphics" draws walls near the camera at twice the original
+resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`), and model skins
+(view weapons included) at the files' own 4x.
 Farther walls (smaller mips), water, translucent surfaces, sprites, skies and the menu and
 HUD art stay original in the software renderer.

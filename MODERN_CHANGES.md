@@ -80,7 +80,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera and model skins at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -112,6 +112,12 @@ These are not on `main` yet. Each one updates this file when it merges.
   integration: Rich Presence, Join and Ask to Join without the SDK.
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render
   tests: deterministic demo screenshots and stress-test demos.
+- [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu
+  font with sharp outlines; fix white Video banner in OpenGL.
+- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): bridge32:
+  32-bit `gamex86.dll` mods in a 64-bit engine; gamebench.
+- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer
+  test suite: frame-exact capture, frame-by-frame comparison, 20 demos.
 
 ## Plan
 
@@ -546,7 +552,39 @@ Full-game numbers (timedemo, by build and CPU setup) are in
 
 ### Software renderer performance
 
-![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+![Software renderer fps / 100 by CPU cores and threads, three looks](docs/bench/sw-thread-scaling.svg)
+
+Thread scaling on the Threadripper 2990WX (Zen+, 32 cores / 64 threads, GTX
+1080 Ti), timedemo demo1 at 2560 × 1440, 64-bit build r308 (`main` plus the
+64-bit fixes and `sw_threads` up to 64 from
+[PR #63](https://github.com/isnotnullable/quake2-modern/pull/63); the renderer
+is otherwise unchanged and its default, `sw_threads 0`, still stops at 32
+threads), 2 runs a cell. Each setup is a process affinity mask over whole cores
+(with or without their SMT sibling) and as many render threads as logical
+CPUs, main thread included, unpinned. The scale is fps / 100 like the other
+benchmark charts: 1.00 = 100 fps. Raw numbers:
+[docs/bench/sw-thread-scaling.csv](docs/bench/sw-thread-scaling.csv).
+
+| Setup | 8-bit | true colour | true colour + AI textures | 32-bit build: 8-bit / true colour / AI |
+|---|---|---|---|---|
+| 8c8t | 136.6 | 69.9 | 52.1 | 141.1 / 74.0 / 49.7 |
+| 8c16t | 146.6 | 75.5 | 56.3 | 155.2 / 81.3 / 57.6 |
+| 16c16t | 131.8 | 79.7 | 65.2 | 144.9 / 82.7 / 61.5 |
+| 16c32t | 138.2 | 87.2 | 69.3 | 152.2 / 93.3 / 68.1 |
+| 32c32t | 140.2 | 90.8 | 77.4 | (a 32-bit process can use at most 32 logical CPUs) |
+| 32c64t | 133.2 | 93.2 | 76.0 | |
+
+- The 8-bit renderer peaks at one die with SMT (8c16t); spreading over more
+  dies doesn't help it, as its serial part and the present dominate.
+- True colour keeps scaling to all 32 cores and 64 threads (70 to 93 fps).
+- The AI-upscaled textures cost about a quarter of true colour's speed and
+  scale best: 52 to 77 fps from 8 to 32 cores, flat from 32 to 64 threads.
+- The 64-bit build picks AVX2 (start-up timing: C 280, SSE2 250, AVX2 230 us)
+  where the 32-bit one picks SSE2 + SSE4.1, and is 4 to 10% slower in 8-bit
+  and true colour; it is faster with the AI textures from 16 cores up.
+
+Earlier builds (32-bit, sw_threads auto, filter on and off), from the history
+chart this one replaces ([docs/fps-history.svg](docs/fps-history.svg)):
 
 All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
 
@@ -579,18 +617,32 @@ rebuilds this part from all of them. See
 <!-- bench:begin -->
 ![timedemo fps by machine](docs/bench/fps-by-machine.svg)
 
-| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
-|---|---|---|---|---|---|---|---|---|
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x |
+| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL | Vulkan / OpenGL |
+|---|---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x | 1.09x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x | 1.03x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x | 0.59x |
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+Each chart below is one benchmark run (one machine, one demo, one build), newest build first. Every renderer, OpenGL included, is drawn on the same fixed scale: fps on each frame divided by 100, so 1.00 = 100 fps and 1.09 = 109 fps, higher is faster. Noise in one renderer's fps doesn't move the others' lines.
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, stress: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+**demo1, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 9.52 (952 fps); Vulkan 10.41 (1041 fps); software 0.89 (89 fps).
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
+![demo1, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+
+**stress, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 7.03 (703 fps); Vulkan 7.25 (725 fps); software 0.84 (84 fps).
+
+![stress, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+
+**demo1, build r232 0de4c6d, 2026-12-15 (older build):** OpenGL 16.21 (1621 fps); Vulkan 9.60 (960 fps); software 0.73 (73 fps).
+
+![demo1, build r232 0de4c6d: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
+
+On the 2990WX, OpenGL itself lands at about 950 or about 1,600 fps on demo1
+from one run to the next with the same build and settings: 1,621 in the
+older run, 952 in the newest. Vulkan's own fps is about the same in both
+(960 and 1,041), so the table's Vulkan / OpenGL column (0.59x against
+1.09x) moves with OpenGL's noise; the charts' fixed scale doesn't.
 
 #### By core count (v18)
 
@@ -672,7 +724,7 @@ single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 
 | cvar | default | meaning |
 |---|---|---|
-| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
+| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
 | `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
 | `sw_threadspin` | 0 | microseconds a render thread keeps spinning for the next batch of work before it sleeps; 0 = sleep at once, fastest on the 2990WX (not saved) |
@@ -889,22 +941,30 @@ re-created after `vid_restart`.
 
 ## AI-upscaled textures
 
-Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default; the software renderer has the first:
+Two options in the video menu, both off ("original") by default. OpenGL and
+Vulkan have both; the software renderer has both in true colour
+(`sw_texfilter 1`):
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites. In the software renderer, with the texture filter (true
-  colour) on: walls near the camera and model skins at 2x (see below).
+  colour) on: walls near the camera at 2x and model skins at 4x (see below).
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
-  anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  anything the AI changed, are drawn from the original itself, smoothly
+  scaled (Lanczos), so letters are never misspelt or smeared and have no
+  pixel stair steps. Small or dim lettering
   is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
-  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
-  1.5 inpainting) around the original and then matched to it (colour, the
-  brightness step at the seam, grain), so it isn't stretched; with the option
-  off the original stretched background is kept.
+  (`pics/conback_wide.png`) whose sides continue the original's own edge,
+  mirrored, so it isn't stretched and has no seam; with the option off the
+  original stretched background is kept.
+
+Wall textures and model skins with lettering (signs, exit and level-end
+boards, labelled panels, stencilled crates, doors and train cars, the rocket
+and bomb markings; `text_textures` in `q2texprep.c`, found by looking at every
+wall and skin of the game) get the same treatment as the menu text: the AI
+surface stays, but their letters come from the smoothly scaled original, and
+they get no added grain.
 
 When an option is on, each texture of that kind is replaced by
 `<mod>/upscaled/<original path>.png` if it exists (e.g.
@@ -940,7 +1000,8 @@ nearest mip gets a surface-cache plane at twice the texel resolution (colour
 from the upscaled texture area-averaged to 2x, light interpolated at the finer
 step, fullbright texels still decided by the 8-bit texel underneath), unless
 that plane would pass 1 MB; farther mips, water, translucent surfaces, sprites
-and skies stay original. Model skins are sampled from a 2x copy in the opaque
+and skies stay original. Model skins are sampled from a copy at the upscaled
+resolution (4x; a view weapon fills much of the screen) in the opaque
 and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
 and everything with `r_upscaled 0` draw exactly as before. The surface cache
 is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
@@ -955,6 +1016,19 @@ demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
 AVX2): about 50 fps off, the same as `main` and the same picture, and about
 30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
 the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
+
+Menu and HUD art in the software renderer (`r_upscaled_pics 1`, true colour
+only, [PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)): every
+scaled pic (menu, HUD, the console font and background) is drawn from its
+upscaled file into the true-colour plane. A 4x file shrunk to the screen (the
+8-pixel font at 3x on 1440p) is area-averaged, so no texel row is skipped and
+thin strokes stay whole; a magnified one is bilinear. Both are weighted by
+alpha and blended over what is under them. The 8-bit index stays the plain
+blit's, and composing gives these pixels gamma only, so the HUD gets no damage
+or powerup tint, as in 8-bit. The 16:9 console background
+(`conback_wide.png`) isn't used yet: the software renderer stretches the
+original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
+unchanged (`timedemo demo1` identical to `main`).
 
 ### Examples
 
@@ -971,12 +1045,14 @@ links open the full screenshots.
 | Railgun (view weapon skin) | ![railgun](docs/ai-texture-examples/railgun-detail.jpg) | [original](docs/ai-texture-examples/railgun-original.jpg) · [AI](docs/ai-texture-examples/railgun-ai.jpg) |
 | base2 rock and wall | ![water](docs/ai-texture-examples/water-detail.jpg) | [original](docs/ai-texture-examples/water-original.jpg) · [AI](docs/ai-texture-examples/water-ai.jpg) |
 | Rocket launcher (view weapon skin) | ![rocket](docs/ai-texture-examples/rocket-detail.jpg) | [original](docs/ai-texture-examples/rocket-original.jpg) · [AI](docs/ai-texture-examples/rocket-ai.jpg) |
-| Main menu (text from the original, Scale4x) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
+| Main menu (text from the original, smoothly scaled) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
 
 What to look for: the rock and the weapon skins get crisp cracks, scratches
 and the restored grit instead of blurred texels; the window emblem's edges
-are sharp; the menu lettering keeps the original's letters exactly
-(Scale4x) while the metal plates behind them are repainted.
+are sharp; the menu lettering keeps the original's letters while the
+metal plates behind them are repainted. (These shots are from before the
+lettering switched from Scale4x to smooth scaling, so their letters still
+show pixel steps.)
 
 ## Sound
 
@@ -1036,7 +1112,7 @@ the cursor.
 | Options | **preset** (Pure Q2, Modern), **game code** (id, Modern; only when the Modern game is installed and no other mod is loaded), then the pages below and "go to console" |
 | Sound | effects volume, CD music, sound quality, sound device |
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
-| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics, AI menu and HUD art (these three in true colour; the menu art needs PR #67's renderer support); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on. In software, turning on water reflections or either AI option switches the texture look to true colour, which they need |
+| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics, AI menu and HUD art (these three in true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on. In software, turning on water reflections or either AI option switches the texture look to true colour, which they need |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames; watch a cinematic: every `video/*.cin` found, played now with these settings (ends a game in progress) |
 | Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, spinning logo (classic or smooth), objective compass (only when the Modern game is installed) |
 
@@ -1234,7 +1310,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
+| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
 | `sw_threadspin` | 0 | software: microseconds render threads spin between batches before sleeping; 0 = sleep at once |
@@ -1253,8 +1329,8 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
-| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls and model skins at 2x |
-| `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls at 2x, model skins at 4x |
+| `r_upscaled_pics` | 0 | 1 = AI-upscaled menu, HUD and console pics (software: with `sw_texfilter 1`) |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
 | `vk_validation` | 0 | Vulkan: Khronos validation layer, needs the Vulkan SDK (not saved) |
@@ -1284,20 +1360,24 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 
 ![Commits per hour on main, UTC](docs/commits-per-hour.svg)
 
-Every commit on `main` since the repository started, counted per hour (UTC);
-hover a bar for its count. The hourly numbers are in
-[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
-example while the owner was away) come from
-[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
-from git history with `python3 scripts/commit_rate.py`, as part of each
-changelog update, so it shows `main` as of the change that last redrew it.
+A one-off, single-day view: the first full day of work on `main`, from the
+start of the repository (2026-12-14 17:17 UTC) to the end of the owner's day
+(2026-12-15 05:00 UTC), counted per hour (UTC); hover a bar for its count.
+The shaded stretch is the start of the owner's night, a test of what gets
+done while they're asleep. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv), the shaded period in
+[docs/commit-markers.json](docs/commit-markers.json). It's a fixed snapshot,
+not redrawn with new commits; `python3 scripts/commit_rate.py 2b298d0 --until
+2026-12-15T04:59:59Z` reproduces it (`2b298d0` is `main` at the end of that
+day, so commits from branches merged later don't count).
 
-While the owner slept (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
+Over the whole night (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
 `main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
 drawing, surface-cache fill and model skins in the software renderer, model
 triangle setup on every thread, faster thread hand-off between job batches,
 multiplayer demos as timedemos, and benchmark results from the 2990WX with the
-stress demo. The last of them merged at 06:03 UTC.
+stress demo. The last of them merged at 06:03 UTC, after the chart's day ends;
+nothing more landed until the owner was back.
 
 ## History
 
@@ -1362,6 +1442,10 @@ stress demo. The last of them merged at 06:03 UTC.
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 | PR #58 | software: AI-upscaled walls and skins at 2x |
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
+| PR #61 | AI menu art: smooth lettering; software: 4x model skins |
+| PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
+| PR #67 | software: AI menu, HUD and console art in true colour |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1375,8 +1459,7 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's). The same change runs
-`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
+the real hash (for a pull request, the merge commit's).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1425,7 +1508,61 @@ they were re-authored in UTC with the same content.)
   - `3c8e4c2` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
   - `74c4056` isnotnullable (Opus 5.5): Start server page: every map found, sorted into kinds, plainer names
   - `d575845` isnotnullable (Opus 5.5): Video page: don't look up the banner during renderer init (white banner in OpenGL)
-  - `pending` isnotnullable (Opus 5.5): Video page, software: AI menu and HUD art row
+  - `a66a9f7` isnotnullable (Opus 5.5): Video page, software: AI menu and HUD art row
+  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #60 to #63, #67) into the settings menus branch
+
+- **`163d445`** · 2026-12-15 17:58 · isnotnullable (Opus 5.5) · merge of PR #67
+  Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
+  in true colour, shrunk files area-averaged so thin font strokes stay whole.
+  - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
+  - `06cbbb1` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `db59aaa` isnotnullable (Opus 5.5): Changelog: PR #67 ready to merge
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+  Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
+  true colour, true colour + AI textures) replaces the first chart of the
+  performance section. For it: a 64-bit Windows build works (id's pointer
+  casts to long cut addresses above 4 GB; the profiler builds), and
+  `sw_threads N` goes up to 64 (the default still stops at 32).
+  - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
+  - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
+  - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
+
+- **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+  AI walls and skins with lettering (signs, panels, crates, rocket and bomb
+  markings) take their letters from the smoothly scaled original, no grain.
+  - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
+  - `23e8f0c` isnotnullable (Opus 5.5): Changelog: PR #62
+
+- **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
+  AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;
+  software renderer: model skins at the upscaled files' 4x.
+  - `95798a4` isnotnullable (Opus 5.5): AI menu and HUD art: smooth lettering instead of Scale4x
+  - `3f30c11` isnotnullable (Opus 5.5): Software upscaled: model skins at the files' own 4x
+  - `04ad280` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `ebc2050` isnotnullable (Opus 5.5): Changelog: PR #61
+
+- **`75057ef`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
+  Docs: changelog fixes: a stray duplicate sub-commit line under PR #60
+  removed.
+- **`f53bb7c`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a clean single-day view, cut at the end of the
+  owner's day (2026-12-15 05:00 UTC), before the next day's commits.
+- **`ef0ec9f`** · 2026-12-15 16:45 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a fixed snapshot ending at the last overnight
+  commit (2026-12-15 06:03 UTC), no longer redrawn with new commits; empty
+  hours after it dropped.
+- **`e600674`** · 2026-12-15 16:11 · isnotnullable (Opus 5.5) · merge of PR #60
+  Benchmark charts that can't be misread: the per-frame charts draw every
+  renderer, OpenGL included, on one fixed scale (fps / 100, so 1.09 = 109
+  fps), so noise in OpenGL's fps no longer moves the other lines. Each
+  title names its demo, build and date; a caption above each chart gives
+  the numbers; newest build first; the table gains a Vulkan / OpenGL
+  column, with a note on OpenGL's run-to-run spread on the 2990WX.
+  - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
+  - `b2e54db` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot

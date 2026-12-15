@@ -21,9 +21,217 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // draw.c
 
 #include "r_local.h"
+#include "../ref_shared/r_upscaled.h"
 
 
 image_t		*draw_chars;				// 8*8 graphic characters
+
+/*
+=============================================================================
+
+r_upscaled_pics: menus, HUD and console from the AI-upscaled pics
+
+True colour only (sw_texfilter 1).  The 8-bit pixels are drawn as always;
+where the upscaled pic covers them, the true-colour plane gets its colour
+(sampled bilinearly at the screen's resolution, blended over what is
+under it by its alpha), tagged as a 2D pixel so the full-screen blend
+leaves it alone (R_TC_Begin2D, TC_ComposeBand).  Only scaled and
+stretched pics: at 1x the original is already pixel-exact.  Like GL, the
+cvar is read when a pic is first drawn, so it applies on vid_restart.
+
+=============================================================================
+*/
+
+static cvar_t	*r_upscaled_pics;
+
+static const unsigned *Draw_UpPic (image_t *pic)
+{
+	byte	*rgba;
+	int		w, h, i;
+
+	if (!r_upscaled_pics)
+		r_upscaled_pics = ri.Cvar_Get ("r_upscaled_pics", "0", CVAR_ARCHIVE);
+	if (pic->type != it_pic || !pic->name[0])
+		return NULL;
+	if (!pic->uppictried)
+	{
+		pic->uppictried = 1;
+		if (!r_upscaled_pics->value || sw_texfilter->value != 1)
+			return NULL;
+		rgba = Upscaled_Load (pic->name, &w, &h);
+		if (!rgba)
+			return NULL;
+		// a replacement smaller than its original, or not a whole multiple
+		// of it, is not used (GL does the same)
+		if (w < pic->width || h < pic->height || w % pic->width || h % pic->height)
+		{
+			Upscaled_Free (rgba);
+			return NULL;
+		}
+		pic->uppic = malloc (w * h * 4);
+		if (pic->uppic)
+		{
+			for (i=0 ; i<w*h ; i++)
+				pic->uppic[i] = ((unsigned)rgba[i*4+3] << 24) | (rgba[i*4] << 16) | (rgba[i*4+1] << 8) | rgba[i*4+2];
+			pic->uppicw = w;
+			pic->uppich = h;
+		}
+		Upscaled_Free (rgba);
+	}
+	if (!pic->uppic || sw_texfilter->value != 1)
+		return NULL;
+	return pic->uppic;
+}
+
+/*
+=============
+Draw_UpRect
+
+The w x h screen rectangle at x,y shows the sw x sh block at sx0,sy0 of
+pic (scaled or stretched).  The 8-bit pixels are the nearest-neighbour ones
+the plain blits give; the true-colour plane gets the upscaled pic's.
+Clipped to the screen.  False if pic has no upscaled copy to draw with.
+=============
+*/
+#define UP_MAXTAPS	16
+
+/*
+=============
+Draw_UpTaps
+
+The texels of one axis of the upscaled pic that screen pixel i of n
+covers, with weights that add up to 256. S texels span the n pixels and
+start at b0. Magnified: two bilinear taps. Shrunk: every texel the
+pixel's footprint touches, weighted by how much of it the pixel covers,
+so no texel row is skipped (thin font strokes stay whole).
+=============
+*/
+static int Draw_UpTaps (int i, int n, int S, int b0, int *t, int *wt)
+{
+	int		a, b, k, c, len;
+
+	if (S <= n)
+	{
+		int	f = ((2 * i + 1) * S * 256) / (2 * n) - 128;
+		if (f < 0)
+			f = 0;
+		t[0] = b0 + (f >> 8);
+		wt[0] = 256 - (f & 255);
+		t[1] = (f >> 8) + 1 < S ? t[0] + 1 : t[0];
+		wt[1] = f & 255;
+		return 2;
+	}
+
+	a = (int)(((long long)i * S * 256) / n);
+	b = (int)(((long long)(i + 1) * S * 256) / n);
+	if (b - a > UP_MAXTAPS * 256)
+		b = a + UP_MAXTAPS * 256;
+	len = b - a;
+	for (k = 0, c = a >> 8 ; c * 256 < b && k < UP_MAXTAPS ; c++, k++)
+	{
+		int	lo = c * 256 > a ? c * 256 : a;
+		int	hi = (c + 1) * 256 < b ? (c + 1) * 256 : b;
+		t[k] = b0 + c;
+		wt[k] = ((hi - lo) * 256 + len / 2) / len;
+	}
+	return k;
+}
+
+static qboolean Draw_UpRect (int x, int y, int w, int h, image_t *pic, int sx0, int sy0, int sw, int sh)
+{
+	const unsigned	*up = Draw_UpPic (pic);
+	int				u0, v0, u1, v1, u, v, kx, ky;
+	int				bx0, by0;		// the block's corner in the upscaled pic
+	unsigned		tag2;
+
+	if (!up || w <= 0 || h <= 0 || sw <= 0 || sh <= 0 || !R_TC_Begin2D ())
+		return false;
+
+	u0 = x < 0 ? -x : 0;
+	v0 = y < 0 ? -y : 0;
+	u1 = x + w > vid.width ? vid.width - x : w;
+	v1 = y + h > vid.height ? vid.height - y : h;
+	if (u0 >= u1 || v0 >= v1)
+		return true;
+
+	kx = pic->uppicw / pic->width;
+	ky = pic->uppich / pic->height;
+	bx0 = sx0 * kx;
+	by0 = sy0 * ky;
+	tag2 = (tc_tag | 0x80) << 24;
+
+	if (x + u0 < tc2d_x0 || tc2d_x1 <= tc2d_x0)	tc2d_x0 = x + u0;
+	if (x + u1 > tc2d_x1)						tc2d_x1 = x + u1;
+	if (y + v0 < tc2d_y0 || tc2d_y1 <= tc2d_y0)	tc2d_y0 = y + v0;
+	if (y + v1 > tc2d_y1)						tc2d_y1 = y + v1;
+
+	for (v=v0 ; v<v1 ; v++)
+	{
+		const byte	*src8 = pic->pixels[0] + (sy0 + v * sh / h) * pic->width + sx0;
+		int			ofs = (y + v) * vid.width + x;
+		byte		*d8 = vid.buffer + ofs;
+		unsigned	*tc = tc_buffer + ofs;
+		byte		*i8 = tc_index8 + ofs;
+		int			ty[UP_MAXTAPS], wy[UP_MAXTAPS], ny;
+
+		ny = Draw_UpTaps (v, h, sh * ky, by0, ty, wy);
+
+		for (u=u0 ; u<u1 ; u++)
+		{
+			int			c8 = src8[u * sw / w], old8 = d8[u], new8;
+			int			tx[UP_MAXTAPS], wx[UP_MAXTAPS], nx, i, j, a, rr, gg, bb;
+			unsigned	under;
+
+			new8 = (pic->transparent && c8 == TRANSPARENT_COLOR) ? old8 : c8;
+			nx = Draw_UpTaps (u, w, sw * kx, bx0, tx, wx);
+
+			// alpha-weighted, so transparent texels add no colour
+			a = rr = gg = bb = 0;
+			for (j=0 ; j<ny ; j++)
+			{
+				const unsigned	*row = up + ty[j] * pic->uppicw;
+				if (!wy[j])
+					continue;
+				for (i=0 ; i<nx ; i++)
+				{
+					unsigned	p = row[tx[i]];
+					unsigned	pa = ((p >> 24) * (unsigned)(wx[i] * wy[j])) >> 8;	// alpha * 256
+					a += pa;
+					rr += ((p >> 16) & 255) * pa;
+					gg += ((p >> 8) & 255) * pa;
+					bb += (p & 255) * pa;
+				}
+			}
+			// a is alpha * 256
+			if (a < 256 * 8)
+			{
+				// (almost) clear: the plain 8-bit pixel
+				d8[u] = new8;
+				continue;
+			}
+			rr /= a;	gg /= a;	bb /= a;
+			a >>= 8;
+			if (a > 255)
+				a = 255;
+
+			// what is under it: this frame's true-colour pixel, or the 8-bit one
+			if ((((tc[u] >> 24) == tc_tag) || ((tc[u] >> 24) == (tc_tag | 0x80))) && i8[u] == old8)
+				under = tc[u] & 0xFFFFFF;
+			else
+				under = tc_pal[old8];
+			if (a < 255)
+			{
+				rr = (rr * a + ((under >> 16) & 255) * (255 - a)) / 255;
+				gg = (gg * a + ((under >> 8) & 255) * (255 - a)) / 255;
+				bb = (bb * a + (under & 255) * (255 - a)) / 255;
+			}
+			d8[u] = new8;
+			tc[u] = tag2 | (rr << 16) | (gg << 8) | bb;
+			i8[u] = new8;
+		}
+	}
+	return true;
+}
 
 //=============================================================================
 
@@ -174,6 +382,9 @@ void Draw_StretchPicImplementation (int x, int y, int w, int h, image_t	*pic)
 	{
 		ri.Sys_Error (ERR_FATAL,"Draw_Pic: bad coordinates");
 	}
+
+	if ((w != pic->width || h != pic->height) && Draw_UpRect (x, y, w, h, pic, 0, 0, pic->width, pic->height))
+		return;
 
 	height = h;
 	if (y < 0)
@@ -342,6 +553,8 @@ void Draw_CharScaled (int x, int y, int num, int scale)
 		Draw_Char (x, y, num);
 		return;
 	}
+	if (Draw_UpRect (x, y, 8 * scale, 8 * scale, draw_chars, (num&15)<<3, (num>>4)<<3, 8, 8))
+		return;
 	Draw_ScaledBlock (x, y, scale,
 		draw_chars->pixels[0] + ((num>>4)<<10) + ((num&15)<<3), 8, 8, 128, true);
 }
@@ -361,6 +574,8 @@ void Draw_PicScaled (int x, int y, int scale, char *name)
 		ri.Con_Printf (PRINT_ALL, "Can't find pic: %s\n", name);
 		return;
 	}
+	if (Draw_UpRect (x, y, pic->width * scale, pic->height * scale, pic, 0, 0, pic->width, pic->height))
+		return;
 	Draw_ScaledBlock (x, y, scale, pic->pixels[0], pic->width, pic->height, pic->width, pic->transparent);
 }
 

@@ -62,10 +62,16 @@ python3 tools/benchmark/charts.py
 ```
 
 It writes `docs/bench/fps-by-machine.svg` (each renderer's fps on each
-machine), `docs/bench/index-<file>-<demo>.svg` (each frame's speed against
-OpenGL's on the same frame, for software and Vulkan), and the table between
+machine), `docs/bench/index-<file>-<demo>.svg` (each frame's fps divided by
+100 for every renderer, so 1.09 = 109 fps on one fixed scale), and the table between
 the `bench:begin` and `bench:end` markers in `MODERN_CHANGES.md`. It needs
 only Python 3's standard library.
+
+`python3 tools/benchmark/thread_sweep.py <results folder>` draws the software
+renderer's thread-scaling chart (`docs/bench/sw-thread-scaling.svg` and
+`.csv`) from a sweep's `sweep-<setup>-<mode>-run<n>.json` files: setups
+8c8t to 32c64t, modes a (8-bit), b (true colour), c (true colour + AI
+textures).
 
 ## Uploading results
 

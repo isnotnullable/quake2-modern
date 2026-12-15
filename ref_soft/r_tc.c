@@ -35,6 +35,7 @@ int			r_tc_cachemode;		// surface caches carry a 32-bit plane
 int			r_tc_upmode;		// and r_upscaled: nearby ones at 2x (latched with it)
 qboolean	r_tc_frame;			// the world of this frame is drawn in true colour
 qboolean	r_tc_present;		// compose at present time
+int			tc2d_x0, tc2d_y0, tc2d_x1, tc2d_y1;	// r_upscaled_pics: where this frame's 2D pixels are (x1 <= x0: none)
 
 unsigned	*tc_buffer;
 byte		*tc_index8;		// the 8-bit value written beside each 32-bit pixel
@@ -44,7 +45,8 @@ unsigned	tc_tag;
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
 byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
-unsigned	*r_aliasskinup;		// its upscaled copy at 2x, or NULL
+unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
+int			r_aliasskinupshift;
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
 qboolean	r_turb_reflect;		// that water is on the reflection plane (r_mirror.c)
@@ -288,14 +290,17 @@ void R_TC_DrawSurface (surfcache_t *cache)
 R_TC_UpscaledPixels
 
 r_upscaled: the image's AI-upscaled replacement (upscaled/<name>.png),
-area-averaged to twice the size of mip 0, as 0xAARRGGBB like pixels32.
+area-averaged to twice the size of mip 0 (walls: the surface cache's 2x
+planes), or kept at up to 4x for model skins (sampled directly, and a view
+weapon fills much of the screen), as 0xAARRGGBB like pixels32;
+image->upshift says which.
 Loaded once, on first use (main thread only); NULL when there is none.
 =================
 */
 unsigned *R_TC_UpscaledPixels (image_t *image)
 {
 	byte		*pic;
-	int			pw, ph, w2, h2, x, y;
+	int			pw, ph, w2, h2, x, y, sh = 1;
 
 	if (image->up32 || image->uptried)
 		return image->up32;
@@ -306,8 +311,10 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 	pic = Upscaled_Load (image->name, &pw, &ph);
 	if (!pic)
 		return NULL;
-	w2 = image->width * 2;
-	h2 = image->height * 2;
+	if (image->type == it_skin && pw >= image->width * 4)
+		sh = 2;
+	w2 = image->width << sh;
+	h2 = image->height << sh;
 	// a replacement smaller than 2x, or of another shape, is not worth it
 	if (pw < w2 || ph < h2 || pw * image->height != ph * image->width)
 	{
@@ -315,6 +322,7 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 		return NULL;
 	}
 	image->up32 = malloc (w2 * h2 * 4);
+	image->upshift = sh;
 	if (image->up32)
 	{
 		for (y=0 ; y<h2 ; y++)
@@ -691,6 +699,8 @@ void R_TC_BeginFrame (void)
 	int wantup = want && r_upscaled->value;
 
 	r_tc_present = false;
+	tc2d_x0 = tc2d_y0 = 0;
+	tc2d_x1 = tc2d_y1 = 0;
 
 	if (want != r_tc_cachemode || wantup != r_tc_upmode)
 	{
@@ -743,11 +753,55 @@ void R_TC_SetupFrame (void)
 		}
 	}
 
-	if (++tc_tag > 255)
+	// tags 1-127 are the 3D view's; tag | 0x80 marks the frame's upscaled
+	// 2D pixels (r_upscaled_pics), which the full-screen blend skips
+	if (++tc_tag > 127)
 	{
 		tc_tag = 1;
 		memset (tc_buffer, 0, size * 4);
 	}
+}
+
+/*
+=================
+R_TC_Begin2D
+
+Before an upscaled pic (r_upscaled_pics) is drawn into the true-colour
+plane: a frame with no true-colour view gets the plane set up for it.
+False when there is no true colour (8-bit look, or no plane).
+=================
+*/
+qboolean R_TC_Begin2D (void)
+{
+	int size = vid.width * vid.height;
+
+	if (!r_tc_cachemode || vid.rowbytes != vid.width)
+		return false;
+	if (r_tc_present)
+		return true;
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
+	if (size != tc_size)
+	{
+		free (tc_buffer);
+		free (tc_index8);
+		tc_buffer = calloc (size, 4);
+		tc_index8 = malloc (size);
+		tc_size = size;
+		tc_tag = 0;
+		if (!tc_buffer || !tc_index8)
+		{
+			tc_size = 0;
+			return false;
+		}
+	}
+	if (++tc_tag > 127)
+	{
+		tc_tag = 1;
+		memset (tc_buffer, 0, size * 4);
+	}
+	r_tc_present = true;
+	return true;
 }
 
 void R_TC_WorldDone (void)
@@ -812,6 +866,7 @@ typedef struct
 	qboolean		tc;
 	unsigned		gr[256], gg[256], gb[256];
 	unsigned		pal8[256];		// for the 8-bit pixels of a true-colour frame
+	unsigned		g2r[256], g2g[256], g2b[256];	// the 2D pixels' (r_upscaled_pics): gamma, no blend
 } compose_t;
 
 static void TC_ComposeBand (int band, void *arg)
@@ -845,20 +900,30 @@ static void TC_ComposeBand (int band, void *arg)
 			const byte		*i8 = tc_index8 + y*w;
 			const unsigned	*tc = tc_buffer + y*w;
 
-			if (tc_compose_row)
-			{
-				// AVX2 (r_simd.c): the same pixels as the loop below
+			if (tc_compose_row)	// AVX2 (r_simd.c): the same pixels as the loop below
 				tc_compose_row (d, s8, i8, tc, w, tag, c->gr, c->gg, c->gb, c->pal8);
-				continue;
-			}
 
-			for (x=0 ; x<w ; x++)
+			if (!tc_compose_row)
+				for (x=0 ; x<w ; x++)
+				{
+					unsigned v = tc[x];
+					if ((v >> 24) == tag && s8[x] == i8[x])
+						d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
+					else
+						d[x] = c->pal8[s8[x]];
+				}
+
+			// the upscaled 2D pixels (r_upscaled_pics), drawn after the view:
+			// the rows above took them for 8-bit ones
+			if (y >= tc2d_y0 && y < tc2d_y1)
 			{
-				unsigned v = tc[x];
-				if ((v >> 24) == tag && s8[x] == i8[x])
-					d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
-				else
-					d[x] = c->pal8[s8[x]];
+				const unsigned tag2 = tag | 0x80;
+				for (x=tc2d_x0 ; x<tc2d_x1 ; x++)
+				{
+					unsigned v = tc[x];
+					if ((v >> 24) == tag2 && s8[x] == i8[x])
+						d[x] = c->g2r[(v >> 16) & 0xFF] | c->g2g[(v >> 8) & 0xFF] | c->g2b[v & 0xFF];
+				}
 			}
 		}
 	}
@@ -922,6 +987,9 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
 			c.gr[x] = v[0] << 16;
 			c.gg[x] = v[1] << 8;
 			c.gb[x] = v[2];
+			c.g2r[x] = sw_state.gammatable[x] << 16;
+			c.g2g[x] = sw_state.gammatable[x] << 8;
+			c.g2b[x] = sw_state.gammatable[x];
 		}
 	}
 
