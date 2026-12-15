@@ -1026,15 +1026,16 @@ they were re-authored in UTC with the same content.)
   pixel-identical output. Benchmark: `bench_shots` saves screenshots at
   chosen timedemo frames for image checks between builds.
   - `01da73c` isnotnullable (Opus 5.5): ref_soft: set up model triangles on every thread
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
+  - `36b18df` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #50 hash
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
+- **`e828e04`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
   Multiplayer demos, like the 32-player stress demo, play as timedemos:
   the client's anti-cheat check no longer resets `timedemo` to 0 during
   demo playback, so the benchmark gets a result for them.
   - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
   - `4a2d973` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
-  - `pending` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
+  - `fd3d9e3` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
 
 - **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
   Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
