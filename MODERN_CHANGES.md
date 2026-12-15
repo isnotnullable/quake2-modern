@@ -84,7 +84,7 @@ Ground rules for everything below:
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
-- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows run in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36)); see [Other machines](#other-machines)
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)); see [Other machines](#other-machines)
 
 ### In progress
 
@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Benchmark: all CPUs counted from the 32-bit game, timedemo frames under 1 ms ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38))
+None right now.
 
 ## Plan
 
@@ -943,6 +943,7 @@ they were re-authored in UTC with the same content.)
   with `usable_cores` beside it; timedemos no longer hold each frame to a
   whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
   - `52b6343` isnotnullable (Opus 5.5): Benchmark: all CPUs from a 32-bit build; timedemo frames under 1 ms
+  - `407ad3f` isnotnullable (Opus 5.5): Docs: benchmark core counts and timedemo pacing (PR #38)
 
 - **`1f691bc`** · 2026-12-15 00:57 · isnotnullable (Opus 5.5) · merge of PR #36
   Benchmark fixes from the first run on Windows: `bench_quit` no longer
