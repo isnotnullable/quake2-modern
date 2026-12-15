@@ -408,6 +408,45 @@ static int TextPic (const char *name)
 	return 0;
 }
 /*
+Wall textures and model skins with lettering or numbers: signs, exit and
+level-end boards, alarm, grate and computer panels with labels, stencilled
+crates, doors and train cars, the number tiles, and the rocket and bomb
+markings.  Found by looking at every wall and skin of the game.  Like
+text_pics they keep the AI's surface, but their text and other
+high-contrast pixels come from the smoothly scaled original, and they get
+no grain, which would speckle the letters.  '*' matches any run of
+characters (directories too).  Names have no extension.
+*/
+static const char *text_textures[] =
+{
+	// signs and exits
+	"textures/*/exit1", "textures/e1u1/kcsign4", "textures/e1u1/basemap",
+	"textures/e1u1/endsign*", "textures/e1u2/endsign1_*",
+	"textures/e1u3/jsign*", "textures/e1u3/exitsin*", "textures/e1u3/sign3_*", "textures/e1u3/location",
+	"textures/e2u2/sign1_*", "textures/e3u3/labsign*", "textures/e3u2/lsign1_*", "textures/e3u3/sign1",
+	"textures/e3u3/sign2", "textures/test/num_*",
+	// panels with labels
+	"textures/*/alarm?", "textures/*/+?cgrate1_*", "textures/*/+?cgrate2_*", "textures/*/+?cgrate3_*",
+	"textures/*/comp3_*", "textures/*/comp5_*", "textures/*/+?comp10_*", "textures/*/rcomp1_4",
+	"textures/*/mont1_*", "textures/*/mont3_*",
+	// stencilled boxes, doors, cars
+	"textures/*/box1_5", "textures/*/box3_*", "textures/*/box4_2", "textures/*/wbox3_*",
+	"textures/*/crate1_*", "textures/*/crate2_*",
+	"textures/*/jaildr2_*", "textures/*/mindr1_1", "textures/*/hvy_dr3_2", "textures/*/hvy_dr4_1",
+	"textures/*/subdr?_*", "textures/*/fusedr2", "textures/*/elev_dr1", "textures/*/doorfc1_3",
+	"textures/*/doorfc1_4", "textures/*/pdor1_2",
+	"textures/*/train1_1", "textures/*/train1_8", "textures/*/tram02_2", "textures/*/tram02_3",
+	"textures/*/station1", "textures/*/station5", "textures/*/metal11_3", "textures/*/metal11_4",
+	"textures/*/bmetal11_*",
+	// signatures, graffiti, posters
+	"textures/*/timpod2", "textures/*/timpod9", "textures/*/ggrat5_*", "textures/*/ggrat6_2",
+	"textures/*/powr21_2", "textures/*/window6_1", "textures/e3u1/doom", "textures/e2u3/ourpic7_1",
+	// weapon markings
+	"models/objects/rocket/skin", "models/objects/bomb/skin",
+	NULL
+};
+
+/*
 Images where the AI's version reads worse than the original even with the
 fixes below, from a side-by-side review of the owner's set: HUD icons where
 it invents content (armor and key icons, the commander's head), the space
@@ -438,11 +477,11 @@ static int Glob (const char *p, const char *s)
 	}
 	if (!*p)
 		return !*s;
-	return *p == *s && Glob (p + 1, s + 1);
+	return *s && (*p == '?' || *p == *s) && Glob (p + 1, s + 1);
 }
 
-// "env/space1ft.tga" -> true if it is in keep_original
-static int KeepOriginal (const char *name)
+// true if name, without its extension, matches a pattern in list
+static int InList (const char **list, const char *name)
 {
 	char		base[256];
 	const char	*dot = strrchr (name, '.');
@@ -452,10 +491,22 @@ static int KeepOriginal (const char *name)
 		return 0;
 	memcpy (base, name, len);
 	base[len] = 0;
-	for (i = 0 ; keep_original[i] ; i++)
-		if (Glob (keep_original[i], base))
+	for (i = 0 ; list[i] ; i++)
+		if (Glob (list[i], base))
 			return 1;
 	return 0;
+}
+
+// "env/space1ft.tga" -> true if it is in keep_original
+static int KeepOriginal (const char *name)
+{
+	return InList (keep_original, name);
+}
+
+// "textures/e1u1/exit1.wal" -> true if it is in text_textures
+static int TextTexture (const char *name)
+{
+	return InList (text_textures, name);
 }
 
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
@@ -1417,7 +1468,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 	}
 	while (fgets (line, sizeof(line), manifest))
 	{
-		int		uw, uh, comp, k, x, y, ow, oh;
+		int		uw, uh, comp, k, x, y, ow, oh, texttex;
 		double	gain[3];
 		byte	*up, *orig, *final;
 		entry_t	*e;
@@ -1503,13 +1554,15 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
 
-		if (k == K_PIC)
+		texttex = (k == K_WALL || k == K_SKIN) && TextTexture (name);
+		if (k == K_PIC || texttex)
 		{
-			int		textpic = TextPic (name);
+			int		textpic = texttex || TextPic (name);
 			double	share = HybridPic (final, orig, w, h, textpic);
 
 			if (textpic || share > 0.02)
-				printf ("%s: %.0f%% text-safe%s\n", name, share * 100, textpic ? " (text pic)" : "");
+				printf ("%s: %.0f%% text-safe%s\n", name, share * 100,
+					texttex ? " (text texture)" : textpic ? " (text pic)" : "");
 		}
 
 		OutputPath (path, sizeof(path), outdir, name);
@@ -1536,7 +1589,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				}
 			}
 		}
-		if (grain && (k == K_WALL || k == K_SKIN))
+		if (grain && (k == K_WALL || k == K_SKIN) && !texttex)
 		{
 			byte	*used = NULL;
 
