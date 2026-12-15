@@ -943,7 +943,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #34
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
+  AI textures keep their grit: fine grain, synthesised at the full
+  resolution and matched to the original's grain at each spot, is added to
+  walls and skins; model skins are padded along their UV islands so seams
+  aren't darkened by the black gutter.
+  - `af1c129` isnotnullable (Opus 5.5): AI textures: synthesised fine grain; skins padded along their UV islands
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #37
+- **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
   renderers, from the owner's PC.
   - `5c6a9f3` isnotnullable (Opus 5.5): Docs: water reflection shots from all three renderers
