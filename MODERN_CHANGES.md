@@ -110,7 +110,6 @@ These are not on `main` yet. Each one updates this file when it merges.
 | [#64](https://github.com/isnotnullable/quake2-modern/pull/64) | AI menu font with sharp outlines; fix white Video banner in OpenGL |
 | [#65](https://github.com/isnotnullable/quake2-modern/pull/65) | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
 | [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos |
-| [#67](https://github.com/isnotnullable/quake2-modern/pull/67) | Software renderer: AI-upscaled menu, HUD and console art |
 | [#68](https://github.com/isnotnullable/quake2-modern/pull/68) | Hosting without port forwarding: the router opens the port by itself (UPnP / NAT-PMP) |
 
 ## Plan
