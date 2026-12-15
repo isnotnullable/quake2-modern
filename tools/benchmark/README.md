@@ -28,7 +28,11 @@ file holds:
   version;
 - for each run: date, build, demo, renderer, GPU and driver strings,
   resolution, the settings that matter for speed, frames, seconds, fps,
-  median and 99th-percentile frame time, and every frame's time in ms.
+  median and 99th-percentile frame time, and every frame's time in ms,
+  split into where it went: the 3D view (`render_ms`), putting the frame
+  on screen (`present_ms`), and for the software renderer the part of the
+  view its threads drew together (`jobs_ms`; `render_ms - jobs_ms` is what
+  the main thread did alone).
 
 It holds no user name, computer name, paths, serial numbers or addresses.
 

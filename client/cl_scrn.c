@@ -1453,7 +1453,11 @@ static void UI_RenderFrame (refdef_t *fd)
 	// keep the vertical FOV, widen the horizontal one to the snapped shape
 	if (real.width != fd->width * ui_scale || real.height != fd->height * ui_scale)
 		real.fov_x = atan (tan (fd->fov_y * M_PI / 360.0) * real.width / real.height) * 360.0 / M_PI;
-	re_real.RenderFrame (&real);
+	{
+		unsigned long long t0 = Sys_Microseconds ();
+		re_real.RenderFrame (&real);
+		CL_Bench_Stage (0, Sys_Microseconds () - t0);
+	}
 }
 
 /*
@@ -1656,5 +1660,9 @@ void SCR_UpdateScreen (void)
 		}
 		SCR_DrawTestLabel ();
 	}
-	re.EndFrame();
+	{
+		unsigned long long t0 = Sys_Microseconds ();
+		re.EndFrame();
+		CL_Bench_Stage (1, Sys_Microseconds () - t0);
+	}
 }

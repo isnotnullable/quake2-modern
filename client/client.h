@@ -592,5 +592,6 @@ unsigned long *x86_TimerGetHistogram( void );
 // cl_bench.c: benchmark results files
 void CL_Bench_Init (void);
 void CL_Bench_Frame (void);
+void CL_Bench_Stage (int which, unsigned long long us);
 void CL_Bench_Done (int frames, int msec);
 void CL_Bench_Drop (void);

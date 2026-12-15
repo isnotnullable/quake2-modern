@@ -1027,6 +1027,7 @@ void R_RenderFrame (refdef_t *fd)
 	if (r_speeds->value || r_dspeeds->value)
 		r_time1 = Sys_Milliseconds ();
 
+	r_jobs_us = 0;
 	R_SetupFrame ();
 
 	R_TC_SetupFrame ();
@@ -1091,6 +1092,9 @@ void R_RenderFrame (refdef_t *fd)
 
 	if (sw_reportedgeout->value && r_outofedges)
 		ri.Con_Printf (PRINT_ALL,"Short roughly %d edges\n", r_outofedges * 2 / 3);
+
+	// for the benchmark: how much of this view the render threads drew
+	ri.Cvar_SetValue ("r_jobs_ms", (float)(r_jobs_us / 1000.0));
 }
 
 /*
