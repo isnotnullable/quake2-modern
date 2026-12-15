@@ -16,6 +16,10 @@
 #include <SDL3/SDL.h>
 
 #if defined(_WIN32)
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0601
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601	// GetActiveProcessorCount
+#endif
 #include <windows.h>
 #else
 #include <sys/utsname.h>
@@ -52,6 +56,8 @@ static void bench_strcat (char *dst, int size, const char *src)
 	if (len < size - 1)
 		bench_strncpyz (dst + len, src, size - len);
 }
+
+extern int	vid_realwidth, vid_realheight;	// cl_scrn.c: pixels, not the UI scale
 
 static cvar_t	*bench_out;
 static cvar_t	*bench_quit;
@@ -222,7 +228,7 @@ static void write_run (FILE *f, int frames, float seconds)
 	json_str (f, Cvar_VariableString ("r_gpu"));
 	fprintf (f, ",\n      \"driver\": ");
 	json_str (f, Cvar_VariableString ("r_driver"));
-	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", viddef.width, viddef.height);
+	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", vid_realwidth, vid_realheight);
 	fprintf (f, ",\n      \"settings\": {\"sw_texfilter\": %g, \"sw_threads\": %g, \"r_reflect\": %g, \"vid_vsync\": %g, \"vid_maxfps\": %g, \"r_upscaled\": %g}",
 		Cvar_VariableValue ("sw_texfilter"), Cvar_VariableValue ("sw_threads"),
 		Cvar_VariableValue ("r_reflect"), Cvar_VariableValue ("vid_vsync"),
@@ -234,6 +240,18 @@ static void write_run (FILE *f, int frames, float seconds)
 	for (i = 0; i < num_frames; i++)
 		fprintf (f, "%s%.2f", i ? (i % 20 ? "," : ",\n        ") : "\n        ", frame_ms[i]);
 	fprintf (f, "\n      ]\n    }");
+}
+
+/* every logical CPU; SDL counts only the first processor group on Windows
+** (32 of a 2990WX's 64) */
+static int bench_logical_cores (void)
+{
+#if defined(_WIN32)
+	DWORD n = GetActiveProcessorCount (ALL_PROCESSOR_GROUPS);
+	if (n > 0)
+		return (int)n;
+#endif
+	return SDL_GetNumLogicalCPUCores ();
 }
 
 /* an error ended the run (no map, no demo...): don't sit hidden forever */
@@ -307,7 +325,7 @@ void CL_Bench_Done (int frames, int msec)
 		fprintf (f, ",\n    \"cpu_features\": ");
 		json_str (f, feat);
 		fprintf (f, ",\n    \"logical_cores\": %d,\n    \"ram_mb\": %d,\n    \"os\": ",
-			SDL_GetNumLogicalCPUCores (), SDL_GetSystemRAM ());
+			bench_logical_cores (), SDL_GetSystemRAM ());
 		json_str (f, os);
 		fprintf (f, "\n  },\n  \"runs\": [\n");
 	}

@@ -15,7 +15,9 @@ powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Rend
 By default it runs `demo1`, plus `stress` when `baseq2\demos\stress.dm2` is
 there. Each run is a `timedemo` in a hidden window (`test_background 2`),
 with vsync, the frame cap and sound off, at the resolution in your config.
-Test runs never write `config.cfg`, so your settings stay as they were.
+Test runs never write `config.cfg`, and demos are played with `demomap`,
+which leaves the save slots alone, so your settings and saves stay as they
+were. If any run gives no result, the script names it and exits with 1.
 
 The results go to `benchmarks\<date>-<cpu>-<gpu>.json` next to the game. That
 file holds:
@@ -33,7 +35,7 @@ On other systems, any timedemo with `bench_out` set writes the same file:
 
 ```sh
 ./quake2 +set test_background 2 +set vid_ref gl +set bench_out bench.json \
-    +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +map demo1.dm2
+    +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +demomap demo1.dm2
 ```
 
 ## Charts
