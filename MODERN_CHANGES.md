@@ -1060,23 +1060,24 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 
 ![Commits per hour on main, UTC](docs/commits-per-hour.svg)
 
-A one-off test of how much gets done while the owner is asleep: every commit
-on `main` from the start of the repository (2026-12-14 17:17 UTC) to the
-last commit of that night (2026-12-15 06:03 UTC), counted per hour (UTC);
-hover a bar for its count. The hourly numbers are in
+A one-off, single-day view: the first full day of work on `main`, from the
+start of the repository (2026-12-14 17:17 UTC) to the end of the owner's day
+(2026-12-15 05:00 UTC), counted per hour (UTC); hover a bar for its count.
+The shaded stretch is the start of the owner's night, a test of what gets
+done while they're asleep. The hourly numbers are in
 [docs/commits-per-hour.csv](docs/commits-per-hour.csv), the shaded period in
 [docs/commit-markers.json](docs/commit-markers.json). It's a fixed snapshot,
-not redrawn with new commits; `python3 scripts/commit_rate.py 85a461a --until
-2026-12-15T06:03:49Z` reproduces it (`85a461a` is `main` after that night's
-last merge, so commits from branches merged later don't count).
+not redrawn with new commits; `python3 scripts/commit_rate.py 2b298d0 --until
+2026-12-15T04:59:59Z` reproduces it (`2b298d0` is `main` at the end of that
+day, so commits from branches merged later don't count).
 
-While the owner slept (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
+Over the whole night (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
 `main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
 drawing, surface-cache fill and model skins in the software renderer, model
 triangle setup on every thread, faster thread hand-off between job batches,
 multiplayer demos as timedemos, and benchmark results from the 2990WX with the
-stress demo. The last of them merged at 06:03 UTC, where the chart ends;
-nothing more landed until the owner was back at 13:55 UTC.
+stress demo. The last of them merged at 06:03 UTC, after the chart's day ends;
+nothing more landed until the owner was back.
 
 ## History
 
@@ -1164,6 +1165,9 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · pending · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a clean single-day view, cut at the end of the
+  owner's day (2026-12-15 05:00 UTC), before the next day's commits.
+- **`ef0ec9f`** · 2026-12-15 16:45 · isnotnullable (Opus 5.5)
   Docs: the activity chart is a fixed snapshot ending at the last overnight
   commit (2026-12-15 06:03 UTC), no longer redrawn with new commits; empty
   hours after it dropped.

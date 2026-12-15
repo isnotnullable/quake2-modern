@@ -2,11 +2,11 @@
 """Draw commits per hour on main (UTC) as an SVG bar chart, from git history.
 
     python3 scripts/commit_rate.py [ref] [--until TIME]
-    python3 scripts/commit_rate.py 85a461a --until 2026-12-15T06:03:49Z   # the committed chart
+    python3 scripts/commit_rate.py 2b298d0 --until 2026-12-15T04:59:59Z   # the committed chart
 
 The committed chart is a fixed snapshot of the first day of work and the
 night after it (a test of what got done while the owner was asleep), made
-with --until set to the last commit of that night. It is not redrawn with
+with --until set to the end of the owner's day. It is not redrawn with
 new commits.
 
 Writes docs/commits-per-hour.svg and docs/commits-per-hour.csv. Optional
@@ -108,8 +108,13 @@ def main():
             continue
         x0, x1 = x(i0), x(i1)
         o.append(f'<rect x="{x0:.1f}" y="{T}" width="{x1 - x0:.1f}" height="{ph}" fill="{BAND}"/>')
-        o.append(f'<text x="{(x0 + x1) / 2:.1f}" y="{T + 14}" font-size="12" text-anchor="middle" '
-                 f'fill="{INK2}">{m.get("label", "")}</text>')
+        label = m.get("label", "")
+        if len(label) * 6.5 + 8 < x1 - x0:
+            lx, anchor = (x0 + x1) / 2, "middle"
+        else:                                    # narrow band: end the label at its right edge
+            lx, anchor = x1 - 4, "end"
+        o.append(f'<text x="{lx:.1f}" y="{T + 14}" font-size="12" text-anchor="{anchor}" '
+                 f'fill="{INK2}">{label}</text>')
 
     for v in range(0, ymax + 1, step):
         o.append(f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{GRID}" stroke-width="1"/>')
