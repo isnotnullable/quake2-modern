@@ -183,7 +183,9 @@ Two options in the Video menu, both off by default:
   the true-colour look on, walls near the camera at 2x and model skins at 4x.
 * **menu and HUD art** (`r_upscaled_pics 1`): menus, HUD and console art in
   every renderer (software: true colour). Lettering is drawn from the
-  original, smoothly scaled, so it is never misspelt or smeared. On wide
+  original, smoothly scaled, so it is never misspelt or smeared; the console
+  and menu font is the original's glyphs with sharp, smooth outlines. Signs
+  and other lettering on walls and skins keep the original's letters too. On wide
   screens the console background is a 16:9 version instead of a stretched one.
 
 The files are made on your own PC from your own pak files with Real-ESRGAN

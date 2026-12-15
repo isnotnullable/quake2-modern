@@ -417,14 +417,23 @@ high-contrast pixels come from the smoothly scaled original, and they get
 no grain, which would speckle the letters.  '*' matches any run of
 characters (directories too).  Names have no extension.
 */
-static const char *text_textures[] =
+/*
+Signs that are mostly lettering, some of it embossed or dim (base1's
+"INSTALLATION" came out misspelt from the AI even after the mix): these
+are the original, smoothly scaled, with no AI at all.
+*/
+static const char *text_signs[] =
 {
-	// signs and exits
 	"textures/*/exit1", "textures/e1u1/kcsign4", "textures/e1u1/basemap",
 	"textures/e1u1/endsign*", "textures/e1u2/endsign1_*",
 	"textures/e1u3/jsign*", "textures/e1u3/exitsin*", "textures/e1u3/sign3_*", "textures/e1u3/location",
 	"textures/e2u2/sign1_*", "textures/e3u3/labsign*", "textures/e3u2/lsign1_*", "textures/e3u3/sign1",
 	"textures/e3u3/sign2", "textures/test/num_*",
+	NULL
+};
+
+static const char *text_textures[] =
+{
 	// panels with labels
 	"textures/*/alarm?", "textures/*/+?cgrate1_*", "textures/*/+?cgrate2_*", "textures/*/+?cgrate3_*",
 	"textures/*/comp3_*", "textures/*/comp5_*", "textures/*/+?comp10_*", "textures/*/rcomp1_4",
@@ -503,10 +512,10 @@ static int KeepOriginal (const char *name)
 	return InList (keep_original, name);
 }
 
-// "textures/e1u1/exit1.wal" -> true if it is in text_textures
+// "textures/e1u1/exit1.wal" -> 2 if it is in text_signs, 1 if in text_textures
 static int TextTexture (const char *name)
 {
-	return InList (text_textures, name);
+	return InList (text_signs, name) ? 2 : InList (text_textures, name);
 }
 
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
@@ -1008,6 +1017,47 @@ scaled (Smooth4x) is used, blended over a pixel.  The result's glyphs are
 the original's.  Alpha always comes from Smooth4x, which smooths the
 cut-out's stair steps.  Returns the share of pixels taken from Smooth4x.
 */
+/*
+The console and menu font (pics/conchars) is 8x8 pixel glyphs, which every
+mix with the AI left smeared or rounded, and smooth scaling alone left soft.
+Instead each glyph is scaled on its own (no bleeding in from its
+neighbours in the sheet) and its edge is sharpened back: the smoothly
+scaled coverage goes through a steep curve around 50%, so strokes keep the
+original's shapes, with clean anti-aliased outlines and rounded steps
+instead of blocks or blur.  Colours come from the smooth scale.  No AI.
+*/
+#define FONT_CELL		8
+#define FONT_EDGE		0.18	// coverage range of the edge ramp
+
+static void FontOutline (byte *final, const byte *orig, int w, int h)
+{
+	byte	cell[FONT_CELL*FONT_CELL*4];
+	int		cx, cy, x, y, W = w*SCALE;
+
+	for (cy = 0 ; cy + FONT_CELL <= h ; cy += FONT_CELL)
+		for (cx = 0 ; cx + FONT_CELL <= w ; cx += FONT_CELL)
+		{
+			byte	*up;
+
+			for (y = 0 ; y < FONT_CELL ; y++)
+				memcpy (cell + y*FONT_CELL*4, orig + ((cy + y)*w + cx)*4, FONT_CELL*4);
+			up = Smooth4x (cell, FONT_CELL, FONT_CELL);
+			for (y = 0 ; y < FONT_CELL*SCALE ; y++)
+				for (x = 0 ; x < FONT_CELL*SCALE ; x++)
+				{
+					const byte	*s = up + (y*FONT_CELL*SCALE + x)*4;
+					byte		*d = final + ((cy*SCALE + y)*W + cx*SCALE + x)*4;
+					double		t = (s[3] / 255.0 - 0.5) / FONT_EDGE + 0.5;
+
+					t = t < 0 ? 0 : t > 1 ? 1 : t;
+					t = t*t*(3 - 2*t);
+					memcpy (d, s, 3);
+					d[3] = (byte)(t * 255 + 0.5);
+				}
+			free (up);
+		}
+}
+
 static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
 {
 	byte	*s4 = Smooth4x (orig, w, h);
@@ -1554,8 +1604,25 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
 
-		texttex = (k == K_WALL || k == K_SKIN) && TextTexture (name);
-		if (k == K_PIC || texttex)
+		texttex = (k == K_WALL || k == K_SKIN) ? TextTexture (name) : 0;
+		if (k == K_PIC && !strcmp (name, "pics/conchars.pcx"))
+		{
+			FontOutline (final, orig, w, h);
+			printf ("%s: original glyphs with sharpened outlines (font)\n", name);
+		}
+		else if (texttex == 2)
+		{
+			byte	*s4 = Smooth4x (orig, w, h);
+
+			for (y = 0 ; y < h*SCALE ; y++)
+				for (x = 0 ; x < w*SCALE ; x++)
+				{
+					memcpy (final + (y*w*SCALE + x)*4, s4 + (y*w*SCALE + x)*4, 3);
+				}
+			free (s4);
+			printf ("%s: original, smoothly scaled (sign)\n", name);
+		}
+		else if (k == K_PIC || texttex)
 		{
 			int		textpic = texttex || TextPic (name);
 			double	share = HybridPic (final, orig, w, h, textpic);
