@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x; menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -894,8 +894,9 @@ re-created after `vid_restart`.
 
 ## AI-upscaled textures
 
-Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default; the software renderer has the first:
+Two options in the video menu, both off ("original") by default. OpenGL and
+Vulkan have both; the software renderer has both in true colour
+(`sw_texfilter 1`):
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites. In the software renderer, with the texture filter (true
@@ -968,6 +969,19 @@ demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
 AVX2): about 50 fps off, the same as `main` and the same picture, and about
 30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
 the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
+
+Menu and HUD art in the software renderer (`r_upscaled_pics 1`, true colour
+only, [PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)): every
+scaled pic (menu, HUD, the console font and background) is drawn from its
+upscaled file into the true-colour plane. A 4x file shrunk to the screen (the
+8-pixel font at 3x on 1440p) is area-averaged, so no texel row is skipped and
+thin strokes stay whole; a magnified one is bilinear. Both are weighted by
+alpha and blended over what is under them. The 8-bit index stays the plain
+blit's, and composing gives these pixels gamma only, so the HUD gets no damage
+or powerup tint, as in 8-bit. The 16:9 console background
+(`conback_wide.png`) isn't used yet: the software renderer stretches the
+original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
+unchanged (`timedemo demo1` identical to `main`).
 
 ### Examples
 
@@ -1072,7 +1086,7 @@ All are saved to `config.cfg` unless noted.
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
 | `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls at 2x, model skins at 4x |
-| `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
+| `r_upscaled_pics` | 0 | 1 = AI-upscaled menu, HUD and console pics (software: with `sw_texfilter 1`) |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
 | `vk_validation` | 0 | Vulkan: Khronos validation layer, needs the Vulkan SDK (not saved) |
@@ -1186,6 +1200,8 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
+| PR #67 | software: AI menu, HUD and console art in true colour |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1208,7 +1224,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
+  Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
+  in true colour, shrunk files area-averaged so thin font strokes stay whole.
+  - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
+  - `06cbbb1` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #67 ready to merge
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
   Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
   true colour, true colour + AI textures) replaces the first chart of the
   performance section. For it: a 64-bit Windows build works (id's pointer
@@ -1217,7 +1240,8 @@ they were re-authored in UTC with the same content.)
   - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
   - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
   - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
-  - `pending` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
 
 - **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
