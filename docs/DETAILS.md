@@ -189,8 +189,8 @@ Options > cinematics (`cin_mode`) picks which version plays:
   soften the 14 fps judder (`cin_blend`).
 * **HD remaster** (1): the 2023 remaster's 1080p videos, played straight from
   your own Steam install (or `cin_hdpath`), nothing copied.
-* **AI upscaled** (2): 1280x960 at 28 fps, made from the original videos
-  only, on your own PC.
+* **AI upscaled** (2): 28 fps at your desktop resolution (or any size you
+  pick), made from the original videos only, on your own PC.
 
 When the chosen version is missing, the classic video plays.
 
