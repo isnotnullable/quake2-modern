@@ -72,6 +72,7 @@ static menulist_s  		s_texfilter_box;
 static menulist_s  		s_paletted_texture_box;
 static menulist_s  		s_finish_box;
 static menulist_s  		s_upscaled_box;
+static menulist_s  		s_upscaled_sw_box;	// the same cvar on the software page
 static menulist_s  		s_upscaled_pics_box;
 static menuaction_s		s_cancel_action[2];
 static menuaction_s		s_defaults_action[2];
@@ -165,7 +166,7 @@ static void ApplyChanges( void *unused )
 	Cvar_SetValue( "vid_fullscreen", s_fs_box[s_current_menu_index].curvalue );
 	Cvar_SetValue( "gl_ext_palettedtexture", s_paletted_texture_box.curvalue );
 	Cvar_SetValue( "gl_finish", s_finish_box.curvalue );
-	Cvar_SetValue( "r_upscaled", s_upscaled_box.curvalue );
+	Cvar_SetValue( "r_upscaled", s_current_menu_index == SOFTWARE_MENU ? s_upscaled_sw_box.curvalue : s_upscaled_box.curvalue );
 	Cvar_SetValue( "r_upscaled_pics", s_upscaled_pics_box.curvalue );
 	Cvar_SetValue( "sw_mode", MenuToMode( s_mode_list[SOFTWARE_MENU].curvalue ) );
 	Cvar_SetValue( "gl_mode", MenuToMode( s_mode_list[OPENGL_MENU].curvalue ) );
@@ -416,13 +417,13 @@ void VID_MenuInit( void )
 		s_defaults_action[i].generic.type = MTYPE_ACTION;
 		s_defaults_action[i].generic.name = "reset to defaults";
 		s_defaults_action[i].generic.x    = 0;
-		s_defaults_action[i].generic.y    = i == OPENGL_MENU ? 110 : 90;
+		s_defaults_action[i].generic.y    = i == OPENGL_MENU ? 110 : 100;
 		s_defaults_action[i].generic.callback = ResetDefaults;
 
 		s_cancel_action[i].generic.type = MTYPE_ACTION;
 		s_cancel_action[i].generic.name = "cancel";
 		s_cancel_action[i].generic.x    = 0;
-		s_cancel_action[i].generic.y    = i == OPENGL_MENU ? 120 : 100;
+		s_cancel_action[i].generic.y    = i == OPENGL_MENU ? 120 : 110;
 		s_cancel_action[i].generic.callback = CancelChanges;
 	}
 
@@ -470,6 +471,14 @@ void VID_MenuInit( void )
 	s_upscaled_box.itemnames = upscaled_names;
 	s_upscaled_box.curvalue = r_upscaled->value ? 1 : 0;
 
+	// software: world textures and skins at 2x, in true colour (texture filter on)
+	s_upscaled_sw_box.generic.type = MTYPE_SPINCONTROL;
+	s_upscaled_sw_box.generic.x	= 0;
+	s_upscaled_sw_box.generic.y	= 80;
+	s_upscaled_sw_box.generic.name	= "world graphics";
+	s_upscaled_sw_box.itemnames = upscaled_names;
+	s_upscaled_sw_box.curvalue = r_upscaled->value ? 1 : 0;
+
 	s_upscaled_pics_box.generic.type = MTYPE_SPINCONTROL;
 	s_upscaled_pics_box.generic.x	= 0;
 	s_upscaled_pics_box.generic.y	= 100;
@@ -484,6 +493,7 @@ void VID_MenuInit( void )
 	Menu_AddItem( &s_software_menu, ( void * ) &s_fs_box[SOFTWARE_MENU] );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_stipple_box );
 	Menu_AddItem( &s_software_menu, ( void * ) &s_texfilter_box );
+	Menu_AddItem( &s_software_menu, ( void * ) &s_upscaled_sw_box );
 
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_ref_list[OPENGL_MENU] );
 	Menu_AddItem( &s_opengl_menu, ( void * ) &s_mode_list[OPENGL_MENU] );

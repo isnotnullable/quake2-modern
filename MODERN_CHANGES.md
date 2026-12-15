@@ -92,7 +92,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
+| AI-upscaled textures in the software renderer | open pull request | Walls near the camera and model skins at 2x in true colour; checked in the cloud (pixel-identical off) and on the owner's PC |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -893,8 +893,17 @@ coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. Vulkan builds the OpenGL renderer's image code
 (`gl_image.c`) and so gets the same options. The loader
-(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared so the software
-renderer can use the same files; it doesn't yet.
+(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared with the software
+renderer, which uses the same files in true colour (`sw_texfilter 1`): a wall's
+nearest mip gets a surface-cache plane at twice the texel resolution (colour
+from the upscaled texture area-averaged to 2x, light interpolated at the finer
+step, fullbright texels still decided by the 8-bit texel underneath), unless
+that plane would pass 1 MB; farther mips, water, translucent surfaces, sprites
+and skies stay original. Model skins are sampled from a 2x copy in the opaque
+and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
+and everything with `r_upscaled 0` draw exactly as before. The surface cache
+is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
+it on or off rebuilds the cache, with no renderer restart.
 
 ## Sound
 
@@ -974,7 +983,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
-| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls and model skins at 2x |
 | `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |

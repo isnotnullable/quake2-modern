@@ -1147,7 +1147,10 @@ void D_SolidSurf (surf_t *s)
 		p.cache = pcurrentcache;
 		p.spans = s->spans;
 		if (r_tc_frame && pcurrentcache->tcoffset)
+		{
 			p.mode = SPAN_TC;
+			p.tcshift = pcurrentcache->tcshift;
+		}
 		else if (sw_texfilter->value == 2)
 			p.mode = SPAN_DITHER;
 		else

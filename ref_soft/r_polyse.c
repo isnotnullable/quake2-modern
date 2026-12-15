@@ -1180,6 +1180,7 @@ typedef struct
 	int				irmode;
 	const byte		*skin8;
 	const unsigned	*skin32;
+	const unsigned	*skinup;	// r_upscaled: skin32 at 2x, sampled in its place, or NULL
 	int				first;		// index of its first span package
 	int				row0;		// screen row of the first package
 	int				rows;		// number of packages
@@ -1193,23 +1194,53 @@ static int				num_aliasjobs, max_aliasjobs;
 static spanpackage_t	*aliaspkgs;
 static int				num_aliaspkgs, max_aliaspkgs;
 
-/* R_AliasTCColor with the queued state in place of the globals */
-static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex, int lsfrac, int ltfrac, int llight)
+/*
+TC_SkinTaps: the four texels and the fractions for a bilinear skin sample
+at texel i0 plus (fx, fy)/256, in the 2x skin when there is one.  Its texel
+K sits at 8-bit position K/2 - 1/4, so the 2x picture lines up with the
+8-bit one (which puts texel k at k and blends toward k+1).
+*/
+static void TC_SkinTaps (const aliasspanstate_t *st, int i0, int *fx, int *fy, int idx[4])
 {
-	const unsigned	*skin32 = st->skin32;
-	const int		skinwidth = st->skinwidth;
-	const int		skinlast = st->skinlast;
-	int				i0 = lptex - st->skin8, i1, i2, i3, fac;
-	unsigned		c, r8, g8, b8, alpha;
+	const int	skinwidth = st->skinwidth, skinlast = st->skinlast;
 
 	if ((unsigned)i0 > (unsigned)skinlast)
 		i0 = i0 < 0 ? 0 : skinlast;
-	i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
-	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
-	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+	if (!st->skinup)
 	{
-		const unsigned	t[4] = { skin32[i0], skin32[i1], skin32[i2], skin32[i3] };
-		const int		fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF;
+		idx[0] = i0;
+		idx[1] = i0 + 1 > skinlast ? skinlast : i0 + 1;
+		idx[2] = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+		idx[3] = idx[2] + 1 > skinlast ? skinlast : idx[2] + 1;
+	}
+	else
+	{
+		const int	w2 = skinwidth * 2, h2 = (skinlast + 1) / skinwidth * 2;
+		const int	u = ((i0 % skinwidth) << 9) + (*fx << 1) + 128;
+		const int	v = ((i0 / skinwidth) << 9) + (*fy << 1) + 128;
+		int			x0 = u >> 8, y0 = v >> 8, x1, y1;
+
+		if (x0 >= w2) x0 = w2 - 1;
+		if (y0 >= h2) y0 = h2 - 1;
+		x1 = x0 + 1 < w2 ? x0 + 1 : x0;
+		y1 = y0 + 1 < h2 ? y0 + 1 : y0;
+		*fx = u & 0xFF;
+		*fy = v & 0xFF;
+		idx[0] = y0*w2 + x0;	idx[1] = y0*w2 + x1;
+		idx[2] = y1*w2 + x0;	idx[3] = y1*w2 + x1;
+	}
+}
+
+/* R_AliasTCColor with the queued state in place of the globals */
+static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex, int lsfrac, int ltfrac, int llight)
+{
+	const unsigned	*skin32 = st->skinup ? st->skinup : st->skin32;
+	int				idx[4], fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF, fac;
+	unsigned		c, r8, g8, b8, alpha;
+
+	TC_SkinTaps (st, lptex - st->skin8, &fx, &fy, idx);
+	{
+		const unsigned	t[4] = { skin32[idx[0]], skin32[idx[1]], skin32[idx[2]], skin32[idx[3]] };
 		const int		w[4] = { (256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy };
 		unsigned		r = 0, g = 0, b = 0, sum = 0;
 		int				k;
@@ -1255,8 +1286,8 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 	const int	sstepxfrac = st->sstepxfrac, tstepxfrac = st->tstepxfrac;
 	const int	skinwidth = st->skinwidth;
 	const unsigned	*skin32 = st->skin32;
+	const unsigned	*skintc = st->skinup ? st->skinup : skin32;
 	const byte		*skin8 = st->skin8;
-	const int		skinlast = st->skinlast;
 	const unsigned	tag = tc_tag << 24;
 	int			d_aspancount = st->aspancount, errorterm = st->errorterm;
 	const int	erroradjustup = st->erroradjustup, erroradjustdown = st->erroradjustdown;
@@ -1342,19 +1373,13 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 
 					if (skin32)
 					{
-						int			i0 = lptex - skin8, i1, i2, i3, fx, fy, fac;
+						int			idx[4], fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF, fac;
 						int			ofs = lpdest - (byte *)d_viewbuffer;
 						unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g, r8, g8, b8;
 
-						if ((unsigned)i0 > (unsigned)skinlast)
-							i0 = i0 < 0 ? 0 : skinlast;
-						i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
-						i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
-						i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
-						fx = (lsfrac >> 8) & 0xFF;
-						fy = (ltfrac >> 8) & 0xFF;
-						c00 = skin32[i0];	c01 = skin32[i1];
-						c10 = skin32[i2];	c11 = skin32[i3];
+						TC_SkinTaps (st, lptex - skin8, &fx, &fy, idx);
+						c00 = skintc[idx[0]];	c01 = skintc[idx[1]];
+						c10 = skintc[idx[2]];	c11 = skintc[idx[3]];
 						rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
 						g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
 						rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
@@ -1448,6 +1473,7 @@ static void R_AliasQueueSpans (spanpackage_t *pspanpackage, int blend)
 	st.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
 	st.skin8 = (const byte *)r_affinetridesc.pskin;
 	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
+	st.skinup = st.skin32 ? r_aliasskinup : NULL;
 	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
 	st.tint[0] = r_aliastint[0];
 	st.tint[1] = r_aliastint[1];
