@@ -939,6 +939,9 @@ What it changes:
   per-normal shadedots, capped at 1 as GL clamps vertex colours, on OpenGL's
   intensity-2 skins; demo1 then 2.61
   ([PR #74](https://github.com/isnotnullable/quake2-modern/pull/74)).
+  Every filter, light and blend step rounds to nearest as GPUs do instead
+  of truncating, which had made the picture 1 to 1.5 levels darker; demo1
+  then 1.79 ([PR #77](https://github.com/isnotnullable/quake2-modern/pull/77)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1821,6 +1824,7 @@ nothing more landed until the owner was back.
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
 | PR #74 | software: true-colour models lit as OpenGL lights them |
 | PR #76 | software: macOS arm64 build fixed |
+| PR #77 | software: true colour rounds to nearest, as GPUs do |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1844,12 +1848,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #76
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
+  Pixel-identical renderers, step 3: true colour rounds to nearest in
+  every filter, light and blend step; software against OpenGL on demo1
+  2.61 -> 1.79 of 255.
+  - `e54db95` isnotnullable (Opus 5.5): ref_soft: true colour rounds to nearest, as GPUs filter and blend
+  - `c7cb88c` isnotnullable (Opus 5.5): Changelog: PR #77
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #77 ready to merge
+
+- **`4d53cbc`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #76
   Fix: the macOS universal build's arm64 half failed in the software
   renderer (`r_simd_sse41` was declared only for x86, since PR #57).
   - `59621e2` isnotnullable (Opus 5.5): ref_soft: r_simd_sse41 declared outside the x86 block (macOS arm64 build)
   - `dd3c3f3` isnotnullable (Opus 5.5): Changelog: PR #76
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
+  - `9f315bf` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
 
 - **`c218b5a`** · 2026-12-15 22:45 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
