@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Software: translucent water and models on every thread ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40))
+None right now.
 
 ## Plan
 
@@ -950,6 +950,7 @@ they were re-authored in UTC with the same content.)
   every render thread in true colour, not just the main thread; same
   pictures. Found in the first profiling run.
   - `16b219f` isnotnullable (Opus 5.5): Software: draw translucent water and models on every thread
+  - `ab87a63` isnotnullable (Opus 5.5): Docs: first profiling result (PR #40)
 
 - **`16c62c1`** · 2026-12-15 01:02 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
@@ -957,6 +958,7 @@ they were re-authored in UTC with the same content.)
   whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
   - `52b6343` isnotnullable (Opus 5.5): Benchmark: all CPUs from a 32-bit build; timedemo frames under 1 ms
   - `407ad3f` isnotnullable (Opus 5.5): Docs: benchmark core counts and timedemo pacing (PR #38)
+  - `6ad4103` isnotnullable (Opus 5.5): Docs: PR #38 merged
 
 - **`1f691bc`** · 2026-12-15 00:57 · isnotnullable (Opus 5.5) · merge of PR #36
   Benchmark fixes from the first run on Windows: `bench_quit` no longer
