@@ -398,6 +398,8 @@ Called after an ERR_DROP was thrown
 */
 void CL_Drop (void)
 {
+	CL_Bench_Drop ();
+
 	if (cls.state == ca_uninitialized)
 		return;
 	if (cls.state == ca_disconnected)
@@ -629,6 +631,7 @@ void CL_Disconnect (void)
 		if (time > 0)
 			Com_Printf ("%i frames, %3.1f seconds: %3.1f fps\n", cl.timedemo_frames,
 			time/1000.0, cl.timedemo_frames*1000.0 / time);
+		CL_Bench_Done (cl.timedemo_frames, time);
 	}
 
 	VectorClear (cl.refdef.blend);
@@ -1411,6 +1414,7 @@ void CL_InitLocal (void)
 	cls.realtime = Sys_Milliseconds ();
 
 	CL_InitInput ();
+	CL_Bench_Init ();
 
 	adr0 = Cvar_Get( "adr0", "", CVAR_ARCHIVE );
 	adr1 = Cvar_Get( "adr1", "", CVAR_ARCHIVE );
@@ -1563,6 +1567,9 @@ void CL_WriteConfiguration (void)
 	char	path[MAX_QPATH];
 
 	if (cls.state == ca_uninitialized)
+		return;
+	// automated test and benchmark runs leave the player's settings alone
+	if (Cvar_VariableValue ("test_background"))
 		return;
 
 	Com_sprintf (path, sizeof(path),"%s/config.cfg",FS_Gamedir());
