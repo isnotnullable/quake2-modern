@@ -32,8 +32,9 @@ README.md, this file and every other .md file for stale text.
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [New and changed cvars](#new-and-changed-cvars)
 17. [Known limitations](#known-limitations)
-18. [History](#history)
-19. [Changelog](#changelog)
+18. [Project activity](#project-activity)
+19. [History](#history)
+20. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -100,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Benchmark: multiplayer demos run as timedemos ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
+None right now.
 
 ## Plan
 
@@ -933,6 +934,18 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
+## Project activity
+
+![Commits per hour on main, UTC](docs/commits-per-hour.svg)
+
+Every commit on `main` since the repository started, counted per hour (UTC);
+hover a bar for its count. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
+example while the owner was away) come from
+[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
+from git history with `python3 scripts/commit_rate.py`, as part of each
+changelog update, so it shows `main` as of the change that last redrew it.
+
 ## History
 
 | build | change |
@@ -995,7 +1008,8 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's).
+the real hash (for a pull request, the merge commit's). The same change runs
+`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1009,9 +1023,21 @@ they were re-authored in UTC with the same content.)
   the client's anti-cheat check no longer resets `timedemo` to 0 during
   demo playback, so the benchmark gets a result for them.
   - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
+  - `4a2d973` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
+  - `pending` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
 
-- **`1b8cc0c`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
+- **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
+  Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
+  CSV in `docs/`), with shaded periods from `docs/commit-markers.json`;
+  redrawn with each changelog update.
+  - `5fe248a` isnotnullable (Opus 5.5): Docs: commits-per-hour chart
+- **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
+  Build fix: the macOS (clang) build failed since PR #31 because
+  `r_mirror.c` called three `r_main.c` functions without prototypes; they
+  are now declared in `r_local.h`. Changelog: PR #45 hash and a missing
+  PR #40 sub-commit.
+  - `4670b85` isnotnullable (Opus 5.5): ref_soft: declare the r_main.c functions r_mirror.c calls
+- **`1b8cc0c`** · 2026-12-15 01:58 · isnotnullable (Opus 5.5) · merge of PR #45
   Documentation stale pass and the first benchmark results: the 2990WX and
   GTX 1080 Ti on demo1 at 2560x1440 (software 73 fps, OpenGL 1,621,
   Vulkan 960), with the fps and per-frame charts. Takes in the docs audit
@@ -1023,7 +1049,7 @@ they were re-authored in UTC with the same content.)
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
   - `abfe760` isnotnullable (Opus 5.5): Merge main into docs-stale-pass; Docs: PR #45 merged
 
-- **`5488b6a`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #44
+- **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
   the OpenGL image code); the texture tool's README and this file said
   OpenGL only.
@@ -1081,6 +1107,7 @@ they were re-authored in UTC with the same content.)
   pictures. Found in the first profiling run.
   - `16b219f` isnotnullable (Opus 5.5): Software: draw translucent water and models on every thread
   - `ab87a63` isnotnullable (Opus 5.5): Docs: first profiling result (PR #40)
+  - `8bb3f9d` isnotnullable (Opus 5.5): Docs: PR #40 merged
 
 - **`16c62c1`** · 2026-12-15 01:02 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
@@ -1118,7 +1145,7 @@ they were re-authored in UTC with the same content.)
   - `d9bdb35` isnotnullable (Opus 5.5): Merge main into bench-mode
   - `6a5e5fb` isnotnullable (Opus 5.5): Docs: PR #33 merged
 
-- **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`96852ee`** · 2026-12-15 00:39 · isnotnullable (Opus 5.5)
   Plan: rail colours, the mod installer and subtitles kept as Modern-only
   (never on in Pure Q2), review flags cleared; uncapped framerate marked
   done. Changelog: PRs #28, #30, #31 hashes and missing sub-commits.

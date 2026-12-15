@@ -650,6 +650,11 @@ void R_Reflect_Frame (void);				// after the main view's R_MarkLeaves
 qboolean R_Reflect_SurfOnPlane (msurface_t *fa);
 qboolean R_Reflect_PointBelow (const vec3_t p);
 
+// r_main.c, also called from r_mirror.c
+void R_MarkLeaves (void);
+void R_EdgeDrawing (void);
+void R_DrawEntitiesOnList (void);
+
 typedef struct
 {
 	int		x, y;			// the next pixel
