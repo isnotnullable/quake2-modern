@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Software renderer: SSE2 and AVX2 true-colour span drawer ([PR #53](https://github.com/isnotnullable/quake2-modern/pull/53))
+None right now.
 
 ## Plan
 
@@ -155,7 +155,9 @@ All rendering work comes first, then the other features.
      (Bulldozer) takes whichever is quicker there. In the cloud (Xeon,
      4 threads, 2560x1440, demo1) AVX2 cut the render time from 17.5 to
      12.9 ms a frame; SSE2 was no faster than C on that 64-bit build.
-     Next: the surface-cache fill, model skins and the frame compose.
+     The frame compose (true colour through the gamma tables) has an
+     AVX2 version too, used with the AVX2 span drawer. Next: the
+     surface-cache fill and model skins.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -1032,10 +1034,13 @@ they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
   Software renderer SIMD pass, first part: the true-colour world span
-  drawer in SSE2 and AVX2, bit-identical to C; `sw_simd` picks the fastest
-  at start-up by timing each (or forces C, SSE2 or AVX2).
+  drawer in SSE2 and AVX2 and the frame compose in AVX2, bit-identical to
+  C; `sw_simd` picks the fastest at start-up by timing each (or forces C,
+  SSE2 or AVX2).
   - `fbcda4a` isnotnullable (Opus 5.5): ref_soft: SSE2 and AVX2 true-colour span drawer (sw_simd)
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #53 in the changelog
+  - `a091829` isnotnullable (Opus 5.5): Docs: PR #53 in the changelog
+  - `6ab3de7` isnotnullable (Opus 5.5): ref_soft: AVX2 frame compose
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #53 merged
 
 - **`c2d68a4`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
   Software renderer: every model triangle's setup (edge table, gradients,
