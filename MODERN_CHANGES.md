@@ -94,14 +94,14 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); render threads spin between batches instead of sleeping (PR #56, 2990WX timing pending). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #56](https://github.com/isnotnullable/quake2-modern/pull/56): software render threads spin between job batches instead of sleeping (`sw_threadspin`)
 
 ## Plan
 
@@ -171,7 +171,13 @@ All rendering work comes first, then the other features.
      and 703, Vulkan 1,041 and 725. OpenGL on this PC lands at about 950
      or about 1,600 fps on demo1 from one run to the next with the same
      build and settings (NUMA placement or clocks), so its two results in
-     the table differ by that, not by a change. Next:
+     the table differ by that, not by a change.
+   - Thread wake-ups: the threaded work took 6.4 ms of the 9.3 ms render
+     on the 2990WX, spread over about 12 batches a frame. Render threads
+     now spin between batches instead of sleeping (`sw_threadspin`,
+     [PR #56](https://github.com/isnotnullable/quake2-modern/pull/56));
+     the same pixels. The cloud box has only 4 cores, where it makes no
+     measurable difference; the 2990WX timing is next. Next after that:
      SSE2 versions of the surface-cache fill and model skins for Zen+
      and Bulldozer.
 5. **Multiplayer**
@@ -615,22 +621,30 @@ single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 | `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
 | `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
 | `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
+| `sw_threadspin` | 300 | microseconds a render thread keeps spinning for the next batch of work before it sleeps; 0 = sleep at once (not saved) |
 
 The chosen layout is printed to the console (`cpu topology:`,
 `software renderer:`, `main thread:`).
 
 What runs in parallel, each thread taking bands of screen rows: world
-surface spans and z, surface cache texel fills, opaque models (replayed per
-triangle in the original order, so the z-buffer sees the same writes),
-true-colour particles (they don't write z, so each band draws its rows of
-every dot in order), and the present. Still serial: edge sorting, triangle
-setup, 8-bit particles, translucent surfaces, the 2D interface (whose scaled
+surface spans and z, the sky, translucent surfaces, surface cache texel
+fills, opaque model triangle setup and drawing (replayed per triangle in
+the original order, so the z-buffer sees the same writes), true-colour
+particles (they don't write z, so each band draws its rows of every dot in
+order), and the present. Still serial: edge sorting, 8-bit particles, the
+2D interface (whose scaled
 blits copy repeated rows instead of redrawing them). The topology comes from GetSystemCpuSetInformation
 (cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
 from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 -1` times the top-ranked physical cores once (about 0.1 s) and pins the main
 thread (game, client, sound and its share of drawing) to the fastest; on the
 2990WX that gained about 4%.
+
+A frame hands the threads about a dozen batches of work with short serial
+gaps between them. Render threads spin for up to `sw_threadspin`
+microseconds after a batch before sleeping, so the next batch doesn't pay
+for waking 31 threads; the main thread wakes only those asleep, each on its
+own semaphore.
 
 ### Profiler (sw_profile)
 
@@ -933,6 +947,7 @@ All are saved to `config.cfg` unless noted.
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
+| `sw_threadspin` | 300 | software: microseconds render threads spin between batches before sleeping; 0 = sleep at once |
 | `sw_profile_auto` | 0 | software: N-second profile when a map starts (not saved) |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
@@ -1054,12 +1069,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #55
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #56
+  Software render threads spin between job batches for up to
+  `sw_threadspin` microseconds instead of sleeping, so the dozen batches
+  a frame don't each pay for waking every thread. Pixels unchanged.
+  - `c27ae5d` isnotnullable (Opus 5.5): ref_soft: render threads spin between job batches (sw_threadspin)
+  - `pending` isnotnullable (Opus 5.5): Docs: sw_threadspin; PR #55 merged
+
+- **`f0a808f`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #55
   2990WX benchmark results for build 5418ac2, with the 32-player stress
   demo: software 89.4 fps (demo1) and 83.8 (stress). OpenGL's run-to-run
   variance on that PC noted. The fps chart's rows lead with demo and build.
   - `3f6c1f0` isnotnullable (Opus 5.5): Benchmark: 2990WX results with the stress demo (build 5418ac2)
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #55 merged
+  - `966c375` isnotnullable (Opus 5.5): Docs: PR #55 merged
 
 - **`2b298d0`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
   Software renderer SIMD pass, part 2: the true-colour surface-cache fill
