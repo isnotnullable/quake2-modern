@@ -935,6 +935,10 @@ What it changes:
   8-bit renderer. On the renderer test suite's demo1 (1280x720, every frame),
   software against OpenGL went from 7.03 to 3.04 of 255 on average
   ([PR #72](https://github.com/isnotnullable/quake2-modern/pull/72)).
+  Models too, as `gl_mesh.c` lights them: OpenGL's shadelight and its
+  per-normal shadedots, capped at 1 as GL clamps vertex colours, on OpenGL's
+  intensity-2 skins; demo1 then 2.61
+  ([PR #74](https://github.com/isnotnullable/quake2-modern/pull/74)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1621,7 +1625,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_lightcurve` | 1 | software true colour: 1 = walls lit with OpenGL's maths (`gl_modulate`, intensity 2); 0 = the colormap's brighter curve |
+| `sw_lightcurve` | 1 | software true colour: 1 = walls and models lit with OpenGL's maths (`gl_modulate`, shadedots, intensity 2); 0 = the colormap's brighter curve |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
@@ -1784,10 +1788,11 @@ nothing more landed until the owner was back.
 | PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
 | PR #65 | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
 | PR #67 | software: AI menu, HUD and console art in true colour |
+| PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
 | PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 | PR #70 | docs: known limitations for the 64-bit build and bridged mods |
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
-| PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
+| PR #74 | software: true-colour models lit as OpenGL lights them |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1810,7 +1815,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #68
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #74
+  Pixel-identical renderers, step 2: true-colour models lit as OpenGL
+  lights them; software against OpenGL on demo1 3.04 -> 2.61 of 255.
+  - `0f35425` isnotnullable (Opus 5.5): ref_soft: true-colour models lit as OpenGL lights them (sw_lightcurve 1)
+  - `d4f7766` isnotnullable (Opus 5.5): Docs: models lit as OpenGL
+  - `e74f7b0` isnotnullable (Opus 5.5): Changelog: PR #74 ready to merge
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #68) into soft-gl-models
+
+- **`9e9a545`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #68
   Hosting without port forwarding: a game for more than one player asks the
   router to forward its UDP port (UPnP IGD, then NAT-PMP), renews the lease
   and removes it on shutdown, and says in plain words where others can join
@@ -1827,8 +1840,6 @@ they were re-authored in UTC with the same content.)
   - `3f38608` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the hosting branch; router port row kept on the new start-server page
   - `38a8ee2` isnotnullable (Opus 5.5): Merge main (PRs #48, #71, #72) into the hosting branch
 
-- **`e60fc72`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #49
-
 - **`b3ef7a7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
   upscale-cinematics: any output size, desktop resolution by default.
   `upscale.ps1 -Resolution desktop|WxH [-Stretch]` (Linux `RES`, `STRETCH`):
@@ -1839,8 +1850,6 @@ they were re-authored in UTC with the same content.)
   - `4d68658` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the cinematics resolution branch
   - `1009d55` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
   - `20d64cb` isnotnullable (Opus 5.5): Merge main (PR #48) into the cinematics resolution branch
-
-- **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
 
 - **`db3ddbb`** · 2026-12-15 20:20 · isnotnullable (Opus 5.5) · merge of PR #48
   Discord integration as the GPL-safe stand-in for Steam friends: the plan

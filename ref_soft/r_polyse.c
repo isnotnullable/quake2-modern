@@ -870,7 +870,7 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
 		alpha = sum > 255 ? 255 : sum;
 	}
-	if (tc_fullbright[*lptex])
+	if (tc_wallfb[*lptex])
 	{
 		r8 = (c >> 16) & 0xFF;
 		g8 = (c >> 8) & 0xFF;
@@ -879,9 +879,9 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 	else
 	{
 		fac = tc_fac[(llight >> 4) & 1023];
-		r8 = (((c >> 16) & 0xFF) * ((fac * r_aliastint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-		g8 = (((c >> 8) & 0xFF) * ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
-		b8 = ((c & 0xFF) * ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * r_aliastint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * TC_LCAP ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
 	}
 	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
 }
@@ -1270,7 +1270,7 @@ static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex,
 		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
 		alpha = sum > 255 ? 255 : sum;
 	}
-	if (tc_fullbright[*lptex])
+	if (tc_wallfb[*lptex])
 	{
 		r8 = (c >> 16) & 0xFF;
 		g8 = (c >> 8) & 0xFF;
@@ -1279,9 +1279,9 @@ static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex,
 	else
 	{
 		fac = tc_fac[(llight >> 4) & 1023];
-		r8 = (((c >> 16) & 0xFF) * ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-		g8 = (((c >> 8) & 0xFF) * ((fac * st->tint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
-		b8 = ((c & 0xFF) * ((fac * st->tint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * st->tint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
 	}
 	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
 }
@@ -1398,7 +1398,7 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 						rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
 						g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
 
-						if (tc_fullbright[*lptex])
+						if (tc_wallfb[*lptex])
 						{
 							r8 = rb >> 16;
 							g8 = g >> 8;
@@ -1407,9 +1407,9 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 						else
 						{
 							fac = tc_fac[(llight >> 4) & 1023];
-							r8 = ((rb >> 16) * ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-							g8 = ((g >> 8) * ((fac * st->tint[1]) >> 8)) >> 8;		if (g8 > 255) g8 = 255;
-							b8 = ((rb & 0xFF) * ((fac * st->tint[2]) >> 8)) >> 8;	if (b8 > 255) b8 = 255;
+							r8 = ((rb >> 16) * TC_LCAP ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+							g8 = ((g >> 8) * TC_LCAP ((fac * st->tint[1]) >> 8)) >> 8;		if (g8 > 255) g8 = 255;
+							b8 = ((rb & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8)) >> 8;	if (b8 > 255) b8 = 255;
 						}
 
 						tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;

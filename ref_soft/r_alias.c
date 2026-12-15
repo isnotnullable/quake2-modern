@@ -57,6 +57,14 @@ static vec3_t	s_alias_forward, s_alias_right, s_alias_up;
 
 #define NUMVERTEXNORMALS	162
 
+// OpenGL's shading dots (gl_mesh.c): a vertex normal's light for each of 16
+// yaw steps, for models lit as OpenGL lights them (sw_lightcurve 1)
+#define SHADEDOT_QUANT 16
+static float	r_avertexnormal_dots[SHADEDOT_QUANT][256] =
+#include "../ref_gl/anormtab.h"
+;
+static float	*r_alias_shadedots = r_avertexnormal_dots[0];
+
 float	r_avertexnormals[NUMVERTEXNORMALS][3] = {
 #include "anorms.h"
 };
@@ -792,6 +800,15 @@ void R_AliasTransformFinalVerts( int numpoints, finalvert_t *fv, dtrivertx_t *ol
 		}
 
 		fv->l = temp;
+		if (r_alias_gllight)
+		{
+			// OpenGL: the shadedot of the frame's normal, times shadelight
+			// (r_aliastint) when the span is drawn
+			int k = (int)(r_alias_shadedots[newv->lightnormalindex] * 512 + 0.5f);
+			if (k > 1023)
+				k = 1023;
+			fv->l = k << 4;
+		}
 
 		if ( fv->xyz[2] < ALIAS_Z_CLIP_PLANE )
 		{
@@ -960,6 +977,53 @@ void R_AliasSetupLighting (void)
 			if (light[i] < min)
 				light[i] = min;
 		}
+	}
+
+	// true colour, sw_lightcurve 1: OpenGL's shadelight and shadedots
+	// (gl_mesh.c R_DrawAliasModel); shells keep their own blend
+	r_alias_gllight = 0;
+	if (r_tc_frame && sw_lightcurve->value
+		&& !(currententity->flags & (RF_SHELL_RED | RF_SHELL_GREEN | RF_SHELL_BLUE | RF_SHELL_DOUBLE | RF_SHELL_HALF_DAM)))
+	{
+		extern vec3_t	r_lightpoint_gl;
+		float			sl[3];
+
+		if (currententity->flags & RF_FULLBRIGHT)
+			sl[0] = sl[1] = sl[2] = 1.0;
+		else
+			VectorCopy (r_lightpoint_gl, sl);
+		if (currententity->flags & RF_MINLIGHT)
+		{
+			for (i=0 ; i<3 ; i++)
+				if (sl[i] > 0.1)
+					break;
+			if (i == 3)
+				sl[0] = sl[1] = sl[2] = 0.1;
+		}
+		if (currententity->flags & RF_GLOW)
+		{
+			float	scale = 0.1 * sin(r_newrefdef.time*7), min;
+			for (i=0 ; i<3 ; i++)
+			{
+				min = sl[i] * 0.8;
+				sl[i] += scale;
+				if (sl[i] < min)
+					sl[i] = min;
+			}
+		}
+		if ((r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE))
+		{
+			sl[0] = 1.0;
+			sl[1] = sl[2] = 0.0;
+		}
+		for (i=0 ; i<3 ; i++)
+		{
+			r_aliastint[i] = (int)(sl[i] * 256);
+			if (r_aliastint[i] < 0)
+				r_aliastint[i] = 0;
+		}
+		r_alias_shadedots = r_avertexnormal_dots[((int)(currententity->angles[1] * (SHADEDOT_QUANT / 360.0))) & (SHADEDOT_QUANT - 1)];
+		r_alias_gllight = 1;
 	}
 
 	j = (light[0] + light[1] + light[2])*0.3333*255;
