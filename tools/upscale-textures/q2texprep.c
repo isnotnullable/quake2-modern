@@ -658,15 +658,19 @@ static int SkinCoverage (const char *skinname, byte *mask, int w, int h)
 // paints the gutter of a skin with its islands' edge colours
 static int PadSkinIslands (const char *name, byte *rgba, int w, int h)
 {
-	byte	*mask = malloc (w * h);
+	byte	*mask;
 	int		i, used = 0;
 
+	if (w <= 0 || h <= 0)
+		return 0;
+	mask = malloc ((size_t)w * h);
 	if (SkinCoverage (name, mask, w, h))
 		for (i = 0 ; i < w*h ; i++)
 			used += mask[i];
 	// nothing found, or the whole skin is used: leave it as it is
 	if (!used || used > w*h * 97 / 100)
 	{
+		printf ("%s: %s, not padded\n", name, used ? "UV islands cover all of it" : "no model uses it");
 		free (mask);
 		return 0;
 	}
@@ -757,10 +761,10 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 		for (x = 0 ; x < w*h ; x++)
 			if (rgba[x*4+3] != 255)
 				hasalpha = 1;
-		if (hasalpha)
-			BleedColours (rgba, w, h);
-		else if (kind == K_SKIN && PadSkinIslands (entries[i].name, rgba, w, h))
+		if (kind == K_SKIN && PadSkinIslands (entries[i].name, rgba, w, h))
 			padskins++;
+		else if (hasalpha)
+			BleedColours (rgba, w, h);
 
 		// border: wrapped for tiling wall textures, clamped for the rest
 		pad = kind == K_WALL ? WALL_PAD : EDGE_PAD;
@@ -1131,8 +1135,9 @@ Bringing the original's own pixels back would only be blocky at 4x, so
 instead finish synthesises new grain at the full resolution and adds it
 where the original had grain and the result lost it:
 
-* amplitude: the original's local grain (luma minus its 3x3 average, RMS
-  over 3x3) times GRAIN_STRENGTH, less what the result still has at that
+* amplitude: the original's local grain (luma minus its 3x3 median; the
+  median of its size over 5x5, so drawn lines and edges don't count) times
+  GRAIN_STRENGTH, less what the result still has at that
   spot, so already-detailed areas get nothing and flat paint stays flat;
 * texture: noise at the upscaled resolution, softened by a [1 2 1] blur to
   a fine, 2-3 pixel grit, the same every run (seeded from the name) and
@@ -1158,7 +1163,7 @@ static float LumaF (const byte *p)
 }
 
 // returns the mean added amplitude, in luma levels
-static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, const char *name)
+static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, const char *name, const byte *used)
 {
 	int		W = w*SCALE, H = h*SCALE, x, y, i, j, c;
 	float	*lo = malloc (w * h * sizeof(float)), *amp = malloc (w * h * sizeof(float));
@@ -1174,25 +1179,42 @@ static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, c
 	for (y = 0 ; y < h ; y++)
 		for (x = 0 ; x < w ; x++)
 		{
-			float	m = 0;
+			float	win[9], t;
+			int		n = 0, a, b;
 
+			// minus the 3x3 median: a line or edge stays out of its
+			// neighbours' residual, only the line's own pixels have one
 			for (j = -1 ; j <= 1 ; j++)
 				for (i = -1 ; i <= 1 ; i++)
-					m += lo[WX(y+j, h)*w + WX(x+i, w)];
-			amp[y*w + x] = lo[y*w + x] - m / 9;
+					win[n++] = lo[WX(y+j, h)*w + WX(x+i, w)];
+			for (a = 1 ; a < n ; a++)
+				for (b = a ; b > 0 && win[b-1] > win[b] ; b--)
+				{
+					t = win[b]; win[b] = win[b-1]; win[b-1] = t;
+				}
+			amp[y*w + x] = lo[y*w + x] - win[4];
 		}
+	/*
+	local grain: the median of |high-pass| over 5x5, scaled to an RMS
+	(x 1.4826).  Edges of markings, letters and panel lines are a minority
+	of any window, so the median ignores them; only grain everywhere in the
+	window counts, and drawn detail gets no noise.
+	*/
 	for (y = 0 ; y < h ; y++)
 		for (x = 0 ; x < w ; x++)
 		{
-			float	e = 0;
+			float	win[25], t;
+			int		n = 0, a, b;
 
-			for (j = -1 ; j <= 1 ; j++)
-				for (i = -1 ; i <= 1 ; i++)
+			for (j = -2 ; j <= 2 ; j++)
+				for (i = -2 ; i <= 2 ; i++)
+					win[n++] = fabsf (amp[WX(y+j, h)*w + WX(x+i, w)]);
+			for (a = 1 ; a < n ; a++)
+				for (b = a ; b > 0 && win[b-1] > win[b] ; b--)
 				{
-					float	v = amp[WX(y+j, h)*w + WX(x+i, w)];
-					e += v * v;
+					t = win[b]; win[b] = win[b-1]; win[b-1] = t;
 				}
-			tmp[y*w + x] = sqrtf (e / 9);
+			tmp[y*w + x] = win[n/2] * 1.4826f;
 		}
 	memcpy (amp, tmp, w * h * sizeof(float));
 
@@ -1219,7 +1241,7 @@ static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, c
 					e += v * v;
 				}
 			e = sqrtf (e / (SCALE*SCALE));
-			t = (float)(amp[y*w + x] * GRAIN_STRENGTH);
+			t = used && !used[y*w + x] ? 0 : (float)(amp[y*w + x] * GRAIN_STRENGTH);
 			tmp[y*w + x] = t > e ? sqrtf (t*t - e*e) : 0;
 		}
 	memcpy (amp, tmp, w * h * sizeof(float));
@@ -1438,7 +1460,20 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 		}
 		if (grain && (k == K_WALL || k == K_SKIN))
 		{
-			grainsum += AddGrain (final, orig, w, h, k == K_WALL, name);
+			byte	*used = NULL;
+
+			// skins: none in the gutter between UV islands
+			if (k == K_SKIN)
+			{
+				used = malloc (w * h);
+				if (!SkinCoverage (name, used, w, h))
+				{
+					free (used);
+					used = NULL;
+				}
+			}
+			grainsum += AddGrain (final, orig, w, h, k == K_WALL, name, used);
+			free (used);
 			grained++;
 		}
 		MakeDirs (path);

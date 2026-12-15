@@ -60,10 +60,12 @@ Real-ESRGAN cleans off speckle and rust even where the contrast check passes, an
 original's own pixels would be blocky at 4x, so it synthesises noise at the full
 resolution (seeded from the texture's name, a [1 2 1]-softened 2-3 pixel grit, wrapped on
 walls) and adds it where the original was grainy and the result isn't: 0.8 x the original's
-local grain, less what the result already has, in proportion to each colour channel.
+local grain (the median size, over 5x5, of its difference from the 3x3 median, so drawn
+lines, markings and edges count as none), less what the result already has, in proportion
+to each colour channel, and on skins only inside the UV islands.
 `--no-grain` (`-NoGrain` in the script) leaves it out. `export` pads model skins: it reads
 the UV triangles of the `.md2` that uses each skin (for player skins, their folder's
-`tris.md2` or `weapon.md2`) and paints the unused gutter with the islands' edge colours, so
+`tris.md2` or `weapon.md2`; it says so when no model uses a skin) and paints the unused gutter with the islands' edge colours, so
 the black gutter doesn't darken the seams. When an image's input changes like this,
 `export` deletes Real-ESRGAN's stale result for it, so delete the skins under `upscaled`
 and re-run to redo them. To apply a newer
