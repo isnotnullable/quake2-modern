@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Water reflection shots in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34))
 
 ## Plan
 
@@ -703,6 +703,13 @@ and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
   18 fps; the mirrored view's world pass is most of it, and its size
   (`r_reflect_scale`) changes little, since the cost is in the BSP walk and
   edge setup rather than in pixels.
+* On the owner's GTX 1080 Ti (build r185, base2's water scene, software
+  with `sw_texfilter 1`) all three show the same reflection; OpenGL and
+  Vulkan are practically identical, software a little sharper:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| ![Software renderer, water reflection](docs/compare/water-reflect-soft.jpg) | ![OpenGL renderer, water reflection](docs/compare/water-reflect-gl.jpg) | ![Vulkan renderer, water reflection](docs/compare/water-reflect-vk.jpg) |
 
 ## Cinematics
 
@@ -931,7 +938,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #34
+  README and the water reflections section show the reflection in all three
+  renderers, from the owner's PC.
+
+- **`e7bc3b7`** · 2026-12-15 00:42 · isnotnullable (Opus 5.5) · merge of PR #33
   Benchmark mode for other machines: a timedemo with `bench_out` writes a
   results file (system, renderers, fps, every frame's time, nothing
   personal); `tools/benchmark` runs every renderer, can open a pull request
@@ -940,6 +951,7 @@ they were re-authored in UTC with the same content.)
   - `7b48b9f` isnotnullable (Opus 5.5): Benchmark mode: results files, charts, optional upload
   - `16b4b26` isnotnullable (Opus 5.5): Docs: benchmark mode; plan
   - `d9bdb35` isnotnullable (Opus 5.5): Merge main into bench-mode
+  - `6a5e5fb` isnotnullable (Opus 5.5): Docs: PR #33 merged
 
 - **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Plan: rail colours, the mod installer and subtitles kept as Modern-only
