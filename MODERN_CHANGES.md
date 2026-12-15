@@ -19,7 +19,7 @@ every feature's settings and the tools; both link here for the full story.
 
 1. [Scope rule](#scope-rule)
 2. [Status](#status): [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
-3. [Plan](#plan): [planned, in order](#planned-in-this-order), [backlog](#backlog-not-soon)
+3. [Plan](#plan): [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
 4. [Building](#building)
 5. [Base version: 3.21](#base-version-321)
 6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
@@ -94,6 +94,7 @@ Ground rules for everything below:
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
 - Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
+- Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 
 ### In progress
 
@@ -103,13 +104,13 @@ Ground rules for everything below:
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
 | First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
+| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48). Next: the owner registers the Discord application, then checks presence, Join and Ask to Join with a second account; its id then becomes `cl_discord_appid`'s default |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48): Discord integration (Rich Presence, Join and Ask to Join) without the SDK
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
@@ -230,7 +231,12 @@ All rendering work comes first, then the other features.
      whose Windows release is an installer `.exe` only (the owner's call).
    - Join friends through invite links.
    - Server browser.
-   - Discord Rich Presence without the proprietary SDK.
+   - Discord Rich Presence, Ask to Join and join from Discord, without any
+     proprietary SDK: the engine speaks Discord's local IPC protocol itself.
+     **Modern only**, opt-in. Detailed plan in
+     [Discord integration](#discord-integration)
+     below; Rich Presence and Join are built, waiting for a test against the
+     real Discord app.
    - Bots (optional, nice to have). Prefer existing Quake 2 bots (for
      example ACE bot, Eraser, Gladiator, 3rd Zigock) over writing new ones,
      offered as optional downloads through the mod installer. Check each
@@ -297,6 +303,149 @@ All rendering work comes first, then the other features.
      available in deathmatch. Lives in the Modern game DLL. Points at the
      nearest exit to a level not yet visited (see [Modern game](#modern-game)).
 9. **macOS build**, tested in CI only.
+
+### Discord integration
+
+Part of plan item 5 (multiplayer), approved by the owner on 2026-12-15.
+**Steps 1 and 2 are built** ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48))
+and tested against a stand-in for the Discord app (`tools/discord-mock`);
+step 0, the check against the real Discord app, waits for the owner to
+register the Discord application. It is the replacement for Steam friends: the engine is
+GPLv2 and can't link Steamworks, and, as checked below, it can't link
+Discord's SDKs either, so it talks to the Discord app the same way those SDKs
+do, over Discord's documented local IPC protocol, in code written for this
+project.
+
+**What players get**
+
+- **Rich Presence** on their Discord profile: what they're doing (main menu,
+  single player, deathmatch or co-op when hosting, multiplayer on someone
+  else's server, a demo or a cinematic), the map's title and file name
+  (`Outer Base (base1)`), skill in single player, players in the server
+  against its maximum, and time played on this map. Text only: no map
+  screenshots or other art from id's game data is uploaded to Discord.
+- **Join from Discord**: in a multiplayer game, friends see a Join button on
+  the player's profile and in chat. Clicking it starts the game if it isn't
+  running (Windows and Linux) and connects to the same server.
+- **Ask to Join**: someone who isn't allowed to join directly sends a
+  request; the player in the game sees it on screen and answers with the
+  `discord_accept` / `discord_decline` commands (bindable; the keys bound to
+  them are named on screen); it times out after 30 seconds.
+- **Invites**: sent from Discord's own app (the "+" button in a chat, "Invite
+  to join"), which works once Rich Presence carries a party and a join
+  secret. There is **no in-game friends list**: reading a user's friends
+  needs Discord's OAuth relationship scope, which Discord grants only to
+  approved apps, or the proprietary Social SDK. This is the one real gap
+  against Steam friends.
+
+**Licence check (December 2026, from Discord's current docs and terms)**
+
+| Option | Licence | Usable here |
+|---|---|---|
+| Discord Social SDK (current) | Proprietary. The [Social SDK Terms](https://support-dev.discord.com/hc/en-us/articles/30225844245271-Discord-Social-SDK-Terms) grant only a revocable licence to ship it "as integrated" in your app, forbid copying, modifying or redistributing it, and assign derivative works to Discord | **No.** Linking it into the GPLv2 engine would ship a GPL work whose parts can't be released under the GPL; the GPL's system-library exception doesn't cover it |
+| Discord Game SDK (legacy) | Proprietary binary; Discord has moved it to [legacy status, no longer maintained](https://support-dev.discord.com/hc/en-us/articles/30125671534359-Migrating-from-the-Legacy-Game-SDK-to-the-Discord-Social-SDK) | **No**, same reason, and unmaintained |
+| [discord-rpc](https://github.com/discord/discord-rpc) | MIT (GPL-compatible), deprecated by Discord in favour of the Game SDK | Legally yes, but it's C++ with a bundled JSON library and unmaintained; not worth the dependency |
+| Our own IPC client, written from [Discord's RPC documentation](https://docs.discord.com/developers/topics/rpc) | GPLv2, this repository | **Yes. The plan.** About 600 lines of C, no third-party code, nothing proprietary linked or shipped |
+
+Talking to the Discord app over its local socket is a protocol, not a
+library, so nothing of Discord's ends up in the binary. The one Discord
+agreement involved is the owner accepting Discord's Developer Terms when
+registering the application (below); that binds the app's owner, not the GPL
+code, and forks can register their own.
+
+**How it works**
+
+- **Transport.** Windows: the named pipe `\\?\pipe\discord-ipc-0` to `-9`.
+  Linux and macOS: the Unix socket `discord-ipc-0` to `-9` in
+  `$XDG_RUNTIME_DIR`, `$TMPDIR`, `$TMP`, `$TEMP` or `/tmp`, plus the Flatpak
+  and Snap paths (`app/com.discordapp.Discord/`, `snap.discord/`) on Linux.
+  Each message is an 8-byte header (opcode and length, little-endian 32-bit)
+  and a JSON body; opcodes are handshake, frame, close, ping and pong.
+- **Handshake.** `{"v":1,"client_id":"<application id>"}`; Discord answers
+  `READY`. Then `SUBSCRIBE` to `ACTIVITY_JOIN`, `ACTIVITY_JOIN_REQUEST`, and
+  `SET_ACTIVITY` whenever the presence changes.
+- **Authorization.** Discord's RPC page says every command needs an OAuth
+  `AUTHORIZE`/`AUTHENTICATE` step and that RPC is limited to approved apps.
+  In practice the Discord app has always accepted `SET_ACTIVITY`, the
+  activity subscriptions and the join replies from an unauthenticated IPC
+  connection: that is what discord-rpc did, and open-source games still build on it
+  (for example a [co-op port's presence and Ask to Join](https://github.com/reaffirmed/goldeneye-coop/pull/6),
+  October 2026, so far tested only against a mock). This is undocumented and the biggest risk; step 0 below
+  checks it against the real Discord app before anything else is written. If
+  Discord ever closes it, the feature turns itself off and the game is
+  unaffected. No OAuth flow, tokens or user data are ever requested.
+- **Join secret.** `q2m1:<host>:<port>`: the server's public address only,
+  never a password. A password-protected server asks for the password as it
+  does today. Party id is a hash of the address, so everyone on the same
+  server shows up in the same party; party size comes from the
+  `CS_PLAYERSKINS` configstrings and the maximum from `CS_MAXCLIENTS`.
+- **Which address.** For a remote server, the address the client connected
+  to. For a listen server (the player hosting), there is no reliable way to
+  know the public address, so Join is offered only when
+  `cl_discord_address` is set (for example to the forwarded `ip:port`) or
+  when the server's address is already public; a LAN-only address
+  (`192.168.x`, `10.x`, `172.16-31.x`, loopback) is never advertised.
+  Single player and demos never carry a join secret.
+- **Launching from Discord.** When Join is enabled, the game registers the
+  `discord-<application id>` URL scheme for the current user, pointing at its
+  own executable: `HKCU\Software\Classes` on Windows, a
+  `x-scheme-handler` `.desktop` entry on Linux. Turning Join off removes it.
+  macOS isn't registered (the game isn't an app bundle), so there Join only
+  works while the game is running. On a cold start Discord delivers the
+  `ACTIVITY_JOIN` event once the game connects, and the game runs
+  `connect <host>:<port>`.
+- **Fails silently.** No Discord running, a refused handshake or a closed
+  pipe all just turn the feature dormant: no console messages except with
+  `developer 1`, no dialogs, no delays. The game retries the connection with
+  a backoff (15 s, doubling to 2 min). All I/O is non-blocking and polled
+  once a frame on the main thread; presence is sent only when something
+  changed, at most once every 5 s (Discord allows 5 updates in 20 s).
+- **Where the code is.** `client/discord_rpc.c` (frames, the small JSON
+  reader and writer, activity messages, join secrets; no engine code),
+  `sdl/discord_ipc.c` (the pipe or socket, and the URL-scheme
+  registration) and `client/cl_discord.c` (presence, join, the request on
+  screen, the cvars and commands). Client only: no server, game DLL or network protocol
+  change, so it works on any server, stock or modded, and stock clients are
+  unaffected. The dedicated server doesn't build it.
+
+**Settings (Modern only)**
+
+| cvar | default | meaning |
+|---|---|---|
+| `cl_discord` | 0 | 0 off, 1 Rich Presence only, 2 Rich Presence and Join / Ask to Join |
+| `cl_discord_appid` | "" for now | the Discord application id; empty turns everything off. Becomes the project's id once the owner registers it (step 0) |
+| `cl_discord_address` | "" | public `ip:port` to advertise when hosting |
+
+Commands: `discord_accept`, `discord_decline` (answer the oldest Ask to
+Join request), `discord_status` (connection state and the last presence
+sent). With `developer 1` the connection's progress is printed.
+
+Off by default and always off in **Pure Q2**. The **Modern** preset turns on
+Rich Presence (`cl_discord 1`) but not Join, since Join shares the server's
+address with whoever clicks it. In the menus: Options > interface >
+Discord (off / what I play / and Join). Discord shows Rich Presence
+publicly on the profile, which the menu row's help line says.
+
+**Steps, each its own pull request**
+
+0. **Check the protocol against the real Discord app**, on the owner's PC.
+   The owner registers a Discord application in the Developer Portal
+   (free). Its name should make clear it's this project and not an official
+   id or Bethesda product, for example "Quake II (quake2-modern)", with no
+   id or Bethesda logos. A small test command confirms: presence shows; the
+   Join button appears for a second account; `ACTIVITY_JOIN` and
+   `ACTIVITY_JOIN_REQUEST` arrive; accepting and declining work, all without
+   OAuth. If any of that fails, this plan comes back for a decision before
+   step 1.
+1. ~~**Rich Presence** (`cl_discord 1`), with a scripted mock of the Discord
+   side so CI can test the handshake, the messages and the silent failure
+   without Discord~~ (built, [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48);
+   `tools/discord-mock`, run by CI on every push).
+2. ~~**Join and Ask to Join** (`cl_discord 2`): join secret, party, the
+   on-screen request with accept and decline, URL-scheme registration~~
+   (built, [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)).
+3. **Tie-ins** with the rest of item 5: the same `q2m1:` address format as
+   the planned invite links, and Join from the server browser's entries.
 
 ### Backlog (not soon)
 
@@ -1245,6 +1394,7 @@ frame rate, menu size, Hor+) are not part of it.
 | `cl_compass` | 0 | left as it is (off unless chosen) |
 | `cl_subtitles` | 0 | left as it is (off unless chosen) |
 | `m_smoothspin` | 0 (id's 15 frames, 10 a second) | 1 (the menu logo turns smoothly) |
+| `cl_discord` | 0 (off) | 1 (Rich Presence; Join only if chosen, which shows as "custom"). Does nothing until `cl_discord_appid` is set |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
 The Modern game code is a game folder named `modern` next to `baseq2` (see
@@ -1448,9 +1598,12 @@ All are saved to `config.cfg` unless noted.
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
+| `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
+| `cl_discord_appid` | "" | Discord application id; empty turns the Discord code off |
+| `cl_discord_address` | "" | Discord: public `ip[:port]` to offer for Join when hosting |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
 
 ## Known limitations
 
@@ -1467,6 +1620,10 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 * No CD audio, no controller support yet.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
+* Discord: no friends list in the game (Discord grants that only to apps it
+  approves, or through its proprietary SDK); invites are sent from
+  Discord's own app. On macOS, Join works only while the game is running.
+  Not yet checked against the real Discord app.
 
 ## Project activity
 
@@ -1544,6 +1701,7 @@ nothing more landed until the owner was back.
 | PR #45 | docs: stale pass; first benchmark results |
 | PR #46 | macOS build fix: prototypes for `r_main.c` functions used by `r_mirror.c` |
 | PR #47 | 16:9 console background: sides mirrored from the original's own edge, no seam |
+| PR #48 | Discord Rich Presence, Join and Ask to Join over local IPC, no Discord SDK (`cl_discord`, off by default) |
 | PR #49 | settings menus and the Pure Q2 / Modern preset; Modern game with the objective compass; railgun colours; subtitles; mod installer; start server page |
 | PR #50 | benchmark: multiplayer demos run as timedemos |
 | PR #51 | docs: commits-per-hour chart |
@@ -1597,14 +1755,27 @@ they were re-authored in UTC with the same content.)
   - `pending` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
 
 - **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
+
+- **`db3ddbb`** · 2026-12-15 20:20 · isnotnullable (Opus 5.5) · merge of PR #48
+  Discord integration as the GPL-safe stand-in for Steam friends: the plan
+  (Discord's Social SDK and Game SDK are proprietary, so the engine speaks
+  Discord's local IPC protocol itself), then Rich Presence, Join and Ask to
+  Join behind `cl_discord`, off by default, with a mock of the Discord app
+  and 65 checks run in CI. Not yet checked against the real Discord app.
+  - `4484747` isnotnullable (Opus 5.5): Plan: Discord integration instead of Steam friends
+  - `9d72b73` isnotnullable (Opus 5.5): Discord: Rich Presence, Join and Ask to Join over local IPC
+  - `8b4b3bf` isnotnullable (Opus 5.5): Merge main into the Discord branch; Docs: PR #48 merged
+  - `9d00f94` isnotnullable (Opus 5.5): Merge main (PR #49) into the Discord branch; Discord in the Modern preset and Options > interface
+
+- **`b6c7d16`** · 2026-12-15 20:19 · isnotnullable (Opus 5.5) · merge of PR #72
   Pixel-identical renderers, step 1: the software renderer's true-colour
   walls are lit with OpenGL's maths (`sw_lightcurve 1`); software against
   OpenGL on demo1 goes from 7.03 to 3.04 of 255.
   - `585d0aa` isnotnullable (Opus 5.5): ref_soft: true-colour walls lit as OpenGL lights them (sw_lightcurve 1)
   - `d71f6bf` isnotnullable (Opus 5.5): Docs: sw_lightcurve
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #49) into soft-gl-light
+  - `909daa6` isnotnullable (Opus 5.5): Merge main (PR #49) into soft-gl-light
 
-- **`e60fc72`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #49
+- **`e60fc72`** · 2026-12-15 20:16 · isnotnullable (Opus 5.5) · merge of PR #49
   Full settings menus: Options is now a hub with the Pure Q2 / Modern
   preset (and the game code choice once the Modern game is installed) and
   pages for sound, controls, video, cinematics and the interface. The video
@@ -1648,7 +1819,7 @@ they were re-authored in UTC with the same content.)
   - `b97debb` isnotnullable (Opus 5.5): Merge main (PRs #60 to #63, #67) into the settings menus branch
   - `9bfc277` isnotnullable (Opus 5.5): Merge main (PRs #65, #69, #70); docs ready to merge (README, docs/DETAILS.md, status)
 
-- **`92616b7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
+- **`92616b7`** · 2026-12-15 20:12 · isnotnullable (Opus 5.5) · merge of PR #70
   Known limitations: the 64-bit Windows build has run on real hardware
   (bridged mods matched native frame for frame); the bridged-mod limits are
   stated exactly.
