@@ -210,12 +210,11 @@ cvar_t *Cvar_Set2 (char *var_name, char *value, qboolean force)
 				if (strcmp(value, var->latched_string) == 0)
 					return var;
 				Z_Free (var->latched_string);
+				var->latched_string = NULL;
 			}
-			else
-			{
-				if (strcmp(value, var->string) == 0)
-					return var;
-			}
+			// setting it back to its current value cancels a pending change
+			if (strcmp(value, var->string) == 0)
+				return var;
 
 			if (Com_ServerState())
 			{

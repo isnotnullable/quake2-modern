@@ -1,0 +1,86 @@
+// The mod installer's list (see "Mod installer" in MODERN_CHANGES.md).
+// Copied next to the game when it is built. A mod with no checksummed file
+// shows as "not available yet": its links and SHA-256 are filled in with
+// tools/mods/hash_mod.py once its download has been checked.
+
+mod ctf
+{
+	name "Capture the Flag"
+	game ctf
+	about "id's own team mode: take the other team's flag home"
+	licence "id's free release; its game code is GPL"
+	builtin 1		// built from ctf/ in this repository
+	data pak0.pak	// id's CTF maps and sounds; a download comes later
+}
+
+mod arena
+{
+	name "Rocket Arena 2"
+	game arena
+	about "One-on-one rounds in small arenas, every weapon from the start"
+	licence "freeware, check before mirroring"
+}
+
+mod action
+{
+	name "Action Quake 2"
+	game action
+	about "Realistic weapons and damage, team rounds (AQ2:TNG)"
+	licence "GPL (AQ2:TNG source), check"
+}
+
+mod lithium
+{
+	name "Lithium II"
+	game lithium
+	about "Deathmatch with a grappling hook, runes and server options"
+	licence "check"
+}
+
+mod wf
+{
+	name "Weapons Factory"
+	game wf
+	about "Class-based team Capture the Flag"
+	licence "check"
+}
+
+mod gloom
+{
+	name "Gloom"
+	game gloom
+	about "Humans against aliens, sixteen classes"
+	licence "check"
+}
+
+mod jailbreak
+{
+	name "Jailbreak"
+	game jailbreak
+	about "Teams send each other to jail and break their own team out"
+	licence "check"
+}
+
+mod dday
+{
+	name "Dday: Normandy"
+	game dday
+	about "World War II team play"
+	licence "GPL (source), check"
+}
+
+mod zaero
+{
+	name "Zaero"
+	game zaero
+	about "A single-player campaign with new weapons and monsters"
+	licence "check"
+}
+
+mod chaos
+{
+	name "Chaos Deathmatch"
+	game chaos
+	about "Deathmatch with extra weapons and gadgets: grapple, proximity mines, laser trip wires"
+	licence "freeware, check before mirroring"
+}

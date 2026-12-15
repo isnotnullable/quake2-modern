@@ -677,6 +677,11 @@ void S_StartSound(vec3_t origin, int entnum, int entchannel, sfx_t *sfx, float f
 	if (!sc)
 		return;		// couldn't load the sound's data
 
+	// subtitles (cl_subtitles): spoken sounds show what is said
+	CL_SubtitleSound (sfx->truename ? sfx->truename : sfx->name,
+		origin ? origin : cl_entities[entnum].current.origin, entnum, attenuation,
+		sc->speed > 0 ? (int)((float)sc->length * 1000 / sc->speed) : 0);
+
 	vol = fvol*255;
 
 	// make the playsound_t
