@@ -117,7 +117,7 @@ with its [performance numbers](../MODERN_CHANGES.md#software-renderer-performanc
 * **Crash fixes** in id's software renderer, and a resolution limit raised
   from 1600x1200 to 5120x2880.
 * **True-colour look** (`sw_texfilter 1`, Video > texture look):
-  coloured lighting with OpenGL's brightness (`sw_lightcurve 1`; 0 is the
+  coloured lighting on walls and models with OpenGL's brightness (`sw_lightcurve 1`; 0 is the
   brighter 8-bit curve), bilinear textures, soft round particles, blended
   translucency, 24-bit skies and true-colour screenshots, like OpenGL. The
   menus, HUD and console stay pixel-sharp. 0 is the classic 8-bit look,
