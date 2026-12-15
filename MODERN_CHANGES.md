@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Benchmark fixes from the first Windows run: no quit at map start, pixel size, all CPUs, saves kept, failed runs reported ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35))
 
 ## Plan
 
@@ -938,10 +938,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #34
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #35
+  Benchmark fixes from the first run on Windows: `bench_quit` no longer
+  ends the run as the map starts (only an error quits); results record the
+  window's pixel size and every logical CPU; demos run with `demomap`, so
+  saves are left alone; the script names failed runs and exits with 1.
+  - `c278527` isnotnullable (Opus 5.5): Benchmark: don't quit at map start; record pixel size
+  - `47f704e` isnotnullable (Opus 5.5): Benchmark: count every CPU, keep saves, report failed runs
+
+- **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
   renderers, from the owner's PC.
   - `5c6a9f3` isnotnullable (Opus 5.5): Docs: water reflection shots from all three renderers
+  - `0848d5d` isnotnullable (Opus 5.5): Docs: PR #34 merged
 
 - **`e7bc3b7`** · 2026-12-15 00:42 · isnotnullable (Opus 5.5) · merge of PR #33
   Benchmark mode for other machines: a timedemo with `bench_out` writes a
