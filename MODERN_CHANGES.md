@@ -93,14 +93,14 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Benchmark: multiplayer demos run as timedemos ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 
 ## Plan
 
@@ -1004,7 +1004,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
+  Multiplayer demos, like the 32-player stress demo, play as timedemos:
+  the client's anti-cheat check no longer resets `timedemo` to 0 during
+  demo playback, so the benchmark gets a result for them.
+  - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
+
+- **`1b8cc0c`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
   Documentation stale pass and the first benchmark results: the 2990WX and
   GTX 1080 Ti on demo1 at 2560x1440 (software 73 fps, OpenGL 1,621,
   Vulkan 960), with the fps and per-frame charts. Takes in the docs audit
@@ -1014,7 +1021,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Merge main into docs-stale-pass; Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
