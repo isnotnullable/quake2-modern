@@ -35,11 +35,12 @@ every feature's settings and the tools; both link here for the full story.
 16. [Settings menus](#settings-menus)
 17. [Modern game](#modern-game)
 18. [Mod installer](#mod-installer)
-19. [New and changed cvars](#new-and-changed-cvars)
-20. [Known limitations](#known-limitations)
-21. [Project activity](#project-activity)
-22. [History](#history)
-23. [Changelog](#changelog)
+19. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+20. [New and changed cvars](#new-and-changed-cvars)
+21. [Known limitations](#known-limitations)
+22. [Project activity](#project-activity)
+23. [History](#history)
+24. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -95,6 +96,7 @@ Ground rules for everything below:
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
 - Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
+- Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 
 ### In progress
 
@@ -113,8 +115,6 @@ These are not on `main` yet. Each one updates this file when it merges.
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
-- [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
-- [PR #71](https://github.com/isnotnullable/quake2-modern/pull/71): upscale-cinematics: any output size, desktop resolution by default
 
 ## Plan
 
@@ -230,6 +230,11 @@ All rendering work comes first, then the other features.
      Chaos Deathmatch replaced Digital Paint: Paintball 2, a standalone game
      whose Windows release is an installer `.exe` only (the owner's call).
    - Join friends through invite links.
+   - Hosting without port forwarding: the game asks the router to open
+     the server's port (UPnP IGD, NAT-PMP) and says where others can join
+     (done, [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)).
+     Later, maybe: NAT hole punching through the Discord integration for
+     routers that refuse, and a relay as the last resort.
    - Server browser.
    - Discord Rich Presence, Ask to Join and join from Discord, without any
      proprietary SDK: the engine speaks Discord's local IPC protocol itself.
@@ -1424,6 +1429,9 @@ Multiplayer > start network server, reworked so a new player can follow it
   the server (id's "begin"), time limit in minutes, frag limit as kills to
   win.
 * Fixes id's map list growing each time the page was opened after a start.
+* **open router port** (yes by default, `net_upnp`): ask the router to open
+  the server's port, so players outside your home can join; see
+  [Hosting a multiplayer game](#hosting-a-multiplayer-game) (PR #68).
 
 ### Smooth menu logo (`m_smoothspin`)
 
@@ -1545,6 +1553,57 @@ then mods; hidden in Pure Q2) or the console. **Modern only.**
   SHA-256 and zip contents and the `file { }` block, and with `--add <id>`
   writes that block into the mod's entry in the list.
 
+## Hosting a multiplayer game
+
+Players outside your home can only reach a game you host if your router
+forwards the server's UDP port (27910 by default) to your PC. Most people
+have never set that up, so the game asks the router to do it, the way modern
+games do:
+
+1. **UPnP IGD.** The game finds the router on the local network (SSDP),
+   reads its description, and asks it to forward UDP 27910 to this PC
+   (`AddPortMapping`), then asks for its public address. WANIPConnection v1
+   and v2 and WANPPPConnection routers are understood.
+2. **NAT-PMP** (RFC 6886), if no UPnP router answered: Apple routers and
+   most routers that speak PCP.
+
+It starts when a game for more than one player is started (deathmatch,
+co-op, or a dedicated server) and runs in the background, so the server
+starts at once. The mapping is leased for an hour and renewed every half
+hour while the server runs, and removed when the server stops or the game
+quits; if the game crashes, the router drops it within the hour. A
+single-player game never touches the router. The code is
+[qcommon/net_portmap.c](qcommon/net_portmap.c), written for this project
+(no library), IPv4 only.
+
+A few seconds after you are in the game, a notice at the top of the screen
+says what happened, in plain words (also printed to the console; `portmap`
+prints it again, `portmap retry` asks the router again):
+
+| What happened | What the notice says |
+|---|---|
+| The router opened the port | Others can join you at *public address*:27910, and the address for players on your own network |
+| No router answered | UPnP is probably off: turn it on in the router, or forward UDP 27910 to *this PC's address* |
+| The router said no | Forward UDP 27910 to *this PC's address* in the router's settings (with the router's error code) |
+| Another PC on the network has the port | Host on another port (`+set port 27911`) or close the other game |
+| The port opened, but the router's own address is private | There is a second router, or the internet provider shares one address between customers (CGNAT): players outside probably can't join; players on the same network can |
+| This PC has a public address | Others can join at that address; allow Quake II through the firewall if asked |
+
+The start-server menu has an **open router port** option (yes by default),
+which sets `net_upnp`. Nothing is sent to any server outside your home
+network: everything is between the game and your own router.
+
+Testing without a router: [tools/portmap-test](tools/portmap-test) builds
+the same code into a small program and runs it against a pretend router
+(`mock_router.py`) in eight cases (UPnP opens it, CGNAT, refused, port
+taken, permanent leases only, chunked replies on a PPP router, NAT-PMP, no
+router), plus lease renewal; `tools/portmap-test/run.sh` on Linux.
+`tools/portmap-test/router-test.ps1` checks a real router from Windows: it
+runs a dedicated server and reads the mapping back through Windows' own UPnP
+client. It runs the server hidden and reads its `qconsole.log`, cut back
+afterwards (it was written before PR #65 fixed the dedicated server stopping
+when its stdin isn't a console).
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -1601,9 +1660,11 @@ All are saved to `config.cfg` unless noted.
 | `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
 | `cl_discord_appid` | "" | Discord application id; empty turns the Discord code off |
 | `cl_discord_address` | "" | Discord: public `ip[:port]` to offer for Join when hosting |
+| `net_upnp` | 1 | when hosting for more than one player, ask the router to open the server's port (UPnP / NAT-PMP); 0 = never (see [Hosting a multiplayer game](#hosting-a-multiplayer-game)) |
+| `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
 
 ## Known limitations
 
@@ -1618,6 +1679,10 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
   supported, because bridge32 runs a guest single-threaded.
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
+* Hosting: the router port is opened by UPnP or NAT-PMP only (IPv4). Behind
+  carrier-grade NAT or a second router, or with UPnP off, players outside
+  your network can't join unless the port is forwarded by hand; there is no
+  hole punching or relay yet.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 * Discord: no friends list in the game (Discord grants that only to apps it
@@ -1722,6 +1787,7 @@ nothing more landed until the owner was back.
 | PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 | PR #70 | docs: known limitations for the 64-bit build and bridged mods |
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
+| PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1744,7 +1810,26 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #68
+  Hosting without port forwarding: a game for more than one player asks the
+  router to forward its UDP port (UPnP IGD, then NAT-PMP), renews the lease
+  and removes it on shutdown, and says in plain words where others can join
+  or what to do when the router can't help (UPnP off, refused, port taken,
+  CGNAT). `net_upnp` and an "open router port" start-server option;
+  `portmap` command; tests against a mock router in `tools/portmap-test`.
+  Tested on the owner's Xfinity gateway with UPnP off: reported correctly.
+  - `3102042` isnotnullable (Opus 5.5): Hosting: open the server port on the router (UPnP / NAT-PMP)
+  - `3e3bbb4` isnotnullable (Opus 5.5): Merge main (PR #67) into the hosting branch
+  - `bae3d26` isnotnullable (Opus 5.5): Docs: PR #67 off the open pull requests list
+  - `b49bf03` isnotnullable (Opus 5.5): portmap-test: real-router check script for Windows; changelog hashes
+  - `475f737` isnotnullable (Opus 5.5): portmap-test: router-test.ps1 runs the server without redirected stdin
+  - `2f0e291` isnotnullable (Opus 5.5): Merge main (PRs #65, #69) into the hosting branch; PR #68 ready to merge
+  - `3f38608` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the hosting branch; router port row kept on the new start-server page
+  - `38a8ee2` isnotnullable (Opus 5.5): Merge main (PRs #48, #71, #72) into the hosting branch
+
+- **`e60fc72`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #49
+
+- **`b3ef7a7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
   upscale-cinematics: any output size, desktop resolution by default.
   `upscale.ps1 -Resolution desktop|WxH [-Stretch]` (Linux `RES`, `STRETCH`):
   Real-ESRGAN still upscales 4x, then ffmpeg scales with Lanczos to the target,
@@ -1752,7 +1837,8 @@ they were re-authored in UTC with the same content.)
   re-encoded from the kept frames instead of being skipped.
   - `e0e7121` isnotnullable (Opus 5.5): upscale-cinematics: any output size, desktop resolution by default
   - `4d68658` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the cinematics resolution branch
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
+  - `1009d55` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
+  - `20d64cb` isnotnullable (Opus 5.5): Merge main (PR #48) into the cinematics resolution branch
 
 - **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
 
