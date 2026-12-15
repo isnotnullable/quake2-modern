@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Benchmark: all CPUs counted from the 32-bit game, timedemo frames under 1 ms ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38))
 
 ## Plan
 
@@ -938,7 +938,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #36
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #38
+  Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
+  with `usable_cores` beside it; timedemos no longer hold each frame to a
+  whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
+  - `52b6343` isnotnullable (Opus 5.5): Benchmark: all CPUs from a 32-bit build; timedemo frames under 1 ms
+
+- **`1f691bc`** · 2026-12-15 00:57 · isnotnullable (Opus 5.5) · merge of PR #36
   Benchmark fixes from the first run on Windows: `bench_quit` no longer
   ends the run as the map starts (only an error quits); results record the
   window's pixel size and every logical CPU; demos run with `demomap`, so
@@ -947,6 +953,7 @@ they were re-authored in UTC with the same content.)
   - `47f704e` isnotnullable (Opus 5.5): Benchmark: count every CPU, keep saves, report failed runs
   - `b289506` isnotnullable (Opus 5.5): Docs: benchmark fixes (PR #35)
   - `19c5db9` isnotnullable (Opus 5.5): Docs: the benchmark fixes are PR #36
+  - `64fdf89` isnotnullable (Opus 5.5): Docs: PR #36 merged
 
 - **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
