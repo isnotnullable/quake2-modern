@@ -95,14 +95,14 @@ Ground rules for everything below:
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
-| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | open PR (see below) | Works in a 64-bit Linux build on base1, base2, save/load and map changes, and the 64-bit Windows build compiles; the same `gamex86.dll` run natively (32-bit build) and bridged (64-bit build) on the owner's 2990WX is next. See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
+| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65) | Works in a 64-bit Linux build on base1, base2, save/load and map changes, and the 64-bit Windows build compiles; the same `gamex86.dll` run natively (32-bit build) and bridged (64-bit build) on the owner's 2990WX is next. See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
-- PR (bridge32): 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 emulator; experimental 64-bit Windows build in CI; `gamebench` command
+- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 emulator; experimental 64-bit Windows build in CI; `gamebench` command
 
 ## Plan
 
@@ -286,7 +286,7 @@ All rendering work comes first, then the other features.
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
   - Until this lands, the Windows build stays 32-bit so every existing mod works.
-  - First version: open PR, see
+  - First version: [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), see
     [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
 ## Building
@@ -1251,6 +1251,13 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
+  32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
+  dedicated servers run the command line after `+map`; experimental 64-bit
+  Windows build in CI.
+  - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #65
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
