@@ -32,8 +32,9 @@ README.md, this file and every other .md file for stale text.
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [New and changed cvars](#new-and-changed-cvars)
 17. [Known limitations](#known-limitations)
-18. [History](#history)
-19. [Changelog](#changelog)
+18. [Project activity](#project-activity)
+19. [History](#history)
+20. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -933,6 +934,18 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
+## Project activity
+
+![Commits per hour on main, UTC](docs/commits-per-hour.svg)
+
+Every commit on `main` since the repository started, counted per hour (UTC);
+hover a bar for its count. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
+example while the owner was away) come from
+[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
+from git history with `python3 scripts/commit_rate.py`, as part of each
+changelog update, so it shows `main` as of the change that last redrew it.
+
 ## History
 
 | build | change |
@@ -995,7 +1008,8 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's).
+the real hash (for a pull request, the merge commit's). The same change runs
+`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1004,7 +1018,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
+- **`pending`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
+  Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
+  CSV in `docs/`), with shaded periods from `docs/commit-markers.json`;
+  redrawn with each changelog update.
+  - `5fe248a` isnotnullable (Opus 5.5): Docs: commits-per-hour chart
+- **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
   are now declared in `r_local.h`. Changelog: PR #45 hash and a missing
