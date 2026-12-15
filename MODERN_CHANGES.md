@@ -94,7 +94,7 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass started (PR #53). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
@@ -146,6 +146,18 @@ All rendering work comes first, then the other features.
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
    reference.
+   - The true-colour world span drawer, the largest single cost of a
+     software frame, has SSE2 and AVX2 versions that give the C loop's
+     pixels bit for bit
+     ([PR #53](https://github.com/isnotnullable/quake2-modern/pull/53)).
+     `sw_simd -1` (default) times each version at start-up and uses the
+     fastest, so a CPU with slow AVX2 gathers (Zen 1 and Zen+) or none
+     (Bulldozer) takes whichever is quicker there. In the cloud (Xeon,
+     4 threads, 2560x1440, demo1) AVX2 cut the render time from 17.5 to
+     12.9 ms a frame; SSE2 was no faster than C on that 64-bit build.
+     The frame compose (true colour through the gamma tables) has an
+     AVX2 version too, used with the AVX2 span drawer. Next: the
+     surface-cache fill and model skins.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -894,6 +906,7 @@ All are saved to `config.cfg` unless noted.
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
 | `scr_showfps` | 0 | frame rate counter |
+| `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2; 2 = AVX2 (SSE2 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
@@ -1019,7 +1032,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
+  Software renderer SIMD pass, first part: the true-colour world span
+  drawer in SSE2 and AVX2 and the frame compose in AVX2, bit-identical to
+  C; `sw_simd` picks the fastest at start-up by timing each (or forces C,
+  SSE2 or AVX2).
+  - `fbcda4a` isnotnullable (Opus 5.5): ref_soft: SSE2 and AVX2 true-colour span drawer (sw_simd)
+  - `a091829` isnotnullable (Opus 5.5): Docs: PR #53 in the changelog
+  - `6ab3de7` isnotnullable (Opus 5.5): ref_soft: AVX2 frame compose
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #53 merged
+
+- **`c2d68a4`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
   Software renderer: every model triangle's setup (edge table, gradients,
   left-edge walk) runs on all render threads instead of the main thread,
   about 30% of the main thread's own work on the 32-player stress demo;
@@ -1029,7 +1052,7 @@ they were re-authored in UTC with the same content.)
   - `36b18df` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
   - `3ba1762` isnotnullable (Opus 5.5): Merge branch 'main' into soft-alias-setup-mt
   - `ea00d81` isnotnullable (Opus 5.5): Docs: PR #50 hash
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #52 merged
+  - `2f37d43` isnotnullable (Opus 5.5): Docs: PR #52 merged
 
 - **`e828e04`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
   Multiplayer demos, like the 32-player stress demo, play as timedemos:

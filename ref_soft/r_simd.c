@@ -1,0 +1,497 @@
+/*
+** r_simd.c: SIMD versions of the software renderer's hottest loops
+**
+** Every version gives the same pixels as the C code, bit for bit: the C code
+** stays the reference, and sw_simd 0 uses it.
+**
+**   sw_simd -1  auto (default): the fastest version this CPU has, timed at
+**               start-up on a short synthetic run
+**   sw_simd 0   C only
+**   sw_simd 1   SSE2 (every x86 CPU the game runs on, Bulldozer included)
+**   sw_simd 2   AVX2 (Haswell / Zen and newer); falls back to SSE2 without it
+**
+** The builds target SSE2, so the SSE2 code needs nothing at run time; the
+** AVX2 code is compiled for AVX2 function by function and only called when
+** the CPU and the OS support it.
+*/
+
+#include "r_local.h"
+
+#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
+#define SIMD_X86 1
+#include <emmintrin.h>
+#include <immintrin.h>
+#ifdef _MSC_VER
+#include <intrin.h>
+#define TARGET_AVX2
+#else
+#include <cpuid.h>
+#define TARGET_AVX2 __attribute__((target("avx2")))
+#endif
+#endif
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <time.h>
+#endif
+
+cvar_t		*sw_simd;
+int			r_simd_level;			// 0 C, 1 SSE2, 2 AVX2: what is in use
+int			r_simd_cpu;				// the most this CPU can run
+tc_bilerp_fn_t	tc_bilerp_run;		// NULL: the C loop in D_DrawSpans16_TC_P
+tc_compose_fn_t	tc_compose_row;		// NULL: the C loops in TC_ComposeBand
+tc_pal_fn_t		tc_pal_row;
+
+#ifdef SIMD_X86
+
+/*
+=================
+TC_BilerpRun_SSE2
+
+The inner loop of D_DrawSpans16_TC_P, four pixels a step: the 8-bit texel,
+then the bilinear 32-bit pixel with the same integer weights as the C code
+(each channel times 256-f and f, shifted down 8, across then down).  The
+lanes past the end of a short run repeat its last pixel, so no lane reads
+anything the C loop wouldn't.
+=================
+*/
+static void TC_BilerpRun_SSE2 (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
+	fixed16_t s, fixed16_t t, fixed16_t sstep, fixed16_t tstep, int n,
+	byte *pdest, byte *pindex8, unsigned *pdest32, unsigned tag)
+{
+	const __m128i	zero = _mm_setzero_si128 ();
+	const __m128i	w256 = _mm_set1_epi16 (256);
+	const __m128i	half = _mm_set1_epi32 (0x8000);
+	const __m128i	ff = _mm_set1_epi32 (0xFF);
+	const __m128i	vmaxx = _mm_set1_epi32 (maxx), vmaxy = _mm_set1_epi32 (maxy);
+	const __m128i	vtag = _mm_set1_epi32 ((int)tag);
+	const __m128i	rgb = _mm_set1_epi32 (0x00FFFFFF);
+	int				i;
+
+	for (i=0 ; i<n ; i+=4)
+	{
+		int			m = n - i < 4 ? n - i : 4, k;
+		__m128i		vs, vt, x0, y0, x1, y1, fx, fy;
+		int			ls[4], lt[4];
+		unsigned	c[4][4];
+		int			ax0[4], ay0[4], ax1[4], ay1[4];
+
+		for (k=0 ; k<4 ; k++)
+		{
+			int j = i + (k < m ? k : m - 1);
+			ls[k] = s + j*sstep;
+			lt[k] = t + j*tstep;
+		}
+		for (k=0 ; k<m ; k++)
+			pdest[i+k] = pindex8[i+k] = pbase[(ls[k] >> 16) + (lt[k] >> 16) * cw];
+
+		vs = _mm_sub_epi32 (_mm_loadu_si128 ((const __m128i *)ls), half);
+		vs = _mm_andnot_si128 (_mm_srai_epi32 (vs, 31), vs);		// max (s - 0.5, 0)
+		vt = _mm_sub_epi32 (_mm_loadu_si128 ((const __m128i *)lt), half);
+		vt = _mm_andnot_si128 (_mm_srai_epi32 (vt, 31), vt);
+		x0 = _mm_srai_epi32 (vs, 16);
+		y0 = _mm_srai_epi32 (vt, 16);
+		fx = _mm_and_si128 (_mm_srai_epi32 (vs, 8), ff);
+		fy = _mm_and_si128 (_mm_srai_epi32 (vt, 8), ff);
+		x1 = _mm_sub_epi32 (x0, _mm_cmplt_epi32 (x0, vmaxx));		// x0 < maxx ? x0 + 1 : x0
+		y1 = _mm_sub_epi32 (y0, _mm_cmplt_epi32 (y0, vmaxy));
+		_mm_storeu_si128 ((__m128i *)ax0, x0);	_mm_storeu_si128 ((__m128i *)ay0, y0);
+		_mm_storeu_si128 ((__m128i *)ax1, x1);	_mm_storeu_si128 ((__m128i *)ay1, y1);
+		for (k=0 ; k<4 ; k++)
+		{
+			const unsigned *r0 = pbase32 + ay0[k]*cw, *r1 = pbase32 + ay1[k]*cw;
+			c[0][k] = r0[ax0[k]];	c[1][k] = r0[ax1[k]];
+			c[2][k] = r1[ax0[k]];	c[3][k] = r1[ax1[k]];
+		}
+		{
+			__m128i	c00 = _mm_loadu_si128 ((const __m128i *)c[0]);
+			__m128i	c01 = _mm_loadu_si128 ((const __m128i *)c[1]);
+			__m128i	c10 = _mm_loadu_si128 ((const __m128i *)c[2]);
+			__m128i	c11 = _mm_loadu_si128 ((const __m128i *)c[3]);
+			// 16-bit weights, each pixel's over its four channel lanes
+			__m128i	fx16 = _mm_packs_epi32 (fx, fx), fy16 = _mm_packs_epi32 (fy, fy);
+			__m128i	fxa = _mm_unpacklo_epi16 (fx16, fx16), fya = _mm_unpacklo_epi16 (fy16, fy16);
+			__m128i	fxl = _mm_unpacklo_epi32 (fxa, fxa), fxh = _mm_unpackhi_epi32 (fxa, fxa);
+			__m128i	fyl = _mm_unpacklo_epi32 (fya, fya), fyh = _mm_unpackhi_epi32 (fya, fya);
+			__m128i	ifxl = _mm_sub_epi16 (w256, fxl), ifxh = _mm_sub_epi16 (w256, fxh);
+			__m128i	ifyl = _mm_sub_epi16 (w256, fyl), ifyh = _mm_sub_epi16 (w256, fyh);
+			__m128i	lo, hi, top, bot;
+
+			// a*(256-f) + b*f is at most 255*256: fits an unsigned 16-bit lane
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), 8);
+			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), 8);
+			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), 8);
+			lo = _mm_or_si128 (_mm_and_si128 (_mm_packus_epi16 (lo, hi), rgb), vtag);
+			if (m == 4)
+				_mm_storeu_si128 ((__m128i *)(pdest32 + i), lo);
+			else
+			{
+				unsigned o[4];
+				_mm_storeu_si128 ((__m128i *)o, lo);
+				for (k=0 ; k<m ; k++)
+					pdest32[i+k] = o[k];
+			}
+		}
+	}
+}
+
+/*
+=================
+TC_BilerpRun_AVX2
+
+The same, eight pixels a step, with the four texels of every pixel read by
+gathers.
+=================
+*/
+TARGET_AVX2
+static void TC_BilerpRun_AVX2 (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
+	fixed16_t s, fixed16_t t, fixed16_t sstep, fixed16_t tstep, int n,
+	byte *pdest, byte *pindex8, unsigned *pdest32, unsigned tag)
+{
+	const __m256i	zero = _mm256_setzero_si256 ();
+	const __m256i	w256 = _mm256_set1_epi16 (256);
+	const __m256i	half = _mm256_set1_epi32 (0x8000);
+	const __m256i	ff = _mm256_set1_epi32 (0xFF);
+	const __m256i	vmaxx = _mm256_set1_epi32 (maxx), vmaxy = _mm256_set1_epi32 (maxy);
+	const __m256i	vcw = _mm256_set1_epi32 (cw);
+	const __m256i	vtag = _mm256_set1_epi32 ((int)tag);
+	const __m256i	rgb = _mm256_set1_epi32 (0x00FFFFFF);
+	const __m256i	lane = _mm256_setr_epi32 (0, 1, 2, 3, 4, 5, 6, 7);
+	const __m256i	one = _mm256_set1_epi32 (1);
+	const __m256i	vsstep = _mm256_set1_epi32 (sstep), vtstep = _mm256_set1_epi32 (tstep);
+	int				i;
+
+	for (i=0 ; i<n ; i+=8)
+	{
+		int			m = n - i < 8 ? n - i : 8, k;
+		__m256i		j = _mm256_min_epi32 (lane, _mm256_set1_epi32 (m - 1));
+		__m256i		vs0 = _mm256_add_epi32 (_mm256_set1_epi32 (s + i*sstep), _mm256_mullo_epi32 (j, vsstep));
+		__m256i		vt0 = _mm256_add_epi32 (_mm256_set1_epi32 (t + i*tstep), _mm256_mullo_epi32 (j, vtstep));
+		__m256i		vs, vt, x0, y0, x1, y1, fx, fy, o0, o1;
+		int			idx[8];
+
+		_mm256_storeu_si256 ((__m256i *)idx, _mm256_add_epi32 (_mm256_srai_epi32 (vs0, 16),
+			_mm256_mullo_epi32 (_mm256_srai_epi32 (vt0, 16), vcw)));
+		for (k=0 ; k<m ; k++)
+			pdest[i+k] = pindex8[i+k] = pbase[idx[k]];
+
+		vs = _mm256_max_epi32 (_mm256_sub_epi32 (vs0, half), zero);
+		vt = _mm256_max_epi32 (_mm256_sub_epi32 (vt0, half), zero);
+		x0 = _mm256_srai_epi32 (vs, 16);
+		y0 = _mm256_srai_epi32 (vt, 16);
+		fx = _mm256_and_si256 (_mm256_srai_epi32 (vs, 8), ff);
+		fy = _mm256_and_si256 (_mm256_srai_epi32 (vt, 8), ff);
+		x1 = _mm256_min_epi32 (_mm256_add_epi32 (x0, one), _mm256_max_epi32 (x0, vmaxx));
+		y1 = _mm256_min_epi32 (_mm256_add_epi32 (y0, one), _mm256_max_epi32 (y0, vmaxy));
+		o0 = _mm256_mullo_epi32 (y0, vcw);
+		o1 = _mm256_mullo_epi32 (y1, vcw);
+		{
+			__m256i	c00 = _mm256_i32gather_epi32 ((const int *)pbase32, _mm256_add_epi32 (o0, x0), 4);
+			__m256i	c01 = _mm256_i32gather_epi32 ((const int *)pbase32, _mm256_add_epi32 (o0, x1), 4);
+			__m256i	c10 = _mm256_i32gather_epi32 ((const int *)pbase32, _mm256_add_epi32 (o1, x0), 4);
+			__m256i	c11 = _mm256_i32gather_epi32 ((const int *)pbase32, _mm256_add_epi32 (o1, x1), 4);
+			// in each 128-bit half the SSE2 layout: pixels 0-3, then 4-7
+			__m256i	fx16 = _mm256_packs_epi32 (fx, fx), fy16 = _mm256_packs_epi32 (fy, fy);
+			__m256i	fxa = _mm256_unpacklo_epi16 (fx16, fx16), fya = _mm256_unpacklo_epi16 (fy16, fy16);
+			__m256i	fxl = _mm256_unpacklo_epi32 (fxa, fxa), fxh = _mm256_unpackhi_epi32 (fxa, fxa);
+			__m256i	fyl = _mm256_unpacklo_epi32 (fya, fya), fyh = _mm256_unpackhi_epi32 (fya, fya);
+			__m256i	ifxl = _mm256_sub_epi16 (w256, fxl), ifxh = _mm256_sub_epi16 (w256, fxh);
+			__m256i	ifyl = _mm256_sub_epi16 (w256, fyl), ifyh = _mm256_sub_epi16 (w256, fyh);
+			__m256i	lo, hi, top, bot;
+
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c00, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c01, zero), fxl)), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c10, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c11, zero), fxl)), 8);
+			lo = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyl), _mm256_mullo_epi16 (bot, fyl)), 8);
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c00, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c01, zero), fxh)), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c10, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c11, zero), fxh)), 8);
+			hi = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyh), _mm256_mullo_epi16 (bot, fyh)), 8);
+			lo = _mm256_or_si256 (_mm256_and_si256 (_mm256_packus_epi16 (lo, hi), rgb), vtag);
+			if (m == 8)
+				_mm256_storeu_si256 ((__m256i *)(pdest32 + i), lo);
+			else
+			{
+				unsigned o[8];
+				_mm256_storeu_si256 ((__m256i *)o, lo);
+				for (k=0 ; k<m ; k++)
+					pdest32[i+k] = o[k];
+			}
+		}
+	}
+}
+
+/*
+=================
+TC_ComposeRow_AVX2 / TC_PalRow_AVX2
+
+One row of TC_ComposeBand (r_tc.c), eight pixels a step: a true-colour
+pixel still tagged this frame and still under the same 8-bit pixel goes
+through the gamma tables, any other through the 8-bit palette.  The tables
+are read by gathers; the same values as the C loop.
+=================
+*/
+TARGET_AVX2
+static void TC_ComposeRow_AVX2 (unsigned *d, const byte *s8, const byte *i8, const unsigned *tc, int w,
+	unsigned tag, const unsigned *gr, const unsigned *gg, const unsigned *gb, const unsigned *pal8)
+{
+	const __m256i	ff = _mm256_set1_epi32 (0xFF);
+	const __m256i	vtag = _mm256_set1_epi32 ((int)tag);
+	int				x = 0;
+
+	for ( ; x + 8 <= w ; x += 8)
+	{
+		__m256i	v = _mm256_loadu_si256 ((const __m256i *)(tc + x));
+		__m256i	a = _mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(s8 + x)));
+		__m256i	b = _mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(i8 + x)));
+		__m256i	m = _mm256_and_si256 (_mm256_cmpeq_epi32 (_mm256_srli_epi32 (v, 24), vtag), _mm256_cmpeq_epi32 (a, b));
+		int		mm = _mm256_movemask_ps (_mm256_castsi256_ps (m));
+		__m256i	out;
+
+		if (mm == 0xFF)
+			out = _mm256_or_si256 (_mm256_or_si256 (
+				_mm256_i32gather_epi32 ((const int *)gr, _mm256_and_si256 (_mm256_srli_epi32 (v, 16), ff), 4),
+				_mm256_i32gather_epi32 ((const int *)gg, _mm256_and_si256 (_mm256_srli_epi32 (v, 8), ff), 4)),
+				_mm256_i32gather_epi32 ((const int *)gb, _mm256_and_si256 (v, ff), 4));
+		else if (mm == 0)
+			out = _mm256_i32gather_epi32 ((const int *)pal8, a, 4);
+		else
+		{
+			__m256i t = _mm256_or_si256 (_mm256_or_si256 (
+				_mm256_i32gather_epi32 ((const int *)gr, _mm256_and_si256 (_mm256_srli_epi32 (v, 16), ff), 4),
+				_mm256_i32gather_epi32 ((const int *)gg, _mm256_and_si256 (_mm256_srli_epi32 (v, 8), ff), 4)),
+				_mm256_i32gather_epi32 ((const int *)gb, _mm256_and_si256 (v, ff), 4));
+			out = _mm256_blendv_epi8 (_mm256_i32gather_epi32 ((const int *)pal8, a, 4), t, m);
+		}
+		_mm256_storeu_si256 ((__m256i *)(d + x), out);
+	}
+	for ( ; x<w ; x++)
+	{
+		unsigned v = tc[x];
+		if ((v >> 24) == tag && s8[x] == i8[x])
+			d[x] = gr[(v >> 16) & 0xFF] | gg[(v >> 8) & 0xFF] | gb[v & 0xFF];
+		else
+			d[x] = pal8[s8[x]];
+	}
+}
+
+TARGET_AVX2
+static void TC_PalRow_AVX2 (unsigned *d, const byte *s8, int w, const unsigned *pal)
+{
+	int x = 0;
+
+	for ( ; x + 8 <= w ; x += 8)
+		_mm256_storeu_si256 ((__m256i *)(d + x), _mm256_i32gather_epi32 ((const int *)pal,
+			_mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(s8 + x))), 4));
+	for ( ; x<w ; x++)
+		d[x] = pal[s8[x]];
+}
+
+/* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
+static int R_SimdDetect (void)
+{
+	unsigned	a, b, c, d;
+	int			avx2 = 0;
+
+#ifdef _MSC_VER
+	int			r[4];
+	__cpuid (r, 0);
+	if (r[0] >= 7)
+	{
+		__cpuid (r, 1);
+		c = r[2];
+		if ((c & (1u << 27)) && (c & (1u << 28)))	// OSXSAVE, AVX
+		{
+			unsigned long long xcr0 = _xgetbv (0);
+			if ((xcr0 & 6) == 6)
+			{
+				__cpuidex (r, 7, 0);
+				avx2 = (r[1] >> 5) & 1;
+			}
+		}
+	}
+#else
+	if (__get_cpuid_max (0, NULL) >= 7 && __get_cpuid (1, &a, &b, &c, &d)
+		&& (c & (1u << 27)) && (c & (1u << 28)))
+	{
+		unsigned lo, hi;
+		__asm__ __volatile__ ("xgetbv" : "=a" (lo), "=d" (hi) : "c" (0));
+		if ((lo & 6) == 6)
+		{
+			__cpuid_count (7, 0, a, b, c, d);
+			avx2 = (b >> 5) & 1;
+		}
+	}
+#endif
+	return avx2 ? 2 : 1;
+}
+
+#endif	// SIMD_X86
+
+static double R_SimdNow (void)
+{
+	return R_Microseconds ();
+}
+
+/* the C loop, as a function, only to time it against the others */
+static void TC_BilerpRun_C (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
+	fixed16_t s, fixed16_t t, fixed16_t sstep, fixed16_t tstep, int n,
+	byte *pdest, byte *pindex8, unsigned *pdest32, unsigned tag)
+{
+	do
+	{
+		int			ss, tt, x0, y0, x1, y1, fx, fy;
+		unsigned	c00, c01, c10, c11, rb0, g0, rb1, g1, rb, g;
+
+		*pdest++ = *pindex8++ = pbase[(s >> 16) + (t >> 16) * cw];
+		ss = s - 0x8000;	if (ss < 0) ss = 0;
+		tt = t - 0x8000;	if (tt < 0) tt = 0;
+		x0 = ss >> 16;		y0 = tt >> 16;
+		fx = (ss >> 8) & 0xFF;
+		fy = (tt >> 8) & 0xFF;
+		x1 = x0 < maxx ? x0 + 1 : x0;
+		y1 = y0 < maxy ? y0 + 1 : y0;
+		c00 = pbase32[y0*cw + x0];	c01 = pbase32[y0*cw + x1];
+		c10 = pbase32[y1*cw + x0];	c11 = pbase32[y1*cw + x1];
+		rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+		g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+		rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
+		g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
+		rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
+		g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+		*pdest32++ = rb | g | tag;
+		s += sstep;
+		t += tstep;
+	} while (--n > 0);
+}
+
+/*
+Time fn on a fixed synthetic surface: runs of 16 with steps like a wall
+seen at an angle.  Microseconds, the best of three.  Also checks that it
+gives what the C loop gives; a version that doesn't is never picked.
+*/
+#define SIMD_TW		128
+#define SIMD_RUNS	3000
+static double R_SimdTime (tc_bilerp_fn_t fn, const byte *p8, const unsigned *p32, int *ok)
+{
+	static byte		d8[16], i8[16], r8[16], ri8[16];
+	static unsigned	d32[16], r32[16];
+	double			best = 1e30;
+	int				rep, k;
+	unsigned		seed = 1;
+
+	*ok = 1;
+	for (rep=0 ; rep<4 ; rep++)
+	{
+		double t0 = R_SimdNow ();
+		for (k=0 ; k<SIMD_RUNS ; k++)
+		{
+			int s, t, ss, ts, n;
+			seed = seed * 1664525 + 1013904223;
+			s = (seed >> 8) % ((SIMD_TW - 40) << 16);
+			t = (seed >> 3) % ((SIMD_TW - 40) << 16);
+			ss = (int)(seed % 0x18000) - 0x8000;
+			ts = (int)((seed >> 12) % 0x10000) - 0x4000;
+			n = 16 - (k & 3) * 5;
+			if (s + ss * (n - 1) < 0) ss = 0;
+			if (t + ts * (n - 1) < 0) ts = 0;
+			fn (p8, p32, SIMD_TW, SIMD_TW - 1, SIMD_TW - 1, s, t, ss, ts, n, d8, i8, d32, 0x2A000000);
+			if (rep == 0)
+			{
+				TC_BilerpRun_C (p8, p32, SIMD_TW, SIMD_TW - 1, SIMD_TW - 1, s, t, ss, ts, n, r8, ri8, r32, 0x2A000000);
+				if (memcmp (d8, r8, n) || memcmp (i8, ri8, n) || memcmp (d32, r32, n * 4))
+					*ok = 0;
+			}
+		}
+		t0 = R_SimdNow () - t0;
+		if (rep && t0 < best)	// rep 0 warms up
+			best = t0;
+	}
+	return best;
+}
+
+static const char *simd_names[3] = { "C", "SSE2", "AVX2" };
+
+/*
+=================
+R_SimdInit
+
+At start-up and when sw_simd changes.
+=================
+*/
+void R_SimdInit (void)
+{
+	int		want = (int)sw_simd->value, level = 0;
+
+	sw_simd->modified = false;
+	tc_bilerp_run = NULL;
+	tc_compose_row = NULL;
+	tc_pal_row = NULL;
+	r_simd_level = 0;
+	r_simd_cpu = 0;
+
+#ifdef SIMD_X86
+	r_simd_cpu = R_SimdDetect ();
+
+	if (want < 0)
+	{
+		// time each version this CPU has; ties go to the simpler one
+		byte		*p8 = malloc (SIMD_TW * SIMD_TW);
+		unsigned	*p32 = malloc (SIMD_TW * SIMD_TW * 4);
+		double		t[3];
+		int			ok[3], i;
+		unsigned	seed = 7;
+
+		if (!p8 || !p32)
+		{
+			free (p8);
+			free (p32);
+			level = 1;
+		}
+		else
+		{
+			for (i=0 ; i<SIMD_TW*SIMD_TW ; i++)
+			{
+				seed = seed * 1664525 + 1013904223;
+				p8[i] = seed >> 24;
+				p32[i] = seed >> 8;
+			}
+			t[0] = R_SimdTime (TC_BilerpRun_C, p8, p32, &ok[0]);
+			t[1] = R_SimdTime (TC_BilerpRun_SSE2, p8, p32, &ok[1]);
+			t[2] = r_simd_cpu >= 2 ? R_SimdTime (TC_BilerpRun_AVX2, p8, p32, &ok[2]) : 1e30;
+			if (r_simd_cpu < 2)
+				ok[2] = 0;
+			level = 0;
+			for (i=1 ; i<3 ; i++)
+				if (ok[i] && t[i] < t[level] * 0.97)
+					level = i;
+			ri.Con_Printf (PRINT_ALL, "SIMD: %s (timed: C %.0f, SSE2 %.0f%s, AVX2 %s us)\n",
+				simd_names[level], t[0], t[1], ok[1] ? "" : " wrong",
+				r_simd_cpu >= 2 ? va ("%.0f%s", t[2], ok[2] ? "" : " wrong") : "none");
+			free (p8);
+			free (p32);
+		}
+	}
+	else
+	{
+		level = want > r_simd_cpu ? r_simd_cpu : want;
+		ri.Con_Printf (PRINT_ALL, "SIMD: %s (sw_simd %d)\n", simd_names[level], want);
+	}
+
+	r_simd_level = level;
+	if (level == 1)
+		tc_bilerp_run = TC_BilerpRun_SSE2;
+	else if (level == 2)
+	{
+		tc_bilerp_run = TC_BilerpRun_AVX2;
+		tc_compose_row = TC_ComposeRow_AVX2;
+		tc_pal_row = TC_PalRow_AVX2;
+	}
+#else
+	(void)want;
+	(void)level;
+	ri.Con_Printf (PRINT_ALL, "SIMD: C (no x86)\n");
+#endif
+}
