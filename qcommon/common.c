@@ -209,6 +209,7 @@ void Com_Error (int code, char *fmt, ...)
 	
 	if (code == ERR_DISCONNECT)
 	{
+		CL_Bench_Drop ();
 		CL_Drop ();
 		recursive = false;
 		longjmp (abortframe, -1);
@@ -217,6 +218,7 @@ void Com_Error (int code, char *fmt, ...)
 	{
 		Com_Printf ("********************\nERROR: %s\n********************\n", msg);
 		SV_Shutdown (va("Server crashed: %s\n", msg), false);
+		CL_Bench_Drop ();
 		CL_Drop ();
 		recursive = false;
 		longjmp (abortframe, -1);

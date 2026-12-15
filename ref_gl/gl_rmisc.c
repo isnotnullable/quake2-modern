@@ -58,6 +58,31 @@ void R_InitParticleTexture (void)
 	}
 	r_particletexture = GL_LoadPic ("***particle***", (byte *)data, 8, 8, it_sprite, 32);
 
+#ifdef REF_VK
+	//
+	// Vulkan has no smooth GL_POINTS: particles are drawn as quads with
+	// this disc, the shape OpenGL's GL_POINT_SMOOTH points have
+	//
+	{
+		static byte	disc[64][64][4];
+		float		dx, dy, r, a;
+
+		for (y=0 ; y<64 ; y++)
+			for (x=0 ; x<64 ; x++)
+			{
+				dx = x + 0.5f - 32;
+				dy = y + 0.5f - 32;
+				r = sqrt (dx*dx + dy*dy);
+				a = 32 - r;			// about one texel of soft edge
+				if (a < 0) a = 0;
+				if (a > 1) a = 1;
+				disc[y][x][0] = disc[y][x][1] = disc[y][x][2] = 255;
+				disc[y][x][3] = (byte)(a * 255 + 0.5f);
+			}
+		r_particledisc = GL_LoadPic ("***particledisc***", (byte *)disc, 64, 64, it_sprite, 32);
+	}
+#endif
+
 	//
 	// also use this for bad textures, but without alpha
 	//

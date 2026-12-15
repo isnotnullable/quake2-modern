@@ -119,6 +119,9 @@ void	(*d_pdrawspans)(spanpackage_t *pspanpackage);
 void R_PolysetDrawSpans8_33 (spanpackage_t *pspanpackage);
 void R_PolysetDrawSpans8_66 (spanpackage_t *pspanpackage);
 void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage);
+#if !id386
+static qboolean R_AliasBlendQueued (spanpackage_t *pspanpackage, int blend);
+#endif
 
 void R_PolysetDrawThreshSpans8 (spanpackage_t *pspanpackage);
 void R_PolysetCalcGradients (int skinwidth);
@@ -882,6 +885,10 @@ R_PolysetDrawSpans8
 */
 void R_PolysetDrawSpans8_33( spanpackage_t *pspanpackage)
 {
+#if !id386
+	if (R_AliasBlendQueued (pspanpackage, 33))
+		return;
+#endif
 	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
@@ -1008,6 +1015,10 @@ void R_PolysetDrawSpansConstant8_33( spanpackage_t *pspanpackage)
 
 void R_PolysetDrawSpans8_66(spanpackage_t *pspanpackage)
 {
+#if !id386
+	if (R_AliasBlendQueued (pspanpackage, 66))
+		return;
+#endif
 	R_FlushAliasJobs ();	// keep the order of writes with the queued opaque spans
 	int		lcount;
 	byte	*lpdest;
@@ -1146,8 +1157,10 @@ Every call queues the triangle's span packages together with the state the
 drawer needs (aliasspanstate_t).  R_FlushAliasJobs replays the queue in
 order on all threads, each drawing only the scanlines in its band, so the
 z-buffer test sees exactly the same order of writes per pixel as before.
-Any other kind of drawing (translucent models, sprites, beams, particles)
-flushes the queue first.
+Translucent models in true colour (explosions, smoke) queue the same way
+with blend set, so a big explosion in front of the view is drawn by every
+thread too.  Any other kind of drawing (shells, 8-bit translucency, sprites,
+beams, particles) flushes the queue first.
 ================
 */
 typedef struct
@@ -1163,12 +1176,66 @@ typedef struct
 	int				row0;		// screen row of the first package
 	int				rows;		// number of packages
 	int				tint[3];	// light hue, 256 = white
+	int				blend;		// 0 opaque, 33 or 66 translucent (true colour)
+	int				tcalpha;	// r_alias_tcalpha for blend
 } aliasspanstate_t;
 
 static aliasspanstate_t	*aliasjobs;
 static int				num_aliasjobs, max_aliasjobs;
 static spanpackage_t	*aliaspkgs;
 static int				num_aliaspkgs, max_aliaspkgs;
+
+/* R_AliasTCColor with the queued state in place of the globals */
+static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex, int lsfrac, int ltfrac, int llight)
+{
+	const unsigned	*skin32 = st->skin32;
+	const int		skinwidth = st->skinwidth;
+	const int		skinlast = st->skinlast;
+	int				i0 = lptex - st->skin8, i1, i2, i3, fac;
+	unsigned		c, r8, g8, b8, alpha;
+
+	if ((unsigned)i0 > (unsigned)skinlast)
+		i0 = i0 < 0 ? 0 : skinlast;
+	i1 = i0 + 1 > skinlast ? skinlast : i0 + 1;
+	i2 = i0 + skinwidth > skinlast ? skinlast : i0 + skinwidth;
+	i3 = i2 + 1 > skinlast ? skinlast : i2 + 1;
+	{
+		const unsigned	t[4] = { skin32[i0], skin32[i1], skin32[i2], skin32[i3] };
+		const int		fx = (lsfrac >> 8) & 0xFF, fy = (ltfrac >> 8) & 0xFF;
+		const int		w[4] = { (256 - fx) * (256 - fy), fx * (256 - fy), (256 - fx) * fy, fx * fy };
+		unsigned		r = 0, g = 0, b = 0, sum = 0;
+		int				k;
+		for (k=0 ; k<4 ; k++)
+		{
+			int wk;
+			if (!(t[k] >> 24))
+				continue;
+			wk = w[k] >> 8;
+			r += ((t[k] >> 16) & 0xFF) * wk;
+			g += ((t[k] >> 8) & 0xFF) * wk;
+			b += (t[k] & 0xFF) * wk;
+			sum += wk;
+		}
+		if (!sum)
+			return 0;
+		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
+		alpha = sum > 255 ? 255 : sum;
+	}
+	if (tc_fullbright[*lptex])
+	{
+		r8 = (c >> 16) & 0xFF;
+		g8 = (c >> 8) & 0xFF;
+		b8 = c & 0xFF;
+	}
+	else
+	{
+		fac = tc_fac[(llight >> 4) & 1023];
+		r8 = (((c >> 16) & 0xFF) * ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * ((fac * st->tint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * ((fac * st->tint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+	}
+	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
+}
 
 static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpackage, int v0, int v1)
 {
@@ -1222,7 +1289,18 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 
 			do
 			{
-				if ((lzi >> 16) >= *lpz)
+				if ((lzi >> 16) >= *lpz && st->blend)
+				{
+					// translucent, true colour: as R_PolysetDrawSpans8_33/66
+					int			temp = colormap[*lptex + (llight & 0xFF00)];
+					int			ofs = lpdest - (byte *)d_viewbuffer;
+					unsigned	cur = TC_CURRENT (ofs), c;
+
+					*lpdest = st->blend == 33 ? vid.alphamap[temp + *lpdest*256] : vid.alphamap[temp*256 + *lpdest];
+					c = R_AliasTCColor_S (st, lptex, lsfrac, ltfrac, llight);
+					TC_PUT (ofs, TC_Lerp (cur, c, (st->tcalpha * ((c >> 24) + 1)) >> 8), *lpdest);
+				}
+				else if ((lzi >> 16) >= *lpz)
 				{
 //PGM
 					if (irmode)
@@ -1316,7 +1394,7 @@ void R_FlushAliasJobs (void)
 	num_aliaspkgs = 0;
 }
 
-void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+static void R_AliasQueueSpans (spanpackage_t *pspanpackage, int blend)
 {
 	aliasspanstate_t	st;
 	int					n;
@@ -1341,6 +1419,8 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 	st.tint[0] = r_aliastint[0];
 	st.tint[1] = r_aliastint[1];
 	st.tint[2] = r_aliastint[2];
+	st.blend = blend;
+	st.tcalpha = r_alias_tcalpha;
 
 	if (r_numthreads <= 1)
 	{
@@ -1369,6 +1449,23 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 		aliasjobs = realloc (aliasjobs, max_aliasjobs * sizeof(*aliasjobs));
 	}
 	aliasjobs[num_aliasjobs++] = st;
+}
+
+void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
+{
+	R_AliasQueueSpans (pspanpackage, 0);
+}
+
+/* translucent true-colour spans go to the threads too (8-bit and IR stay
+** on the main thread, below) */
+static qboolean R_AliasBlendQueued (spanpackage_t *pspanpackage, int blend)
+{
+	if (!r_tc_frame || !r_aliasskin32 || r_numthreads <= 1)
+		return false;
+	if ((r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE))
+		return false;
+	R_AliasQueueSpans (pspanpackage, blend);
+	return true;
 }
 #endif
 

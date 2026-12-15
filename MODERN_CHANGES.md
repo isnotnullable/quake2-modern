@@ -75,7 +75,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -84,14 +84,14 @@ Ground rules for everything below:
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
-- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33)); see [Other machines](#other-machines)
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)); see [Other machines](#other-machines)
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
+| AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
@@ -121,6 +121,12 @@ All rendering work comes first, then the other features.
    machines, including a Ryzen 7 with an RX 7800 XT and a Bulldozer with an
    RX 480. OpenGL and Vulkan get no further optimization; the numbers guide
    the software renderer's next step.
+   - First run (2990WX, GTX 1080 Ti, 2560x1440, demo1): software 69 fps,
+     OpenGL 1,570, Vulkan 1,047. Software's slowest stretch, frames 600-650
+     (explosions over base1's outdoor water), took 1.8x its median frame:
+     translucent models and translucent polygons were drawn on one thread.
+     Both now use every thread
+     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)).
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -633,6 +639,13 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
   (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
   ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+* Particles are round discs like OpenGL's. OpenGL draws them as smooth
+  `GL_POINTS` when the driver has point parameters (every current one), and
+  Vulkan has no smooth points, so it draws a quad facing the viewer with a
+  disc texture at the same size (`gl_particle_size`, `gl_particle_att_*`,
+  min and max, scaled with the view height). Before this, Vulkan used id's
+  fallback 8x8 dot on a triangle, which looked like small square blobs
+  ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)).
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
   work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
   through the same `gl_image.c`, and the options are on the same video menu
@@ -655,8 +668,11 @@ and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
   and with it off nothing is drawn differently from before: the water keeps
   id's warped texture and translucency.
 * One plane a frame. Before the world is drawn, the visible water surfaces
-  that face up and lie below the eye are weighed by their rough size on
-  screen, and the level that matters most is chosen
+  that face up and lie below the eye, with water just below the middle of
+  the surface (a corner can sit inside the bank,
+  [PR #32](https://github.com/isnotnullable/quake2-modern/pull/32)), are
+  weighed by their rough size on screen, and the level that matters most is
+  chosen
   (`R_Reflect_ChoosePlane`). Only water on that level reflects; other water
   looks as it always has.
 * The scene is drawn a second time from the eye mirrored through that plane,
@@ -920,6 +936,7 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #23 | software true colour: glass unlit, like GL |
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 | PR #25 | 16:9 console background step back to GPU sampling |
+| PR #37 | AI textures: grit on plain surfaces, skins padded along their UV islands |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
 
 Commits made with an AI model are authored as
@@ -952,11 +969,56 @@ they were re-authored in UTC with the same content.)
   - `67a1d16` isnotnullable (Opus 5.5): Changelog: PR #37
   - `b34ac21` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
   - `8578647` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
-  - `pending` isnotnullable (Opus 5.5): Grit on plain surfaces, none on busy detail
+  - `d7c3fae` isnotnullable (Opus 5.5): Grit on plain surfaces, none on busy detail
+  - `pending` isnotnullable (Opus 5.5): Merge main into the PR #37 branch; status
+- **`9182967`** · 2026-12-15 01:17 · isnotnullable (Opus 5.5)
+  Changelog: PR #32 and #35 merge hashes filled in.
+- **`590b1b4`** · 2026-12-15 01:18 · isnotnullable (Opus 5.5) · merge of PR #35
+  Vulkan particles are round discs at OpenGL's point size, instead of id's
+  8x8 dot on a triangle, which looked like square blobs.
+  - `df7177f` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
+  - `4555696` isnotnullable (Opus 5.5): Merge main into vk-round-particles
+  - `15a2744` isnotnullable (Opus 5.5): Merge main into vk-round-particles
+- **`01abfbb`** · 2026-12-15 01:17 · isnotnullable (Opus 5.5) · merge of PR #32
+  Water reflections (OpenGL and Vulkan): the water check looks below the
+  middle of a surface instead of its first corner, which can sit inside
+  the pool's bank and hide the reflection on some maps.
+  - `849bcd8` isnotnullable (Opus 5.5): Water reflections: test for water below the middle of the surface
+  - `e7d9da5` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
+  - `9ab1c82` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
+  - `bfb57a8` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
+- **`f5ebead`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #40
+  Software renderer: translucent models (explosions, smoke) and translucent
+  or large textured polygons (water, glass, close sprites) are drawn by
+  every render thread in true colour, not just the main thread; same
+  pictures. Found in the first profiling run.
+  - `16b219f` isnotnullable (Opus 5.5): Software: draw translucent water and models on every thread
+  - `ab87a63` isnotnullable (Opus 5.5): Docs: first profiling result (PR #40)
+
+- **`16c62c1`** · 2026-12-15 01:02 · isnotnullable (Opus 5.5) · merge of PR #38
+  Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
+  with `usable_cores` beside it; timedemos no longer hold each frame to a
+  whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
+  - `52b6343` isnotnullable (Opus 5.5): Benchmark: all CPUs from a 32-bit build; timedemo frames under 1 ms
+  - `407ad3f` isnotnullable (Opus 5.5): Docs: benchmark core counts and timedemo pacing (PR #38)
+  - `6ad4103` isnotnullable (Opus 5.5): Docs: PR #38 merged
+
+- **`1f691bc`** · 2026-12-15 00:57 · isnotnullable (Opus 5.5) · merge of PR #36
+  Benchmark fixes from the first run on Windows: `bench_quit` no longer
+  ends the run as the map starts (only an error quits); results record the
+  window's pixel size and every logical CPU; demos run with `demomap`, so
+  saves are left alone; the script names failed runs and exits with 1.
+  - `c278527` isnotnullable (Opus 5.5): Benchmark: don't quit at map start; record pixel size
+  - `47f704e` isnotnullable (Opus 5.5): Benchmark: count every CPU, keep saves, report failed runs
+  - `b289506` isnotnullable (Opus 5.5): Docs: benchmark fixes (PR #35)
+  - `19c5db9` isnotnullable (Opus 5.5): Docs: the benchmark fixes are PR #36
+  - `64fdf89` isnotnullable (Opus 5.5): Docs: PR #36 merged
+
 - **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
   renderers, from the owner's PC.
   - `5c6a9f3` isnotnullable (Opus 5.5): Docs: water reflection shots from all three renderers
+  - `0848d5d` isnotnullable (Opus 5.5): Docs: PR #34 merged
 
 - **`e7bc3b7`** · 2026-12-15 00:42 · isnotnullable (Opus 5.5) · merge of PR #33
   Benchmark mode for other machines: a timedemo with `bench_out` writes a

@@ -6,7 +6,7 @@ demos and writes one results file for the machine, ready to commit.
 ## Running
 
 Copy `benchmark.bat` and `benchmark.ps1` next to `quake2.exe` and run
-`benchmark.bat`. To pick demos or renderers, run the script directly:
+`benchmark.bat` (double-click it, or `.\benchmark.bat` in PowerShell). To pick demos or renderers, run the script directly:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Renderers soft,gl
@@ -15,13 +15,16 @@ powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Rend
 By default it runs `demo1`, plus `stress` when `baseq2\demos\stress.dm2` is
 there. Each run is a `timedemo` in a hidden window (`test_background 2`),
 with vsync, the frame cap and sound off, at the resolution in your config.
-Test runs never write `config.cfg`, so your settings stay as they were.
+Test runs never write `config.cfg`, and demos are played with `demomap`,
+which leaves the save slots alone, so your settings and saves stay as they
+were. If any run gives no result, the script names it and exits with 1.
 
 The results go to `benchmarks\<date>-<cpu>-<gpu>.json` next to the game. That
 file holds:
 
 - the system: CPU model and instruction sets (SSE2 to AVX-512, so a CPU
-  without AVX2 such as Bulldozer shows as such), logical cores, RAM, OS
+  without AVX2 such as Bulldozer shows as such), logical cores (all of them, and how many the
+  32-bit game can use), RAM, OS
   version;
 - for each run: date, build, demo, renderer, GPU and driver strings,
   resolution, the settings that matter for speed, frames, seconds, fps,
@@ -33,7 +36,7 @@ On other systems, any timedemo with `bench_out` set writes the same file:
 
 ```sh
 ./quake2 +set test_background 2 +set vid_ref gl +set bench_out bench.json \
-    +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +map demo1.dm2
+    +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +demomap demo1.dm2
 ```
 
 ## Charts
