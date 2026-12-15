@@ -11,7 +11,9 @@ This is the project's one living document: the scope rule, what's done, in
 progress and planned, every change on `main` by topic, and a per-commit
 changelog. Every pull request updates it in the same change, and checks
 README.md, this file and every other .md file for stale text.
-[README.md](README.md) covers what this is, game data and the licence.
+[README.md](README.md) is the short overview (what this is, how to get it, the
+licence), and [docs/DETAILS.md](docs/DETAILS.md) the detailed guide to building,
+every feature's settings and the tools; both link here for the full story.
 
 ## Contents
 
@@ -85,27 +87,29 @@ Ground rules for everything below:
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in [docs/DETAILS.md](docs/DETAILS.md#water-reflections) (first in the README, [PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run under way: software in the cloud (frame hashes, 12 of 20 demos done) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each, roughly 11 hours) |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Tools merged in PR #66. Full run under way: software in the cloud (frame hashes, 12 of 20 demos done) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each, roughly 11 hours) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
-| Full settings menus | not started | Next |
+| Full settings menus, Pure Q2 / Modern preset | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Open |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48): Discord integration (Rich Presence, Join and Ask to Join) without the SDK
+- [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
-- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite (frame-exact `capture`, `rtcompare`, 20 demos); software renderer: models at the right screen edge no longer race between threads
-- [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding: open the port on the router (UPnP / NAT-PMP)
-- Older and still open: [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (render tests: deterministic demo screenshots and stress-test demos), [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48) (Discord integration), [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) (settings menus, Pure Q2 / Modern preset)
+- [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
 
 ## Plan
 
@@ -1322,11 +1326,13 @@ nothing more landed until the owner was back.
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 | PR #58 | software: AI-upscaled walls and skins at 2x |
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
+| PR #60 | benchmark charts: clear titles, captions and order |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
 | PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
 | PR #65 | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
 | PR #67 | software: AI menu, HUD and console art in true colour |
+| PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1350,7 +1356,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #66
+- **`pending`** · 2026-12-15 20:13 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
   fixed 100 frames of game time a second with seeded effects and reads
   every frame back; `rtcompare` compares the renderers frame by frame as
@@ -1363,9 +1369,18 @@ they were re-authored in UTC with the same content.)
   - `931e39d` isnotnullable (Opus 5.5): Docs: PR #66 number, open pull requests
   - `349614b` isnotnullable (Opus 5.5): Vulkan readback for capture: one host-cached buffer, read in one copy; run-suite.ps1 under PowerShell 5.1
   - `b4bccfa` isnotnullable (Opus 5.5): Merge main (PRs #65 and #67) into claude/project-thread-nc7d8s
-  - `pending` isnotnullable (Opus 5.5): capture: an error (missing demo or map) ends the capture and quits with capture_quit; docs
+  - `fbd91f6` isnotnullable (Opus 5.5): capture: an error (missing demo or map) ends the capture and quits with capture_quit; docs
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #69); changelog: PR #66 ready to merge
 
-- **`ebdfa8b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
+- **`c5e22b8`** · 2026-12-15 19:58 · isnotnullable (Opus 5.5) · merge of PR #69
+  Documentation pass: the README is a short overview (what it is, highlights,
+  how to get and play it), the specifics move to a new detailed guide,
+  `docs/DETAILS.md`; stale text fixed (open pull requests, settings menus
+  status, the software renderer's AI menu art in the texture tool's README,
+  changelog hashes for PRs #65 and #67).
+  - `ffdf0e8` isnotnullable (Opus 5.5): Docs: short README, detailed guide in docs/DETAILS.md; stale pass
+
+- **`ebdfa8b`** · 2026-12-15 18:13 · isnotnullable (Opus 5.5) · merge of PR #65
   32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
   dedicated servers run the command line after `+map` and start without a
   console on stdin; clip brushes no longer hand the game a surface read from
@@ -1378,7 +1393,7 @@ they were re-authored in UTC with the same content.)
   - `0f7dd24` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
   - `e46ae39` isnotnullable (Opus 5.5): Docs: bridge32 matches native on all three maps on the 2990WX
 
-- **`163d445`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
+- **`163d445`** · 2026-12-15 17:58 · isnotnullable (Opus 5.5) · merge of PR #67
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
   in true colour, shrunk files area-averaged so thin font strokes stay whole.
   - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour

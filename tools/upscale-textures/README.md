@@ -83,5 +83,6 @@ code), and in the software renderer when its texture filter (true colour, `sw_te
 is on: there "world graphics" draws walls near the camera at twice the original
 resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`), and model skins
 (view weapons included) at the files' own 4x.
-Farther walls (smaller mips), water, translucent surfaces, sprites, skies and the menu and
-HUD art stay original in the software renderer.
+The menu, HUD and console art (`-Pics`, `r_upscaled_pics 1`) is drawn in true colour there
+too. Farther walls (smaller mips), water, translucent surfaces, sprites and skies stay
+original in the software renderer.
