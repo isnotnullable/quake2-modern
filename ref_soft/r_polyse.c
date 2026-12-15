@@ -204,6 +204,10 @@ void R_PolysetUpdateTables (void)
 R_DrawTriangle
 ================
 */
+#if !id386
+static qboolean R_AliasQueueTri (void);
+#endif
+
 void R_DrawTriangle( void )
 {
 	spanpackage_t spans[DPS_MAXSPANS];
@@ -232,6 +236,10 @@ void R_DrawTriangle( void )
 
 	if ( d_xdenom < 0 )
 	{
+#if !id386
+		if (R_AliasQueueTri ())
+			return;
+#endif
 		a_spans = spans;
 
 		r_p0[0] = aliastriangleparms.a->u;		// u
@@ -1254,6 +1262,7 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 	const int	erroradjustup = st->erroradjustup, erroradjustdown = st->erroradjustdown;
 	const int	d_countextrastep = st->countextrastep, ubasestep = st->ubasestep;
 	int			row = st->row0;
+	int			rows = st->rows;
 
 	do
 	{
@@ -1370,7 +1379,7 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 		pspanpackage++;
 		if (++row >= v1)
 			break;		// the rest belong to later bands
-	} while (pspanpackage->count != -999999);
+	} while (--rows > 0);
 }
 
 static void R_AliasBand (int band, void *arg)
@@ -1385,10 +1394,13 @@ static void R_AliasBand (int band, void *arg)
 			R_AliasSpans_S (&aliasjobs[i], aliaspkgs + aliasjobs[i].first, v0, v1);
 }
 
+static void R_AliasSetupQueued (void);
+
 void R_FlushAliasJobs (void)
 {
 	if (!num_aliasjobs)
 		return;
+	R_AliasSetupQueued ();
 	R_RunJobs (R_AliasBand, r_numthreads * 4, (void *)(size_t)(r_numthreads * 4));
 	num_aliasjobs = 0;
 	num_aliaspkgs = 0;
@@ -1424,7 +1436,10 @@ static void R_AliasQueueSpans (spanpackage_t *pspanpackage, int blend)
 
 	if (r_numthreads <= 1)
 	{
+		for (n=0 ; pspanpackage[n].count != -999999 ; n++)
+			;
 		st.first = 0;
+		st.rows = n;
 		R_AliasSpans_S (&st, pspanpackage, 0, 0x7FFFFFFF);
 		return;
 	}
@@ -1465,6 +1480,479 @@ static qboolean R_AliasBlendQueued (spanpackage_t *pspanpackage, int blend)
 	if ((r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE))
 		return false;
 	R_AliasQueueSpans (pspanpackage, blend);
+	return true;
+}
+
+/*
+================
+Whole triangles, deferred and multithreaded
+
+The span drawing above runs on every thread, but working out each
+triangle's spans (edge table, gradients, the left-edge walk) used to run on
+the main thread for every model triangle, which made it the largest serial
+part of a busy frame.  So a triangle whose spans would be queued anyway is
+now queued whole (R_AliasQueueTri): its three vertices and the state of its
+entity.  R_FlushAliasJobs first sets up all queued triangles on every
+thread, each into its own slots (R_AliasSetupBand), then draws them in queue
+order by bands exactly as before, so the output is the same pixel for pixel.
+
+The setup is the C code of R_DrawTriangle, R_PolysetSetEdgeTable,
+R_PolysetCalcGradients and R_RasterizeAliasPolySmooth with its globals in a
+local struct (polyctx_t); the 8-bit translucent and other drawers still use
+the originals.
+================
+*/
+typedef struct
+{
+	byte			*pskin;
+	int				skinwidth, skinheight;
+	const unsigned	*skin32;
+	int				irmode;
+	int				tint[3];
+	int				blend, tcalpha;
+	byte			*viewbuffer;
+	short			*pzbuffer;
+	int				screenwidth, zwidth;
+} aliasent_t;
+
+typedef struct
+{
+	int		p[3][6];	// u, v, s, t, light, zi
+	int		xdenom;
+	int		ent;		// aliasents
+	int		job;		// its two aliasjobs (top and bottom part of the right edge)
+	int		first;		// its slots in aliaspkgs
+} aliastri_t;
+
+static aliasent_t	*aliasents;
+static int			num_aliasents, max_aliasents;
+static aliastri_t	*aliastris;
+static int			num_aliastris, max_aliastris;
+
+/* edgetables[] as vertex numbers (-1 for none) */
+static const signed char edgetable_idx[12][9] = {
+	{0, 1, 0, 2, -1, 2, 0, 1, 2},
+	{0, 2, 1, 0, 2,  1, 1, 2, -1},
+	{1, 1, 0, 2, -1, 1, 1, 2, -1},
+	{0, 1, 1, 0, -1, 2, 1, 2, 0},
+	{0, 2, 0, 2, 1,  1, 0, 1, -1},
+	{0, 1, 2, 1, -1, 1, 2, 0, -1},
+	{0, 1, 2, 1, -1, 2, 2, 0, 1},
+	{0, 2, 2, 1, 0,  1, 2, 0, -1},
+	{0, 1, 1, 0, -1, 1, 1, 2, -1},
+	{1, 1, 2, 1, -1, 1, 0, 1, -1},
+	{1, 1, 1, 0, -1, 1, 2, 0, -1},
+	{0, 1, 0, 2, -1, 1, 0, 1, -1},
+};
+
+typedef struct
+{
+	const aliasent_t	*e;
+	int		lstepx, sstepx, tstepx, zistepx, lstepy, sstepy, tstepy, zistepy;
+	int		sstepxfrac, tstepxfrac, ststepxwhole;
+	int		ubasestep, errorterm, erroradjustup, erroradjustdown;
+	int		aspancount, countextrastep;
+	spanpackage_t	*pkg;
+	byte	*pdest, *ptex;
+	short	*pz;
+	int		sfrac, tfrac, light, zi;
+	int		ptexextrastep, sfracextrastep, tfracextrastep, lightextrastep, pdestextrastep;
+	int		lightbasestep, pdestbasestep, ptexbasestep, sfracbasestep, tfracbasestep;
+	int		ziextrastep, zibasestep, pzextrastep, pzbasestep;
+} polyctx_t;
+
+static int R_AliasEdgeTable (const int p[3][6])
+{
+	int	edgetableindex = 0;
+
+	if (p[0][1] >= p[1][1])
+	{
+		if (p[0][1] == p[1][1])
+			return p[0][1] < p[2][1] ? 2 : 5;
+		edgetableindex = 1;
+	}
+	if (p[0][1] == p[2][1])
+		return edgetableindex ? 8 : 9;
+	else if (p[1][1] == p[2][1])
+		return edgetableindex ? 10 : 11;
+	if (p[0][1] > p[2][1])
+		edgetableindex += 2;
+	if (p[1][1] > p[2][1])
+		edgetableindex += 4;
+	return edgetableindex;
+}
+
+static void R_AliasGradients (polyctx_t *c, const int p[3][6], int xdenom, int skinwidth)
+{
+	float	xstepdenominv, ystepdenominv, t0, t1;
+	float	p01_minus_p21, p11_minus_p21, p00_minus_p20, p10_minus_p20;
+
+	p00_minus_p20 = p[0][0] - p[2][0];
+	p01_minus_p21 = p[0][1] - p[2][1];
+	p10_minus_p20 = p[1][0] - p[2][0];
+	p11_minus_p21 = p[1][1] - p[2][1];
+
+	xstepdenominv = 1.0 / (float)xdenom;
+	ystepdenominv = -xstepdenominv;
+
+	t0 = p[0][4] - p[2][4];
+	t1 = p[1][4] - p[2][4];
+	c->lstepx = (int)ceil((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
+	c->lstepy = (int)ceil((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+
+	t0 = p[0][2] - p[2][2];
+	t1 = p[1][2] - p[2][2];
+	c->sstepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
+	c->sstepy = (int)((t1 * p00_minus_p20 - t0* p10_minus_p20) * ystepdenominv);
+
+	t0 = p[0][3] - p[2][3];
+	t1 = p[1][3] - p[2][3];
+	c->tstepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
+	c->tstepy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+
+	t0 = p[0][5] - p[2][5];
+	t1 = p[1][5] - p[2][5];
+	c->zistepx = (int)((t1 * p01_minus_p21 - t0 * p11_minus_p21) * xstepdenominv);
+	c->zistepy = (int)((t1 * p00_minus_p20 - t0 * p10_minus_p20) * ystepdenominv);
+
+	c->sstepxfrac = c->sstepx & 0xFFFF;
+	c->tstepxfrac = c->tstepx & 0xFFFF;
+	c->ststepxwhole = skinwidth * (c->tstepx >> 16) + (c->sstepx >> 16);
+}
+
+static void R_AliasLineScan (polyctx_t *c, int startu, int startv, int endu, int endv)
+{
+	int	tm = endu - startu, tn = endv - startv;
+
+	c->errorterm = -1;
+	if (tm <= 16 && tm >= -15 && tn <= 16 && tn >= -15)
+	{
+		const adivtab_t *ptemp = &adivtab[((tm+15) << 5) + (tn+15)];
+		c->ubasestep = ptemp->quotient;
+		c->erroradjustup = ptemp->remainder;
+		c->erroradjustdown = tn;
+	}
+	else
+	{
+		FloorDivMod ((float)tm, (float)tn, &c->ubasestep, &c->erroradjustup);
+		c->erroradjustdown = tn;
+	}
+}
+
+static void R_AliasPutPkg (polyctx_t *c)
+{
+	c->pkg->pdest = c->pdest;
+	c->pkg->pz = c->pz;
+	c->pkg->count = c->aspancount;
+	c->pkg->ptex = c->ptex;
+	c->pkg->sfrac = c->sfrac;
+	c->pkg->tfrac = c->tfrac;
+	c->pkg->light = c->light;
+	c->pkg->zi = c->zi;
+	c->pkg++;
+}
+
+static void R_AliasScanLeft (polyctx_t *c, int height)
+{
+	const int skinwidth = c->e->skinwidth;
+
+	do
+	{
+		R_AliasPutPkg (c);
+
+		c->errorterm += c->erroradjustup;
+		if (c->errorterm >= 0)
+		{
+			c->pdest += c->pdestextrastep;
+			c->pz += c->pzextrastep;
+			c->aspancount += c->countextrastep;
+			c->ptex += c->ptexextrastep;
+			c->sfrac += c->sfracextrastep;
+			c->ptex += c->sfrac >> 16;
+			c->sfrac &= 0xFFFF;
+			c->tfrac += c->tfracextrastep;
+			if (c->tfrac & 0x10000)
+			{
+				c->ptex += skinwidth;
+				c->tfrac &= 0xFFFF;
+			}
+			c->light += c->lightextrastep;
+			c->zi += c->ziextrastep;
+			c->errorterm -= c->erroradjustdown;
+		}
+		else
+		{
+			c->pdest += c->pdestbasestep;
+			c->pz += c->pzbasestep;
+			c->aspancount += c->ubasestep;
+			c->ptex += c->ptexbasestep;
+			c->sfrac += c->sfracbasestep;
+			c->ptex += c->sfrac >> 16;
+			c->sfrac &= 0xFFFF;
+			c->tfrac += c->tfracbasestep;
+			if (c->tfrac & 0x10000)
+			{
+				c->ptex += skinwidth;
+				c->tfrac &= 0xFFFF;
+			}
+			c->light += c->lightbasestep;
+			c->zi += c->zibasestep;
+		}
+	} while (--height);
+}
+
+/* one left edge: from top to bottom, height rows */
+static void R_AliasLeftEdge (polyctx_t *c, const int *top, const int *bottom, int first)
+{
+	const aliasent_t	*e = c->e;
+	int		height = bottom[1] - top[1];
+	int		working_lstepx;
+
+	c->ptex = e->pskin + (top[2] >> 16) + (top[3] >> 16) * e->skinwidth;
+	if (first)
+	{
+		c->sfrac = top[2] & 0xFFFF;
+		c->tfrac = top[3] & 0xFFFF;
+	}
+	else
+	{
+		c->sfrac = 0;
+		c->tfrac = 0;
+	}
+	c->light = top[4];
+	c->zi = top[5];
+	c->pdest = e->viewbuffer + top[1] * e->screenwidth + top[0];
+	c->pz = e->pzbuffer + top[1] * e->zwidth + top[0];
+
+	if (height == 1)
+	{
+		R_AliasPutPkg (c);
+		return;
+	}
+
+	R_AliasLineScan (c, top[0], top[1], bottom[0], bottom[1]);
+	c->pzbasestep = e->zwidth + c->ubasestep;
+	c->pzextrastep = c->pzbasestep + 1;
+	c->pdestbasestep = e->screenwidth + c->ubasestep;
+	c->pdestextrastep = c->pdestbasestep + 1;
+
+	working_lstepx = c->ubasestep < 0 ? c->lstepx - 1 : c->lstepx;
+
+	c->countextrastep = c->ubasestep + 1;
+	c->ptexbasestep = ((c->sstepy + c->sstepx * c->ubasestep) >> 16) +
+			((c->tstepy + c->tstepx * c->ubasestep) >> 16) * e->skinwidth;
+	c->sfracbasestep = (c->sstepy + c->sstepx * c->ubasestep) & 0xFFFF;
+	c->tfracbasestep = (c->tstepy + c->tstepx * c->ubasestep) & 0xFFFF;
+	c->lightbasestep = c->lstepy + working_lstepx * c->ubasestep;
+	c->zibasestep = c->zistepy + c->zistepx * c->ubasestep;
+
+	c->ptexextrastep = ((c->sstepy + c->sstepx * c->countextrastep) >> 16) +
+			((c->tstepy + c->tstepx * c->countextrastep) >> 16) * e->skinwidth;
+	c->sfracextrastep = (c->sstepy + c->sstepx*c->countextrastep) & 0xFFFF;
+	c->tfracextrastep = (c->tstepy + c->tstepx*c->countextrastep) & 0xFFFF;
+	c->lightextrastep = c->lightbasestep + working_lstepx;
+	c->ziextrastep = c->zibasestep + c->zistepx;
+
+	R_AliasScanLeft (c, height);
+}
+
+/* the state R_AliasSpans_S needs for one part of the right edge */
+static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const spanpackage_t *pkgs, int first, int rows)
+{
+	const aliasent_t	*e = c->e;
+
+	st->aspancount = c->aspancount;
+	st->errorterm = c->errorterm;
+	st->erroradjustup = c->erroradjustup;
+	st->erroradjustdown = c->erroradjustdown;
+	st->countextrastep = c->countextrastep;
+	st->ubasestep = c->ubasestep;
+	st->zistepx = c->zistepx;
+	st->lstepx = c->lstepx;
+	st->ststepxwhole = c->ststepxwhole;
+	st->sstepxfrac = c->sstepxfrac;
+	st->tstepxfrac = c->tstepxfrac;
+	st->skinwidth = e->skinwidth;
+	st->skinlast = e->skinwidth * e->skinheight - 1;
+	st->irmode = e->irmode;
+	st->skin8 = e->pskin;
+	st->skin32 = e->skin32;
+	st->tint[0] = e->tint[0];
+	st->tint[1] = e->tint[1];
+	st->tint[2] = e->tint[2];
+	st->blend = e->blend;
+	st->tcalpha = e->tcalpha;
+	st->first = first;
+	st->rows = rows;
+	st->row0 = rows > 0 ? ((byte *)pkgs[first].pdest - e->viewbuffer) / e->screenwidth : 0x7FFFFFFF;
+}
+
+static void R_AliasSetupTri (const aliastri_t *tri)
+{
+	polyctx_t		c;
+	const signed char	*et = edgetable_idx[R_AliasEdgeTable (tri->p)];
+	const int		*plefttop, *prighttop, *pleftbottom, *prightbottom;
+	int				initialrightheight, height;
+	aliasspanstate_t	*st = aliasjobs + tri->job;
+
+	c.e = aliasents + tri->ent;
+	R_AliasGradients (&c, tri->p, tri->xdenom, c.e->skinwidth);
+
+	plefttop = tri->p[et[2]];
+	pleftbottom = tri->p[et[3]];
+	prighttop = tri->p[et[6]];
+	prightbottom = tri->p[et[7]];
+	initialrightheight = prightbottom[1] - prighttop[1];
+
+	// the left edge, top part and then the bottom part
+	c.pkg = aliaspkgs + tri->first;
+	c.aspancount = plefttop[0] - prighttop[0];
+	R_AliasLeftEdge (&c, plefttop, pleftbottom, 1);
+	if (et[1] == 2)
+	{
+		plefttop = pleftbottom;
+		pleftbottom = tri->p[et[4]];
+		c.aspancount = plefttop[0] - prighttop[0];
+		R_AliasLeftEdge (&c, plefttop, pleftbottom, 0);
+	}
+
+	// the right edge, top part
+	R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
+	c.aspancount = 0;
+	c.countextrastep = c.ubasestep + 1;
+	R_AliasPartState (&c, &st[0], aliaspkgs, tri->first, initialrightheight);
+
+	// and its bottom part
+	if (et[5] == 2)
+	{
+		c.aspancount = prightbottom[0] - prighttop[0];
+		prighttop = prightbottom;
+		prightbottom = tri->p[et[8]];
+		height = prightbottom[1] - prighttop[1];
+		R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
+		c.countextrastep = c.ubasestep + 1;
+		R_AliasPartState (&c, &st[1], aliaspkgs, tri->first + initialrightheight, height);
+	}
+	else
+		R_AliasPartState (&c, &st[1], aliaspkgs, 0, 0);
+}
+
+static void R_AliasSetupBand (int band, void *arg)
+{
+	int nbands = (int)(size_t)arg;
+	int i0 = num_aliastris * band / nbands;
+	int i1 = num_aliastris * (band + 1) / nbands;
+	int i;
+
+	for (i=i0 ; i<i1 ; i++)
+		R_AliasSetupTri (&aliastris[i]);
+}
+
+/* called by R_FlushAliasJobs before the bands are drawn */
+static void R_AliasSetupQueued (void)
+{
+	int n;
+
+	if (!num_aliastris)
+		return;
+	n = r_numthreads > 1 ? r_numthreads * 4 : 1;
+	if (n > num_aliastris)
+		n = num_aliastris;
+	R_RunJobs (R_AliasSetupBand, n, (void *)(size_t)n);
+	num_aliastris = 0;
+	num_aliasents = 0;
+}
+
+/*
+Queues the triangle in aliastriangleparms when its spans would be queued
+anyway (opaque, or true-colour translucent); false leaves it to the caller.
+d_xdenom is already set and negative.
+*/
+static qboolean R_AliasQueueTri (void)
+{
+	const finalvert_t	*v[3] = { aliastriangleparms.a, aliastriangleparms.b, aliastriangleparms.c };
+	aliasent_t	e;
+	aliastri_t	*tri;
+	int			blend, i, vmin, vmax, rows;
+
+	if (d_pdrawspans == R_PolysetDrawSpans8_Opaque)
+		blend = 0;
+	else if (d_pdrawspans == R_PolysetDrawSpans8_33 || d_pdrawspans == R_PolysetDrawSpans8_66)
+	{
+		if (!r_tc_frame || !r_aliasskin32 || r_numthreads <= 1)
+			return false;
+		if ((r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE))
+			return false;
+		blend = d_pdrawspans == R_PolysetDrawSpans8_33 ? 33 : 66;
+	}
+	else
+		return false;
+
+	memset (&e, 0, sizeof(e));
+	e.pskin = (byte *)r_affinetridesc.pskin;
+	e.skinwidth = r_affinetridesc.skinwidth;
+	e.skinheight = r_affinetridesc.skinheight;
+	e.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
+	e.skin32 = (r_tc_frame && !e.irmode) ? r_aliasskin32 : NULL;
+	e.tint[0] = r_aliastint[0];
+	e.tint[1] = r_aliastint[1];
+	e.tint[2] = r_aliastint[2];
+	e.blend = blend;
+	e.tcalpha = r_alias_tcalpha;
+	e.viewbuffer = d_viewbuffer;
+	e.pzbuffer = d_pzbuffer;
+	e.screenwidth = r_screenwidth;
+	e.zwidth = d_zwidth;
+	if (!num_aliasents || memcmp (&aliasents[num_aliasents-1], &e, sizeof(e)))
+	{
+		if (num_aliasents == max_aliasents)
+		{
+			max_aliasents = max_aliasents ? max_aliasents * 2 : 256;
+			aliasents = realloc (aliasents, max_aliasents * sizeof(*aliasents));
+		}
+		aliasents[num_aliasents++] = e;
+	}
+
+	if (num_aliastris == max_aliastris)
+	{
+		max_aliastris = max_aliastris ? max_aliastris * 2 : 4096;
+		aliastris = realloc (aliastris, max_aliastris * sizeof(*aliastris));
+	}
+	tri = &aliastris[num_aliastris++];
+	for (i=0 ; i<3 ; i++)
+	{
+		tri->p[i][0] = v[i]->u;
+		tri->p[i][1] = v[i]->v;
+		tri->p[i][2] = v[i]->s;
+		tri->p[i][3] = v[i]->t;
+		tri->p[i][4] = v[i]->l;
+		tri->p[i][5] = v[i]->zi;
+	}
+	tri->xdenom = d_xdenom;
+	tri->ent = num_aliasents - 1;
+
+	// two span states, and a package for every row it covers
+	vmin = vmax = tri->p[0][1];
+	for (i=1 ; i<3 ; i++)
+	{
+		if (tri->p[i][1] < vmin) vmin = tri->p[i][1];
+		if (tri->p[i][1] > vmax) vmax = tri->p[i][1];
+	}
+	rows = vmax - vmin + 1;
+	if (num_aliasjobs + 2 > max_aliasjobs)
+	{
+		max_aliasjobs = max_aliasjobs ? max_aliasjobs * 2 : 4096;
+		aliasjobs = realloc (aliasjobs, max_aliasjobs * sizeof(*aliasjobs));
+	}
+	tri->job = num_aliasjobs;
+	num_aliasjobs += 2;
+	if (num_aliaspkgs + rows > max_aliaspkgs)
+	{
+		max_aliaspkgs = (num_aliaspkgs + rows) * 2;
+		aliaspkgs = realloc (aliaspkgs, max_aliaspkgs * sizeof(*aliaspkgs));
+	}
+	tri->first = num_aliaspkgs;
+	num_aliaspkgs += rows;
 	return true;
 }
 #endif
