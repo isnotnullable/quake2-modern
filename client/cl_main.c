@@ -1915,10 +1915,25 @@ void CL_Frame (int msec)
 CL_Init
 ====================
 */
+/*
+====================
+CL_LevelReady
+
+For "waitready": the level is loaded and drawn, and the player is in it.
+====================
+*/
+static qboolean CL_LevelReady (void)
+{
+	return cls.state == ca_active && cl.refresh_prepped && cl.frame.valid
+		&& !cls.disable_screen;
+}
+
 void CL_Init (void)
 {
 	if (dedicated->value)
 		return;		// nothing running on the client
+
+	Cmd_ReadyCheck = CL_LevelReady;
 
 	// all archived variables will now be loaded
 
