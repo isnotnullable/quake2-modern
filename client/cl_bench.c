@@ -53,6 +53,8 @@ static void bench_strcat (char *dst, int size, const char *src)
 		bench_strncpyz (dst + len, src, size - len);
 }
 
+extern int	vid_realwidth, vid_realheight;	// cl_scrn.c: pixels, not the UI scale
+
 static cvar_t	*bench_out;
 static cvar_t	*bench_quit;
 
@@ -222,7 +224,7 @@ static void write_run (FILE *f, int frames, float seconds)
 	json_str (f, Cvar_VariableString ("r_gpu"));
 	fprintf (f, ",\n      \"driver\": ");
 	json_str (f, Cvar_VariableString ("r_driver"));
-	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", viddef.width, viddef.height);
+	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", vid_realwidth, vid_realheight);
 	fprintf (f, ",\n      \"settings\": {\"sw_texfilter\": %g, \"sw_threads\": %g, \"r_reflect\": %g, \"vid_vsync\": %g, \"vid_maxfps\": %g, \"r_upscaled\": %g}",
 		Cvar_VariableValue ("sw_texfilter"), Cvar_VariableValue ("sw_threads"),
 		Cvar_VariableValue ("r_reflect"), Cvar_VariableValue ("vid_vsync"),
