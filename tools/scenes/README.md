@@ -22,7 +22,10 @@ Commands they use (single player cheats, or `+set cheats 1` in deathmatch):
 * `setviewpos x y z [pitch yaw [roll]]` puts the eye there. `viewpos` prints
   the current spot as a `setviewpos` line.
 * `hurt [damage]` damages you (never below 1 health), with the blood in view.
-* `wait N` waits N frames (plain `wait` is still one frame).
+* `waitready` holds the script until the map is loaded and the player is in
+  it, so the waits after it don't run out during loading.
+* `wait N` waits N frames (plain `wait` is still one frame). Frames are
+  counted once each, however often the command buffer runs in a frame.
 
 On Linux, `run-scenes.sh <game dir> <out dir> [soft gl vk]` renders all of
 them headless under Xvfb. On Windows, run a scene with
