@@ -689,6 +689,15 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32);
 extern struct surfcache_s *sc_base;
 void R_InitCaches (void);
 extern cvar_t *sw_texfilter;
+
+/* r_simd.c: SIMD versions of the hottest loops, the same pixels as the C */
+typedef void (*tc_bilerp_fn_t) (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
+	fixed16_t s, fixed16_t t, fixed16_t sstep, fixed16_t tstep, int n,
+	byte *pdest, byte *pindex8, unsigned *pdest32, unsigned tag);
+extern cvar_t	*sw_simd;
+extern int		r_simd_level, r_simd_cpu;
+extern tc_bilerp_fn_t	tc_bilerp_run;
+void R_SimdInit (void);
 void D_DrawZSpans (espan_t *pspans);
 void Turbulent8 (espan_t *pspan);
 void NonTurbulent8 (espan_t *pspan);	//PGM

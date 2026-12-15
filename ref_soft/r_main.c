@@ -260,6 +260,7 @@ void R_Register (void)
 	sw_reportedgeout = ri.Cvar_Get ("sw_reportedgeout", "0", 0);
 	sw_reportsurfout = ri.Cvar_Get ("sw_reportsurfout", "0", 0);
 	sw_stipplealpha = ri.Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
+	sw_simd = ri.Cvar_Get( "sw_simd", "-1", 0 );	// -1 auto (timed), 0 C, 1 SSE2, 2 AVX2 (r_simd.c)
 	sw_texfilter = ri.Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );	// 1 = true colour + bilinear (GL look), 2 = dither
 	sw_surfcacheoverride = ri.Cvar_Get ("sw_surfcacheoverride", "0", 0);
 	sw_waterwarp = ri.Cvar_Get ("sw_waterwarp", "1", 0);
@@ -1142,6 +1143,8 @@ void R_BeginFrame( float camera_separation )
 	extern void Draw_BuildGammaTable( void );
 
 	R_ThreadsFrame ();
+	if (sw_simd->modified)
+		R_SimdInit ();
 	R_ProfileFrame ();
 	R_TC_BeginFrame ();
 

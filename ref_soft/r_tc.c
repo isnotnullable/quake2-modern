@@ -442,6 +442,19 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 				}
 			}
 
+			if (tc_bilerp_run)
+			{
+				// SSE2 / AVX2 (r_simd.c): the same pixels as the loop below
+				tc_bilerp_run (pbase, pbase32, cw, maxx, maxy, s, t, sstep, tstep,
+					spancount, pdest, pindex8, pdest32, tag);
+				pdest += spancount;
+				pindex8 += spancount;
+				pdest32 += spancount;
+				s = snext;
+				t = tnext;
+				continue;
+			}
+
 			do
 			{
 				int			ss, tt, x0, y0, x1, y1, fx, fy;
