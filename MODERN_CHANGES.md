@@ -899,7 +899,9 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #29
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Changelog: PR #29 merge hash filled in.
+- **`62b203a`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5) · merge of PR #29
   Water reflections in OpenGL and Vulkan (`r_reflect`, off by default): one
   water level a frame, the scene drawn again from the mirrored eye with
   everything below the water clipped away, then blended over the water
@@ -910,7 +912,7 @@ they were re-authored in UTC with the same content.)
   - `b6b4844` isnotnullable (Opus 5.5): Merge main into water-reflections
   - `a4dbb05` isnotnullable (Opus 5.5): Docs: water reflections
   - `578894a` isnotnullable (Opus 5.5): Docs: water reflections on the GTX 1080 Ti
-  - `pending` isnotnullable (Opus 5.5): Merge main into water-reflections; docs: PR #29 merged
+  - `ef0b631` isnotnullable (Opus 5.5): Merge main into water-reflections; docs: PR #29 merged
 - **`6a21845`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
   Test scenes time the same in every renderer: `waitready` holds a script
   until the map is running, and `wait N` counts real frames. Plan: a
