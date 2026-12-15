@@ -17,7 +17,7 @@
 #include <tlhelp32.h>
 
 #define PROF_HASH		(1 << 17)
-#define PROF_THREADS	(1 + 32)
+#define PROF_THREADS	(1 + 64)
 
 typedef struct
 {
@@ -154,7 +154,7 @@ static void Prof_Finish (void)
 
 void R_Profile_f (void)
 {
-	HANDLE	workers[32];
+	HANDLE	workers[64];
 	int		n, i;
 
 	if (prof_sampler)
@@ -188,7 +188,7 @@ void R_Profile_f (void)
 	prof_numthreads = 0;
 	DuplicateHandle (GetCurrentProcess (), GetCurrentThread (), GetCurrentProcess (),
 		&prof_threads[prof_numthreads++], 0, FALSE, DUPLICATE_SAME_ACCESS);
-	n = RT_GetThreadHandles (workers, 32);
+	n = RT_GetThreadHandles (workers, 64);
 	for (i=0 ; i<n && prof_numthreads < PROF_THREADS ; i++)
 		DuplicateHandle (GetCurrentProcess (), workers[i], GetCurrentProcess (),
 			&prof_threads[prof_numthreads++], 0, FALSE, DUPLICATE_SAME_ACCESS);
