@@ -1824,9 +1824,13 @@ plain stone, and Stable Diffusion paints them as smeared horizontal streaks
 that no colour or grain matching hides (the owner's PC run after PR #47).
 So each side is the original's own outer band, reflected about its edge:
 same grain, same colour, and no seam at all.  The original's outermost
-columns can be a darker rim (from the 4:3 art's border); those are found
-per side and reflected over as well, so the rim doesn't show as a line.
+columns can be a darker or brighter rim (the 4:3 art's border, or the
+upscaler's edge artefacts); at least 3 columns, and any that differ from
+the band behind them by over 5%, are reflected over as well, so the rim
+doesn't show as a line.
 */
+#define WIDE_RIM_MIN	3
+
 static int WideDarkRim (const byte *pic, int w, int h, int right)
 {
 	double	col[64], m = 0;
@@ -1847,9 +1851,13 @@ static int WideDarkRim (const byte *pic, int w, int h, int right)
 			m += col[x];
 	}
 	m /= 48;
+	// the upscaler leaves its own artefacts in the outermost columns (the
+	// owner's PC run showed a thin bright dashed line at the mirror axis),
+	// so at least WIDE_RIM_MIN columns are always reflected over
+	k = WIDE_RIM_MIN;
 	for (x = 0 ; x < 16 ; x++)
-		if (col[x] < 0.9 * m)
-			k = x + 1;
+		if (fabs (col[x] - m) > 0.05 * m)
+			k = x + 1 > k ? x + 1 : k;
 	return k;
 }
 
@@ -1874,7 +1882,7 @@ static void WideMirrorSides (byte *wide, int ow, int h, const byte *pic, int w, 
 			memcpy (wide + (y*ow + x)*4, pic + (y*w + src)*4, 4);
 		}
 	if (report)
-		printf ("mirrored sides: dark rim %i px left, %i px right\n", kl, kr);
+		printf ("mirrored sides: rim %i px left, %i px right\n", kl, kr);
 }
 
 static int wide_ai_sides;	// --ai-sides: keep the painted strips (matched)

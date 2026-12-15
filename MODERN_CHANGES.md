@@ -1014,7 +1014,8 @@ they were re-authored in UTC with the same content.)
   - `547c7c6` isnotnullable (Opus 5.5): Changelog: PR #47
   - `4005454` isnotnullable (Opus 5.5): 16:9 console: gentler colour match (block stats, gain 0.67–1.5)
   - `852b167` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
-  - `pending` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
+  - `6156d33` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
+  - `pending` isnotnullable (Opus 5.5): 16:9 console: reflect over the outer 3 columns too (no line at the axis)
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
