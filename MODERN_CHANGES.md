@@ -966,7 +966,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #43
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #44
+  Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
+  the OpenGL image code); the texture tool's README and this file said
+  OpenGL only.
+  - `b17cdfa` isnotnullable (Opus 5.5): Docs: AI-upscaled textures work in Vulkan too
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #44
+- **`42b68d5`** · 2026-12-15 01:31 · isnotnullable (Opus 5.5) · merge of PR #43
   Benchmark results split each frame's time into the 3D view, presenting
   it, and (software) the part drawn by all render threads, so the serial
   part shows up on many-core machines.
