@@ -1004,7 +1004,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
+- **`pending`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
+  Build fix: the macOS (clang) build failed since PR #31 because
+  `r_mirror.c` called three `r_main.c` functions without prototypes; they
+  are now declared in `r_local.h`. Changelog: PR #45 hash and a missing
+  PR #40 sub-commit.
+  - `4670b85` isnotnullable (Opus 5.5): ref_soft: declare the r_main.c functions r_mirror.c calls
+- **`1b8cc0c`** · 2026-12-15 01:58 · isnotnullable (Opus 5.5) · merge of PR #45
   Documentation stale pass and the first benchmark results: the 2990WX and
   GTX 1080 Ti on demo1 at 2560x1440 (software 73 fps, OpenGL 1,621,
   Vulkan 960), with the fps and per-frame charts. Takes in the docs audit
@@ -1016,7 +1022,7 @@ they were re-authored in UTC with the same content.)
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
   - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
 
-- **`5488b6a`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #44
+- **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
   the OpenGL image code); the texture tool's README and this file said
   OpenGL only.
@@ -1074,6 +1080,7 @@ they were re-authored in UTC with the same content.)
   pictures. Found in the first profiling run.
   - `16b219f` isnotnullable (Opus 5.5): Software: draw translucent water and models on every thread
   - `ab87a63` isnotnullable (Opus 5.5): Docs: first profiling result (PR #40)
+  - `8bb3f9d` isnotnullable (Opus 5.5): Docs: PR #40 merged
 
 - **`16c62c1`** · 2026-12-15 01:02 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
@@ -1111,7 +1118,7 @@ they were re-authored in UTC with the same content.)
   - `d9bdb35` isnotnullable (Opus 5.5): Merge main into bench-mode
   - `6a5e5fb` isnotnullable (Opus 5.5): Docs: PR #33 merged
 
-- **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`96852ee`** · 2026-12-15 00:39 · isnotnullable (Opus 5.5)
   Plan: rail colours, the mod installer and subtitles kept as Modern-only
   (never on in Pure Q2), review flags cleared; uncapped framerate marked
   done. Changelog: PRs #28, #30, #31 hashes and missing sub-commits.
