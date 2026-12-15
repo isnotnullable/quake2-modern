@@ -1310,7 +1310,8 @@ void R_BuildPolygonFromSurface(msurface_t *fa)
 		r_polydesc.pixels       = scache->data;
 		r_polydesc.pixel_width  = scache->width;
 		r_polydesc.pixel_height = scache->height;
-		r_polydesc.pixels32     = (r_tc_frame && scache->tcoffset) ? (unsigned *)(scache->data + scache->tcoffset) : NULL;
+		// an upscaled plane has another layout; these polygons use 8 bits
+		r_polydesc.pixels32     = (r_tc_frame && scache->tcoffset && !scache->tcshift) ? (unsigned *)(scache->data + scache->tcoffset) : NULL;
 		r_polydesc.keyed        = 0;
 
 		tmins[0] = fa->texturemins[0];

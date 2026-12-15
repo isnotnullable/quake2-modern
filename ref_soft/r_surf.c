@@ -261,7 +261,7 @@ void R_InitCaches (void)
 		// 1920x1080), which is nothing for a modern machine.
 		pix = vid.width*vid.height;
 		if (pix > 64000)
-			size += (pix-64000)*(r_tc_cachemode ? 40 : 12);	// 32-bit planes are 4x bigger
+			size += (pix-64000)*(r_tc_upmode ? 80 : r_tc_cachemode ? 40 : 12);	// 32-bit planes are 4x bigger, 2x ones 16x
 	}		
 
 	// round up to page size
@@ -318,7 +318,8 @@ surfcache_t     *D_SCAlloc (int width, int size)
 	if ((width < 0) || (width > 256))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache width %d\n", width);
 
-	if ((size <= 0) || (size > 0x10000*5+4))
+	// 8 bits plus a 32-bit plane: 5 bytes a texel, 17 with a 2x plane (r_upscaled)
+	if ((size <= 0) || (size > 0x10000*(r_tc_upmode ? 17 : 5)+4))
 		ri.Sys_Error (ERR_FATAL,"D_SCAlloc: bad cache size %d\n", size);
 	
 	size = (int)(offsetof(surfcache_t, data) + size);
@@ -507,9 +508,23 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 	{
 		int pix = r_drawsurf.surfwidth * r_drawsurf.surfheight;
 		int tco = r_tc_cachemode ? ((pix + 3) & ~3) : 0;
+		int tcshift = 0;
 
-		cache = D_SCAlloc (r_drawsurf.surfwidth, tco ? tco + pix*4 : pix);
+		/*
+		r_upscaled: the nearest mip of an opaque surface gets a 32-bit plane
+		at twice the resolution, from the AI-upscaled texture, unless that
+		plane would pass TC_UP_MAXBYTES; farther mips and anything drawn by
+		the polygon path (translucent, warped) stay as they are.
+		*/
+		if (tco && miplevel == 0 && r_tc_upmode
+			&& !(surface->texinfo->flags & (SURF_TRANS33|SURF_TRANS66|SURF_WARP|SURF_SKY))
+			&& pix * 4 * 4 <= TC_UP_MAXBYTES
+			&& R_TC_UpscaledPixels (r_drawsurf.image))
+			tcshift = 1;
+
+		cache = D_SCAlloc (r_drawsurf.surfwidth, tco ? tco + (pix*4 << (2*tcshift)) : pix);
 		cache->tcoffset = tco;
+		cache->tcshift = tcshift;
 		cache->height = r_drawsurf.surfheight;	// D_SCAlloc derives it from the size, which includes the 32-bit plane
 		surface->cachespots[miplevel] = cache;
 		cache->owner = &surface->cachespots[miplevel];
@@ -518,6 +533,11 @@ surfcache_t *D_CacheSurface (msurface_t *surface, int miplevel)
 	
 	if (cache->batch == sc_batch)
 		D_FlushSolidJobs ();	// a queued job still reads this block
+
+	// an animated texture reuses its 2x block: load the new frame's copy now
+	// (main thread); a frame without one is filled from its 8-bit texels
+	if (cache->tcshift)
+		R_TC_UpscaledPixels (r_drawsurf.image);
 
 	if (surface->dlightframe == r_framecount)
 		cache->dlight = 1;

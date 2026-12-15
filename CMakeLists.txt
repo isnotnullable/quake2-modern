@@ -150,8 +150,8 @@ add_library(ref_soft MODULE
   ref_soft/r_edge.c ref_soft/r_image.c ref_soft/r_light.c ref_soft/r_main.c
   ref_soft/r_misc.c ref_soft/r_model.c ref_soft/r_part.c ref_soft/r_poly.c
   ref_soft/r_polyse.c ref_soft/r_rast.c ref_soft/r_scan.c ref_soft/r_sprite.c
-  ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_thread.c ref_soft/r_prof.c
-  ref_soft/r_mirror.c ref_shared/r_reflect.c
+  ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_simd.c ref_soft/r_thread.c ref_soft/r_prof.c
+  ref_soft/r_mirror.c ref_shared/r_reflect.c ref_shared/r_upscaled.c
   sdl/rw_sdl.c ${PLATFORM_SH} ${SHARED})
 find_package(Threads REQUIRED)
 target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})

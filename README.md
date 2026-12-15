@@ -15,7 +15,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
   unchanged movement physics, and one vsync setting for both renderers
 * Classic, HD remaster or AI-upscaled cinematics
-* Optional AI-upscaled textures (OpenGL and Vulkan), off by default
+* Optional AI-upscaled textures (OpenGL and Vulkan; world textures and model skins in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
 * WASD and mouselook defaults
 * Settings menus for every option, with a one-step Pure Q2 / Modern preset
 * An optional Modern game (its own folder, id's game code untouched in

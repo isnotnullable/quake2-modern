@@ -867,6 +867,8 @@ static qboolean R_AliasSetupSkin (void)
 
 	r_affinetridesc.pskin = pskindesc->pixels[0];
 	r_aliasskin32 = r_tc_frame ? R_TC_SkinPixels (pskindesc) : NULL;
+	// r_upscaled: the AI-upscaled skin at 2x (opaque true-colour spans)
+	r_aliasskinup = (r_aliasskin32 && r_tc_upmode) ? R_TC_UpscaledPixels (pskindesc) : NULL;
 	r_affinetridesc.skinwidth = pskindesc->width;
 	r_affinetridesc.skinheight = pskindesc->height;
 

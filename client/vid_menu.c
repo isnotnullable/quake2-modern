@@ -134,6 +134,16 @@ static void ReflectStatus( void *self )
 		Menu_DrawStatusBar( "water mirrors the room above it; costs speed" );
 }
 
+static void UpscaledStatus( void *self )
+{
+	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
+		Menu_DrawStatusBar( "software: needs the true colour look" );
+	else if ( s_ref_list.curvalue == REF_SOFT )
+		Menu_DrawStatusBar( "AI: walls and skins at 2x; made with tools/upscale-textures" );
+	else
+		Menu_DrawStatusBar( "AI: made locally with tools/upscale-textures" );
+}
+
 /*
 ** the mode list has one extra entry at the end for the custom mode (-1)
 */
@@ -267,6 +277,7 @@ static void Video_Layout( void )
 		AddRow( &s_texfilter_box, &y );
 		AddRow( &s_stipple_box, &y );
 		AddRow( &s_reflect_box, &y );
+		AddRow( &s_upscaled_box, &y );	// true colour only, like the reflections
 	}
 	else
 	{
@@ -500,6 +511,7 @@ void VID_MenuInit( void )
 	// AI-upscaled replacement textures, made locally with tools/upscale-textures
 	InitSpin( &s_upscaled_box, "world graphics", upscaled_names,
 		"AI: made locally with tools/upscale-textures" );
+	s_upscaled_box.generic.statusbarfunc = UpscaledStatus;
 	s_upscaled_box.curvalue = r_upscaled->value ? 1 : 0;
 
 	InitSpin( &s_upscaled_pics_box, "menu and HUD art", upscaled_names,
