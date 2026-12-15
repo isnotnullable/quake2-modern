@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #63](https://github.com/isnotnullable/quake2-modern/pull/63): AI menu font with sharp outlines; OpenGL Video menu banner no longer white
+- [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; OpenGL Video menu banner no longer white
 
 ## Plan
 
@@ -1158,7 +1158,7 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
-| PR #63 | AI menu font: sharp outlines; GL: early image loads |
+| PR #64 | AI menu font: sharp outlines; GL: early image loads |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1181,12 +1181,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
   drawn filtered in OpenGL; OpenGL no longer loads images before its image
   system is set up (the Video menu banner came out solid white).
-  - `pending` isnotnullable (Opus 5.5): AI menu font with sharp outlines; no image loads before GL_InitImages
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #63
+  - `913c37a` isnotnullable (Opus 5.5): AI menu font with sharp outlines; no image loads before GL_InitImages
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #64
 
 - **`6ea2d80`** · 2026-12-15 17:10 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
