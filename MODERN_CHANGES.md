@@ -82,7 +82,7 @@ Ground rules for everything below:
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
-- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
+- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
@@ -658,7 +658,11 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
 * Speed on the owner's GTX 1080 Ti (timedemo demo1, `gl_swapinterval 0`,
   windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
   (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
-  ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+  ~1,300 draws (merged into ~150 batches) is 0.6 ms. Those numbers were
+  held near 1 ms a frame by the timedemo pacing that
+  [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38) removed;
+  without it, the benchmark measures 960 fps for Vulkan against 1,621 for
+  OpenGL at 2560x1440 (see [Other machines](#other-machines)).
 * Particles are round discs like OpenGL's. OpenGL draws them as smooth
   `GL_POINTS` when the driver has point parameters (every current one), and
   Vulkan has no smooth points, so it draws a quad facing the viewer with a
@@ -959,6 +963,23 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #25 | 16:9 console background step back to GPU sampling |
 | PR #37 | AI textures: grit on plain surfaces, skins padded along their UV islands |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
+| PR #13 | Vulkan renderer `ref_vk` (PRs #10 and #11 were closed and redone as #13 and #12) |
+| PR #26 | ROADMAP.md folded into this file |
+| PR #27 | renderer parity (translucent surfaces, particle size, true colour under water); scripted test scenes |
+| PR #28 | test scenes: `waitready`, `wait N` counts real frames |
+| PR #29 | water reflections in OpenGL and Vulkan (`r_reflect`) |
+| PR #30 | test scenes: every frame drawn under `fixedtime` |
+| PR #31 | water reflections in the software renderer |
+| PR #32 | water reflections: the water test looks below the middle of the surface |
+| PR #33 | benchmark mode: results files, charts, optional upload |
+| PR #34 | README: water reflection shots from all three renderers |
+| PR #35 | Vulkan: round particles at OpenGL's point size |
+| PR #36 | benchmark fixes from the first Windows run |
+| PR #37 | AI textures: synthesised fine grain; skins padded along their UV islands |
+| PR #38 | benchmark: every CPU counted from the 32-bit build; timedemo frames under 1 ms |
+| PR #40 | software: translucent water and models on every thread |
+| PR #41 | software: the sky on every thread |
+| PR #43 | benchmark: each frame split into view, present and threaded work |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -984,7 +1005,10 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
   Documentation stale pass and the first benchmark results: the 2990WX and
   GTX 1080 Ti on demo1 at 2560x1440 (software 73 fps, OpenGL 1,621,
-  Vulkan 960), with the fps and per-frame charts.
+  Vulkan 960), with the fps and per-frame charts. Takes in the docs audit
+  of PR #39: Vulkan's first "faster than OpenGL" numbers marked as from
+  before the PR #38 pacing fix, the history table brought up to PR #43,
+  README lists the benchmark kit and test scenes.
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
 
 - **`42b68d5`** · 2026-12-15 01:31 · isnotnullable (Opus 5.5) · merge of PR #43
