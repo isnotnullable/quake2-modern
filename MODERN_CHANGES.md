@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera and model skins at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -92,7 +92,6 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| AI-upscaled textures in the software renderer | [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58) | Walls near the camera and model skins at 2x in true colour; checked in the cloud (pixel-identical off) and on the owner's PC |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -101,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58): software renderer: AI-upscaled walls and skins at 2x
+- [PR #59](https://github.com/isnotnullable/quake2-modern/pull/59): docs: AI-upscaled texture examples
 
 ## Plan
 
@@ -916,6 +915,28 @@ AVX2): about 50 fps off, the same as `main` and the same picture, and about
 30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
 the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
 
+### Examples
+
+Screenshots from the owner's PC: OpenGL at 2560x1440, the original
+textures on the left and **world graphics** plus **menu and HUD art** set to
+"AI upscaled" on the right. These are screenshots only; the upscaled
+textures themselves are never committed (they are made from id's game files
+on each player's own machine). Each row is a 640x360 detail at 1:1, and the
+links open the full screenshots.
+
+| Scene | Original · AI upscaled (detail at 1:1) | Full screenshots |
+|---|---|---|
+| base1 window panel | ![glass](docs/ai-texture-examples/glass-detail.jpg) | [original](docs/ai-texture-examples/glass-original.jpg) · [AI](docs/ai-texture-examples/glass-ai.jpg) |
+| Railgun (view weapon skin) | ![railgun](docs/ai-texture-examples/railgun-detail.jpg) | [original](docs/ai-texture-examples/railgun-original.jpg) · [AI](docs/ai-texture-examples/railgun-ai.jpg) |
+| base2 rock and wall | ![water](docs/ai-texture-examples/water-detail.jpg) | [original](docs/ai-texture-examples/water-original.jpg) · [AI](docs/ai-texture-examples/water-ai.jpg) |
+| Rocket launcher (view weapon skin) | ![rocket](docs/ai-texture-examples/rocket-detail.jpg) | [original](docs/ai-texture-examples/rocket-original.jpg) · [AI](docs/ai-texture-examples/rocket-ai.jpg) |
+| Main menu (text from the original, Scale4x) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
+
+What to look for: the rock and the weapon skins get crisp cracks, scratches
+and the restored grit instead of blurred texels; the window emblem's edges
+are sharp; the menu lettering keeps the original's letters exactly
+(Scale4x) while the metal plates behind them are repainted.
+
 ## Sound
 
 * **Missing sound effects** (the root cause): id's portable C 8-bit mixer
@@ -1101,6 +1122,8 @@ stress demo. The last of them merged at 06:03 UTC.
 | PR #55 | benchmark: 2990WX results with the stress demo |
 | PR #56 | software: faster thread hand-off between job batches |
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
+| PR #58 | software: AI-upscaled walls and skins at 2x |
+| PR #59 | docs: AI-upscaled texture examples (screenshots) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1124,14 +1147,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #58
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
+  Docs: AI-upscaled texture examples, five original-against-AI screenshot
+  pairs with 1:1 details (screenshots only, no textures).
+  - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #59
+
+- **`66d2261`** · 2026-12-15 14:36 · isnotnullable (Opus 5.5) · merge of PR #58
   Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
   in true colour, loaded with the map; pixel-identical with the option off.
   - `3a3f386` isnotnullable (Opus 5.5): Software renderer: AI-upscaled walls and skins at 2x in true colour
   - `23715f3` isnotnullable (Opus 5.5): Software upscaled: fix animated textures, keep the off path as fast as before
   - `5ded51b` isnotnullable (Opus 5.5): Software upscaled: load the textures with the map, not on first sight
   - `219b8fd` isnotnullable (Opus 5.5): Software upscaled: keep the SIMD paths to 1x planes and skins
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #58
+  - `b1bbe18` isnotnullable (Opus 5.5): Changelog: PR #58
 
 - **`8532e6c`** · 2026-12-15 14:26 · isnotnullable (Opus 5.5) · merge of PR #47
   16:9 console background: the sides are now the original's outer band
