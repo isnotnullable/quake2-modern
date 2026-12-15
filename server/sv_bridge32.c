@@ -1153,6 +1153,21 @@ loading
 ==============================================================================
 */
 
+// A native gamex86.dll shares the C runtime's rand() state with the engine
+// (one msvcrt.dll, one thread), and the engine stirs it every server frame
+// (SV_Frame).  Give the guest the host's rand() and srand() so a bridged
+// game draws the same numbers; on 64-bit Windows the host's msvcrt rand()
+// is the same generator, so runs can match a native one exactly.
+static void B32_rand (b32_process *p, void *user, const b32_val *args, b32_val *ret)
+{
+	ret->i = rand ();
+}
+
+static void B32_srand (b32_process *p, void *user, const b32_val *args, b32_val *ret)
+{
+	srand (args[0].u);
+}
+
 static void B32_Log (void *user, b32_log_level level, const char *msg)
 {
 	if (level >= B32_LOG_WARN)
@@ -1262,6 +1277,14 @@ game_export_t *SV_Bridge32_GetGameAPI (game_import_t *unused)
 	wcfg.command_line = "quake2.exe";
 	wcfg.output = B32_Output;
 	b32_process_add_win32 (b32g.proc, &wcfg);
+	{
+		static const char *crts[] = { "msvcrt.dll", "msvcrtd.dll", "msvcr70.dll", "msvcr71.dll", "crtdll.dll" };
+		for (i = 0; i < (int)(sizeof(crts) / sizeof(crts[0])); i++)
+		{
+			b32_process_add_import_sig (b32g.proc, crts[i], "rand", B32_CDECL, "i()", B32_rand, NULL);
+			b32_process_add_import_sig (b32g.proc, crts[i], "srand", B32_CDECL, "v(u)", B32_srand, NULL);
+		}
+	}
 
 	st = b32_process_load (b32g.proc, "gamex86.dll", data, len, 0, &b32g.mod);
 	free (data);

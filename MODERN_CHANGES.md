@@ -425,17 +425,23 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   engine and calls back into the game's own trace; `gi.error` ends the game
   call and then drops the server as usual; save games go to the same files,
   through the guest's C runtime, confined to `basedir`.
+* **rand():** a native `gamex86.dll` shares the C runtime's `rand()` state with
+  the engine, which stirs it every server frame, so the bridged game's `rand`
+  and `srand` call the engine's own C runtime too. Without that the two drew
+  different numbers and parted ways within a few frames.
 * **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
   bad configstring index and the like) jumps out of the emulator without
   unwinding it; mods that use threads or other Win32 APIs bridge32 doesn't
   have yet stop with the missing function's name.
 
-`gamebench <frames> [file]` (any build, dedicated server) measures the game
+`gamebench <frames> [file [dumpfrom]]` (any build, dedicated server) measures the game
 code: it puts a scripted player in client slot 1 (no network), gives it god
 mode, runs, turns, jumps and fires on a fixed script so monsters wake and
 fight, and times each frame's `ClientThink` + `RunFrame`. After every frame it
 checksums every edict in use, so the same DLL must give the same checksums
-natively and bridged. For example:
+natively and bridged; from frame `dumpfrom` on, the file also gets every
+edict, to find where two runs part ways. A `-` ends a `+` command on the
+command line, so keep dashes out of the file name. For example:
 
     quake2 +set dedicated 1 +set coop 1 +set sv_bridge32 1 +map base1 +gamebench 1000 bench.txt +quit
 
@@ -1132,7 +1138,7 @@ All are saved to `config.cfg` unless noted.
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 
 ## Known limitations
 
@@ -1260,7 +1266,8 @@ they were re-authored in UTC with the same content.)
   console on stdin; experimental 64-bit Windows build in CI.
   - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
   - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
-  - `pending` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
+  - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
+  - `pending` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb

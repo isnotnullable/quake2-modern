@@ -14,7 +14,7 @@ See the GNU General Public License for more details.
 */
 // sv_gamebench.c -- time the game DLL on a scripted run
 //
-// "gamebench <frames> [file]" on a running map puts a scripted player in
+// "gamebench <frames> [file [dumpfrom]]" on a running map puts a scripted player in
 // client slot 1 (no network: the game API is called directly), gives it
 // god mode, and runs that many 100 ms game frames as fast as it can.  The
 // player runs, turns, jumps and fires on a fixed script, so monsters wake
@@ -22,7 +22,10 @@ See the GNU General Public License for more details.
 // all game code (and, for a bridged 32-bit game, the emulator), and
 // checksums the world after every frame.  The same DLL on the same map
 // must give the same checksums natively and through bridge32; [file]
-// gets one line per frame so two runs can be compared.
+// gets one line per frame so two runs can be compared, and from frame
+// [dumpfrom] on, every edict as well, to see where two runs part ways.
+// (On the command line a '-' ends a + command, so keep dashes out of the
+// file name: +gamebench 1000 bench.txt.)
 
 #include "server.h"
 
@@ -98,6 +101,34 @@ static void B_Command (edict_t *ent, char *text)
 	ge->ClientCommand (ent);
 }
 
+// every edict in use, one line each, for finding where two runs part ways
+static void B_Dump (FILE *f, int frame)
+{
+	edict_t		*e;
+	int			j;
+
+	for (j = 0; j < ge->num_edicts; j++)
+	{
+		e = EDICT_NUM (j);
+		if (!e->inuse)
+			continue;
+		fprintf (f, "# %d ent %d model %d frame %d event %d effects %x solid %d svflags %x"
+			" origin %.9g %.9g %.9g angles %.9g %.9g %.9g mins %.9g %.9g %.9g maxs %.9g %.9g %.9g\n",
+			frame, j, e->s.modelindex, e->s.frame, e->s.event, e->s.effects, e->solid, e->svflags,
+			e->s.origin[0], e->s.origin[1], e->s.origin[2], e->s.angles[0], e->s.angles[1], e->s.angles[2],
+			e->mins[0], e->mins[1], e->mins[2], e->maxs[0], e->maxs[1], e->maxs[2]);
+		if (e->client)
+			fprintf (f, "# %d ent %d pm_type %d origin %d %d %d velocity %d %d %d flags %d viewangles %.9g %.9g %.9g kick %.9g %.9g %.9g health %d\n",
+				frame, j, e->client->ps.pmove.pm_type,
+				e->client->ps.pmove.origin[0], e->client->ps.pmove.origin[1], e->client->ps.pmove.origin[2],
+				e->client->ps.pmove.velocity[0], e->client->ps.pmove.velocity[1], e->client->ps.pmove.velocity[2],
+				e->client->ps.pmove.pm_flags,
+				e->client->ps.viewangles[0], e->client->ps.viewangles[1], e->client->ps.viewangles[2],
+				e->client->ps.kick_angles[0], e->client->ps.kick_angles[1], e->client->ps.kick_angles[2],
+				e->client->ps.stats[STAT_HEALTH]);
+	}
+}
+
 void SV_GameBench_f (void)
 {
 	int					frames, i, count;
@@ -108,10 +139,11 @@ void SV_GameBench_f (void)
 	unsigned long long	t0, t1, total, *times;
 	unsigned			hash;
 	FILE				*out = NULL;
+	int					dumpfrom;
 
 	if (Cmd_Argc () < 2)
 	{
-		Com_Printf ("usage: gamebench <frames> [file]\n");
+		Com_Printf ("usage: gamebench <frames> [file [dumpfrom]]\n");
 		return;
 	}
 	if (sv.state != ss_game || !ge)
@@ -120,6 +152,7 @@ void SV_GameBench_f (void)
 		return;
 	}
 	frames = atoi (Cmd_Argv (1));
+	dumpfrom = Cmd_Argc () > 3 ? atoi (Cmd_Argv (3)) : frames;
 	if (frames < 1)
 		frames = 1;
 	if (Cmd_Argc () > 2)
@@ -193,6 +226,8 @@ void SV_GameBench_f (void)
 		SZ_Clear (&cl->datagram);
 
 		hash = B_WorldHash (&count);
+		if (out && i >= dumpfrom)
+			B_Dump (out, i);
 		if (out)
 			fprintf (out, "%d %08x %d %.3f %.3f %.3f %d %llu\n", i, hash, count,
 				ent->s.origin[0], ent->s.origin[1], ent->s.origin[2],
