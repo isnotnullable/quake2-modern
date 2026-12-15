@@ -942,6 +942,8 @@ void D_TurbulentSurf (surf_t *s)
 D_SkySurf
 ==============
 */
+static spanparams_t *D_QueueSolidJob (const spanparams_t *p);
+
 void D_SkySurf (surf_t *s)
 {
 	pface = s->msurf;
@@ -956,6 +958,26 @@ void D_SkySurf (surf_t *s)
 	d_ziorigin = s->d_ziorigin;
 
 	D_CalcGradients (pface);
+
+	if (r_numthreads > 1)
+	{
+		// queued with the solid surfaces: the sky texture, then its depth
+		// at infinity, as two jobs (each band draws them in order)
+		spanparams_t p;
+		D_SpanParamsFromGlobals (&p);
+		p.spans = s->spans;
+		p.cacheblock32 = r_tc_frame ? R_TC_SkinPixels (pface->texinfo->image) : NULL;
+		p.mode = p.cacheblock32 ? SPAN_TC : SPAN_PLAIN;
+		p.noz = true;
+		D_QueueSolidJob (&p);
+		p.noz = false;
+		p.zonly = true;
+		p.zistepu = 0;
+		p.zistepv = 0;
+		p.ziorigin = -0.9;
+		D_QueueSolidJob (&p);
+		return;
+	}
 
 	if (r_tc_frame)
 	{
@@ -996,13 +1018,36 @@ int					sc_batch = 1;
 
 static void D_DrawSolidSpans (const spanparams_t *p, int v0, int v1)
 {
-	switch (p->mode)
+	if (!p->zonly)
 	{
-	case SPAN_TC:		D_DrawSpans16_TC_P (p->spans, p, v0, v1);		break;
-	case SPAN_DITHER:	D_DrawSpans16_Dither_P (p->spans, p, v0, v1);	break;
-	default:			D_DrawSpans16_P (p->spans, p, v0, v1);			break;
+		switch (p->mode)
+		{
+		case SPAN_TC:		D_DrawSpans16_TC_P (p->spans, p, v0, v1);		break;
+		case SPAN_DITHER:	D_DrawSpans16_Dither_P (p->spans, p, v0, v1);	break;
+		default:			D_DrawSpans16_P (p->spans, p, v0, v1);			break;
+		}
 	}
-	D_DrawZSpans_P (p->spans, p, v0, v1);
+	if (!p->noz)
+		D_DrawZSpans_P (p->spans, p, v0, v1);
+}
+
+/* add a surface's spans to the queue D_FlushSolidJobs draws */
+static spanparams_t *D_QueueSolidJob (const spanparams_t *p)
+{
+	spanparams_t	*job;
+	espan_t			*sp = p->spans;	// bottom row first
+
+	if (num_solidjobs == max_solidjobs)
+	{
+		max_solidjobs = max_solidjobs ? max_solidjobs * 2 : 1024;
+		solidjobs = realloc (solidjobs, max_solidjobs * sizeof(*solidjobs));
+	}
+	job = &solidjobs[num_solidjobs++];
+	*job = *p;
+	job->vmax = job->vmin = sp ? sp->v : 0;
+	for ( ; sp ; sp = sp->pnext)
+		job->vmin = sp->v;
+	return job;
 }
 
 static void D_SolidBand (int band, void *arg)
@@ -1112,19 +1157,7 @@ void D_SolidSurf (surf_t *s)
 		{
 			// queue it: D_FlushSolidJobs draws all queued surfaces at once,
 			// each thread taking a band of screen rows
-			if (num_solidjobs == max_solidjobs)
-			{
-				max_solidjobs = max_solidjobs ? max_solidjobs * 2 : 1024;
-				solidjobs = realloc (solidjobs, max_solidjobs * sizeof(*solidjobs));
-			}
-			job = &solidjobs[num_solidjobs++];
-			*job = p;
-			{
-				espan_t *sp = p.spans;	// bottom row first
-				job->vmax = job->vmin = sp ? sp->v : 0;
-				for ( ; sp ; sp = sp->pnext)
-					job->vmin = sp->v;
-			}
+			job = D_QueueSolidJob (&p);
 			pcurrentcache->batch = sc_batch;	// must survive until flushed
 		}
 		else

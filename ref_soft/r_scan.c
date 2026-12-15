@@ -915,6 +915,7 @@ void D_SpanParamsFromGlobals (spanparams_t *p)
 	p->cacheblock32 = NULL;
 	p->mode = SPAN_PLAIN;
 	p->spans = NULL;
+	p->noz = p->zonly = false;
 }
 
 void D_DrawSpans16 (espan_t *pspan)
