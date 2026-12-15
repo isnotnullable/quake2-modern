@@ -731,6 +731,56 @@ char **FS_ListFiles( char *findname, int *numfiles, unsigned musthave, unsigned 
 }
 
 /*
+** FS_ListMaps: calls back with the name (no folder, no .bsp) of every map
+** in maps/ of every search path, pak files included; a name can come more
+** than once.  For the start server menu.
+*/
+void FS_ListMaps( void ( *callback )( const char *name ) )
+{
+	searchpath_t	*search;
+	char			findname[MAX_OSPATH], name[MAX_QPATH], **list;
+	int				i, n, len;
+
+	for ( search = fs_searchpaths ; search ; search = search->next )
+	{
+		if ( search->pack )
+		{
+			for ( i = 0 ; i < search->pack->numfiles ; i++ )
+			{
+				const char *f = search->pack->files[i].name;
+
+				len = strlen( f );
+				if ( Q_strncasecmp( ( char * ) f, "maps/", 5 ) || len < 10 || len - 9 >= MAX_QPATH
+					|| Q_stricmp( ( char * ) f + len - 4, ".bsp" ) || strchr( f + 5, '/' ) )
+					continue;
+				memcpy( name, f + 5, len - 9 );
+				name[len - 9] = 0;
+				callback( name );
+			}
+			continue;
+		}
+		Com_sprintf( findname, sizeof( findname ), "%s/maps/*.bsp", search->filename );
+		list = FS_ListFiles( findname, &n, 0, SFF_SUBDIR );
+		if ( !list )
+			continue;
+		for ( i = 0 ; i < n - 1 ; i++ )
+		{
+			char *slash = strrchr( list[i], '/' );
+
+			Com_sprintf( name, sizeof( name ), "%s", slash ? slash + 1 : list[i] );
+			len = strlen( name );
+			if ( len > 4 && !Q_stricmp( name + len - 4, ".bsp" ) )
+			{
+				name[len - 4] = 0;
+				callback( name );
+			}
+			free( list[i] );
+		}
+		free( list );
+	}
+}
+
+/*
 ** FS_Dir_f
 */
 void FS_Dir_f( void )

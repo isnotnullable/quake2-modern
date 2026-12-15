@@ -3116,8 +3116,52 @@ START SERVER MENU
 =============================================================================
 */
 static menuframework_s s_startserver_menu;
-static char **mapnames;
-static int	  nummaps;
+
+/*
+** The maps to start on, sorted into kinds a new player can tell apart:
+** id's maps.lst lists only the campaign (the deathmatch maps are in
+** pak1.pak and missing from it), so every map in the game's folders is
+** found, named from maps.lst or the table below, and put in a kind.
+*/
+enum { MAPKIND_DM, MAPKIND_CAMPAIGN, MAPKIND_CTF, MAPKIND_OTHER, NUM_MAPKINDS };
+
+#define MAX_START_MAPS	512
+
+typedef struct
+{
+	char	file[MAX_QPATH];
+	char	title[48];
+	int		kind;
+	int		order;		// maps.lst / table order; found-only maps after
+} startmap_t;
+
+static startmap_t	startmaps[MAX_START_MAPS];
+static int			numstartmaps;
+static const char	*startmap_items[MAX_START_MAPS + 1];
+static int			startmap_index[MAX_START_MAPS];	// item -> startmaps[]
+static const char	*mapkind_items[NUM_MAPKINDS + 1];
+static int			mapkind_value[NUM_MAPKINDS];		// item -> MAPKIND_*
+static int			nummapkinds;
+
+static const char *mapkind_names[NUM_MAPKINDS] =
+	{ "deathmatch arenas", "campaign levels", "capture the flag", "other maps" };
+static const char *mapkind_hints[NUM_MAPKINDS] =
+{
+	"arenas made for multiplayer battles",
+	"the single-player levels, for playing together (cooperative)",
+	"maps with two team bases and flags",
+	"other maps found in the game folders"
+};
+
+// id's deathmatch maps (pak1.pak), not in maps.lst
+static const char *id_dm_maps[][2] =
+{
+	{ "q2dm1", "The Edge" },			{ "q2dm2", "Tokay's Towers" },
+	{ "q2dm3", "The Frag Pipe" },		{ "q2dm4", "Lost Hallways" },
+	{ "q2dm5", "The Pits" },			{ "q2dm6", "Lava Tomb" },
+	{ "q2dm7", "The Slimy Place" },		{ "q2dm8", "Warehouse" },
+	{ NULL, NULL }
+};
 
 static menuaction_s	s_startserver_start_action;
 static menuaction_s	s_startserver_dmoptions_action;
@@ -3126,7 +3170,202 @@ static menufield_s	s_fraglimit_field;
 static menufield_s	s_maxclients_field;
 static menufield_s	s_hostname_field;
 static menulist_s	s_startmap_list;
+static menulist_s	s_mapkind_list;
 static menulist_s	s_rules_box;
+
+static int StartMaps_Find( const char *file )
+{
+	int i;
+
+	for ( i = 0; i < numstartmaps; i++ )
+		if ( !Q_stricmp( startmaps[i].file, ( char * ) file ) )
+			return i;
+	return -1;
+}
+
+static int StartMaps_KindOf( const char *file )
+{
+	static const char *dm_prefixes[] = { "q2dm", "xdm", "rdm", "dm", "mdm", NULL };
+	int i;
+
+	if ( !Q_strncasecmp( ( char * ) file, "q2ctf", 5 ) || !Q_strncasecmp( ( char * ) file, "ctf", 3 ) )
+		return MAPKIND_CTF;
+	for ( i = 0; dm_prefixes[i]; i++ )
+		if ( !Q_strncasecmp( ( char * ) file, ( char * ) dm_prefixes[i], strlen( dm_prefixes[i] ) ) )
+			return MAPKIND_DM;
+	return MAPKIND_OTHER;
+}
+
+static void StartMaps_Add( const char *file, const char *title, int kind )
+{
+	startmap_t *m;
+
+	if ( numstartmaps >= MAX_START_MAPS || !file[0] || StartMaps_Find( file ) >= 0 )
+		return;
+	m = &startmaps[numstartmaps];
+	Com_sprintf( m->file, sizeof( m->file ), "%s", file );
+	Com_sprintf( m->title, sizeof( m->title ), "%s", title && title[0] ? title : file );
+	m->kind = kind;
+	m->order = numstartmaps;
+	numstartmaps++;
+}
+
+static void StartMaps_Found( const char *file )
+{
+	char lower[MAX_QPATH];
+	int i;
+
+	for ( i = 0; file[i] && i < MAX_QPATH - 1; i++ )
+		lower[i] = tolower( file[i] );
+	lower[i] = 0;
+	StartMaps_Add( lower, NULL, StartMaps_KindOf( lower ) );
+}
+
+/*
+** maps.lst first (the game's own names and order; its maps are the
+** campaign unless their names say deathmatch or CTF), then id's deathmatch
+** names, then every map in the game's folders; only maps that exist stay
+*/
+static void StartMaps_Load( void )
+{
+	char	*buffer, *data, file[MAX_QPATH], title[64];
+	int		length, i, j, k;
+
+	numstartmaps = 0;
+	length = FS_LoadFile( "maps.lst", ( void ** ) &buffer );
+	if ( length > 0 )
+	{
+		char *text = Z_Malloc( length + 1 );
+
+		memcpy( text, buffer, length );
+		text[length] = 0;
+		FS_FreeFile( buffer );
+		data = text;
+		while ( 1 )
+		{
+			Com_sprintf( file, sizeof( file ), "%s", COM_Parse( &data ) );
+			if ( !data || !file[0] )
+				break;
+			Com_sprintf( title, sizeof( title ), "%s", COM_Parse( &data ) );
+			for ( i = 0; file[i]; i++ )
+				file[i] = tolower( file[i] );
+			k = StartMaps_KindOf( file );
+			StartMaps_Add( file, title, k == MAPKIND_OTHER ? MAPKIND_CAMPAIGN : k );
+		}
+		Z_Free( text );
+	}
+	for ( i = 0; id_dm_maps[i][0]; i++ )
+		StartMaps_Add( id_dm_maps[i][0], id_dm_maps[i][1], MAPKIND_DM );
+
+	// keep the listed maps that exist, then add the rest that do
+	{
+		static char present[MAX_START_MAPS];
+		int listed = numstartmaps;
+
+		memset( present, 0, sizeof( present ) );
+		for ( i = 0; i < listed; i++ )
+			present[i] = FS_LoadFile( va( "maps/%s.bsp", startmaps[i].file ), NULL ) > 0;
+		FS_ListMaps( StartMaps_Found );
+		for ( i = j = 0; i < numstartmaps; i++ )
+			if ( i >= listed || present[i] )
+				startmaps[j++] = startmaps[i];
+		numstartmaps = j;
+	}
+
+	// the kinds that have maps
+	nummapkinds = 0;
+	for ( k = 0; k < NUM_MAPKINDS; k++ )
+	{
+		for ( i = 0; i < numstartmaps; i++ )
+			if ( startmaps[i].kind == k )
+				break;
+		if ( i < numstartmaps )
+		{
+			mapkind_value[nummapkinds] = k;
+			mapkind_items[nummapkinds++] = mapkind_names[k];
+		}
+	}
+	mapkind_items[nummapkinds] = NULL;
+	if ( !nummapkinds )
+	{
+		mapkind_items[0] = "none found";
+		mapkind_items[1] = NULL;
+	}
+}
+
+// fills the map list with the chosen kind's maps
+static void StartMaps_ShowKind( void )
+{
+	int i, n = 0, kind;
+
+	kind = nummapkinds ? mapkind_value[s_mapkind_list.curvalue] : -1;
+	for ( i = 0; i < numstartmaps; i++ )
+		if ( startmaps[i].kind == kind )
+		{
+			startmap_index[n] = i;
+			startmap_items[n++] = startmaps[i].title;
+		}
+	startmap_items[n] = NULL;
+	if ( !n )
+	{
+		startmap_items[0] = "no maps";
+		startmap_items[1] = NULL;
+	}
+	s_startmap_list.curvalue = 0;
+}
+
+// the kind of map that suits a game type: deathmatch arenas, or the
+// campaign for cooperative
+static void StartMaps_KindForRules( void )
+{
+	int i, want = s_rules_box.curvalue == 1 ? MAPKIND_CAMPAIGN : MAPKIND_DM;
+
+	for ( i = 0; i < nummapkinds; i++ )
+		if ( mapkind_value[i] == want )
+		{
+			s_mapkind_list.curvalue = i;
+			break;
+		}
+	StartMaps_ShowKind();
+}
+
+static void MapKindFunc( void *self )
+{
+	StartMaps_ShowKind();
+}
+
+static void MapKindStatus( void *self )
+{
+	if ( nummapkinds )
+		Menu_DrawStatusBar( mapkind_hints[mapkind_value[s_mapkind_list.curvalue]] );
+	else
+		Menu_DrawStatusBar( "no maps found in the game folders" );
+}
+
+static void StartMapStatus( void *self )
+{
+	if ( !numstartmaps || startmap_items[s_startmap_list.curvalue] == NULL
+		|| !nummapkinds || startmaps[startmap_index[s_startmap_list.curvalue]].kind
+			!= mapkind_value[s_mapkind_list.curvalue] )
+		return;
+	Menu_DrawStatusBar( va( "map file: %s", startmaps[startmap_index[s_startmap_list.curvalue]].file ) );
+}
+
+static void RulesStatus( void *self )
+{
+	switch ( s_rules_box.curvalue )
+	{
+	case 0:
+		Menu_DrawStatusBar( "deathmatch: everyone against everyone" );
+		break;
+	case 1:
+		Menu_DrawStatusBar( "cooperative: play the campaign together, up to 4 players" );
+		break;
+	default:
+		Menu_DrawStatusBar( "tag: one player is it (Ground Zero)" );
+		break;
+	}
+}
 
 void DMOptionsFunc( void *self )
 {
@@ -3137,18 +3376,22 @@ void DMOptionsFunc( void *self )
 
 void RulesChangeFunc ( void *self )
 {
+	// the map list follows the game type when the player changes it
+	if ( self )
+		StartMaps_KindForRules();
+
 	// DM
 	if (s_rules_box.curvalue == 0)
 	{
-		s_maxclients_field.generic.statusbar = NULL;
-		s_startserver_dmoptions_action.generic.statusbar = NULL;
+		s_maxclients_field.generic.statusbar = "how many can play, you included";
+		s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 	}
 	else if(s_rules_box.curvalue == 1)		// coop				// PGM
 	{
-		s_maxclients_field.generic.statusbar = "4 maximum for cooperative";
+		s_maxclients_field.generic.statusbar = "up to 4 in cooperative, you included";
 		if (atoi(s_maxclients_field.buffer) > 4)
 			strcpy( s_maxclients_field.buffer, "4" );
-		s_startserver_dmoptions_action.generic.statusbar = "N/A for cooperative";
+		s_startserver_dmoptions_action.generic.statusbar = "only for deathmatch";
 	}
 //=====
 //PGM
@@ -3157,14 +3400,14 @@ void RulesChangeFunc ( void *self )
 	{
 		if (s_rules_box.curvalue == 2)			// tag	
 		{
-			s_maxclients_field.generic.statusbar = NULL;
-			s_startserver_dmoptions_action.generic.statusbar = NULL;
+			s_maxclients_field.generic.statusbar = "how many can play, you included";
+			s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 		}
 /*
 		else if(s_rules_box.curvalue == 3)		// deathball
 		{
-			s_maxclients_field.generic.statusbar = NULL;
-			s_startserver_dmoptions_action.generic.statusbar = NULL;
+			s_maxclients_field.generic.statusbar = "how many can play, you included";
+			s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 		}
 */
 	}
@@ -3180,7 +3423,10 @@ void StartServerActionFunc( void *self )
 	int		maxclients;
 	char	*spot;
 
-	strcpy( startmap, strchr( mapnames[s_startmap_list.curvalue], '\n' ) + 1 );
+	if ( !numstartmaps || s_startmap_list.curvalue < 0 )
+		return;
+	Com_sprintf( startmap, sizeof( startmap ), "%s",
+		startmaps[startmap_index[s_startmap_list.curvalue]].file );
 
 	maxclients  = atoi( s_maxclients_field.buffer );
 	timelimit	= atoi( s_timelimit_field.buffer );
@@ -3263,81 +3509,7 @@ void StartServer_MenuInit( void )
 	};
 //PGM
 //=======
-	char *buffer;
-	char  mapsname[1024];
-	char *s;
-	int length;
-	int i;
-	FILE *fp;
-
-	/*
-	** load the list of map names
-	*/
-	Com_sprintf( mapsname, sizeof( mapsname ), "%s/maps.lst", FS_Gamedir() );
-	if ( ( fp = fopen( mapsname, "rb" ) ) == 0 )
-	{
-		if ( ( length = FS_LoadFile( "maps.lst", ( void ** ) &buffer ) ) == -1 )
-			Com_Error( ERR_DROP, "couldn't find maps.lst\n" );
-	}
-	else
-	{
-#ifdef _WIN32
-		length = filelength( fileno( fp  ) );
-#else
-		fseek(fp, 0, SEEK_END);
-		length = ftell(fp);
-		fseek(fp, 0, SEEK_SET);
-#endif
-		buffer = malloc( length );
-		fread( buffer, length, 1, fp );
-	}
-
-	s = buffer;
-
-	i = 0;
-	while ( i < length )
-	{
-		if ( s[i] == '\r' )
-			nummaps++;
-		i++;
-	}
-
-	if ( nummaps == 0 )
-		Com_Error( ERR_DROP, "no maps in maps.lst\n" );
-
-	mapnames = malloc( sizeof( char * ) * ( nummaps + 1 ) );
-	memset( mapnames, 0, sizeof( char * ) * ( nummaps + 1 ) );
-
-	s = buffer;
-
-	for ( i = 0; i < nummaps; i++ )
-	{
-    char  shortname[MAX_TOKEN_CHARS];
-    char  longname[MAX_TOKEN_CHARS];
-		char  scratch[200];
-		int		j, l;
-
-		strcpy( shortname, COM_Parse( &s ) );
-		l = strlen(shortname);
-		for (j=0 ; j<l ; j++)
-			shortname[j] = toupper(shortname[j]);
-		strcpy( longname, COM_Parse( &s ) );
-		Com_sprintf( scratch, sizeof( scratch ), "%s\n%s", longname, shortname );
-
-		mapnames[i] = malloc( strlen( scratch ) + 1 );
-		strcpy( mapnames[i], scratch );
-	}
-	mapnames[nummaps] = 0;
-
-	if ( fp != 0 )
-	{
-		fp = 0;
-		free( buffer );
-	}
-	else
-	{
-		FS_FreeFile( buffer );
-	}
+	StartMaps_Load();
 
 	/*
 	** initialize the menu stuff
@@ -3345,16 +3517,26 @@ void StartServer_MenuInit( void )
 	s_startserver_menu.x = viddef.width * 0.50;
 	s_startserver_menu.nitems = 0;
 
-	s_startmap_list.generic.type = MTYPE_SPINCONTROL;
-	s_startmap_list.generic.x	= 0;
-	s_startmap_list.generic.y	= 0;
-	s_startmap_list.generic.name	= "initial map";
-	s_startmap_list.itemnames = mapnames;
-
 	s_rules_box.generic.type = MTYPE_SPINCONTROL;
 	s_rules_box.generic.x	= 0;
-	s_rules_box.generic.y	= 20;
-	s_rules_box.generic.name	= "rules";
+	s_rules_box.generic.y	= 0;
+	s_rules_box.generic.name	= "game type";
+	s_rules_box.generic.statusbarfunc = RulesStatus;
+
+	s_mapkind_list.generic.type = MTYPE_SPINCONTROL;
+	s_mapkind_list.generic.x	= 0;
+	s_mapkind_list.generic.y	= 10;
+	s_mapkind_list.generic.name	= "kind of map";
+	s_mapkind_list.generic.statusbarfunc = MapKindStatus;
+	s_mapkind_list.generic.callback = MapKindFunc;
+	s_mapkind_list.itemnames = mapkind_items;
+
+	s_startmap_list.generic.type = MTYPE_SPINCONTROL;
+	s_startmap_list.generic.x	= 0;
+	s_startmap_list.generic.y	= 20;
+	s_startmap_list.generic.name	= "map";
+	s_startmap_list.generic.statusbarfunc = StartMapStatus;
+	s_startmap_list.itemnames = startmap_items;
 	
 //PGM - rogue games only available with rogue DLL.
 	if(Developer_searchpath(2) == 2)
@@ -3374,7 +3556,7 @@ void StartServer_MenuInit( void )
 	s_timelimit_field.generic.flags = QMF_NUMBERSONLY;
 	s_timelimit_field.generic.x	= 0;
 	s_timelimit_field.generic.y	= 36;
-	s_timelimit_field.generic.statusbar = "0 = no limit";
+	s_timelimit_field.generic.statusbar = "minutes until the match ends; 0 = no limit";
 	s_timelimit_field.length = 3;
 	s_timelimit_field.visible_length = 3;
 	strcpy( s_timelimit_field.buffer, Cvar_VariableString("timelimit") );
@@ -3384,7 +3566,7 @@ void StartServer_MenuInit( void )
 	s_fraglimit_field.generic.flags = QMF_NUMBERSONLY;
 	s_fraglimit_field.generic.x	= 0;
 	s_fraglimit_field.generic.y	= 54;
-	s_fraglimit_field.generic.statusbar = "0 = no limit";
+	s_fraglimit_field.generic.statusbar = "kills (frags) that win the match; 0 = no limit";
 	s_fraglimit_field.length = 3;
 	s_fraglimit_field.visible_length = 3;
 	strcpy( s_fraglimit_field.buffer, Cvar_VariableString("fraglimit") );
@@ -3409,17 +3591,21 @@ void StartServer_MenuInit( void )
 		strcpy( s_maxclients_field.buffer, Cvar_VariableString("maxclients") );
 
 	s_hostname_field.generic.type = MTYPE_FIELD;
-	s_hostname_field.generic.name = "hostname";
+	s_hostname_field.generic.name = "server name";
 	s_hostname_field.generic.flags = 0;
 	s_hostname_field.generic.x	= 0;
 	s_hostname_field.generic.y	= 90;
-	s_hostname_field.generic.statusbar = NULL;
+	s_hostname_field.generic.statusbar = "the name other players see in the server list";
 	s_hostname_field.length = 12;
 	s_hostname_field.visible_length = 12;
 	strcpy( s_hostname_field.buffer, Cvar_VariableString("hostname") );
+	// id's default says nothing; name it after the player instead
+	if ( !Q_stricmp( s_hostname_field.buffer, "noname" ) && Cvar_VariableString( "name" )[0] )
+		Com_sprintf( s_hostname_field.buffer, s_hostname_field.length + 1, "%s",
+			Cvar_VariableString( "name" ) );
 
 	s_startserver_dmoptions_action.generic.type = MTYPE_ACTION;
-	s_startserver_dmoptions_action.generic.name	= " deathmatch flags";
+	s_startserver_dmoptions_action.generic.name	= " match rules";
 	s_startserver_dmoptions_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_dmoptions_action.generic.x	= 24;
 	s_startserver_dmoptions_action.generic.y	= 108;
@@ -3427,14 +3613,15 @@ void StartServer_MenuInit( void )
 	s_startserver_dmoptions_action.generic.callback = DMOptionsFunc;
 
 	s_startserver_start_action.generic.type = MTYPE_ACTION;
-	s_startserver_start_action.generic.name	= " begin";
+	s_startserver_start_action.generic.name	= " start the server";
 	s_startserver_start_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_start_action.generic.x	= 24;
 	s_startserver_start_action.generic.y	= 128;
 	s_startserver_start_action.generic.callback = StartServerActionFunc;
 
-	Menu_AddItem( &s_startserver_menu, &s_startmap_list );
 	Menu_AddItem( &s_startserver_menu, &s_rules_box );
+	Menu_AddItem( &s_startserver_menu, &s_mapkind_list );
+	Menu_AddItem( &s_startserver_menu, &s_startmap_list );
 	Menu_AddItem( &s_startserver_menu, &s_timelimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_fraglimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_maxclients_field );
@@ -3446,6 +3633,7 @@ void StartServer_MenuInit( void )
 
 	// call this now to set proper inital state
 	RulesChangeFunc ( NULL );
+	StartMaps_KindForRules();
 }
 
 void StartServer_MenuDraw(void)
@@ -3455,20 +3643,6 @@ void StartServer_MenuDraw(void)
 
 const char *StartServer_MenuKey( int key )
 {
-	if ( key == K_ESCAPE )
-	{
-		if ( mapnames )
-		{
-			int i;
-
-			for ( i = 0; i < nummaps; i++ )
-				free( mapnames[i] );
-			free( mapnames );
-		}
-		mapnames = 0;
-		nummaps = 0;
-	}
-
 	return Default_MenuKey( &s_startserver_menu, key );
 }
 

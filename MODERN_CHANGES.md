@@ -1076,6 +1076,27 @@ applies when a game is next started or loaded. `preset pure` and
 `preset modern` do the same from the console. Gameplay extras that the plan
 marks **Modern only** join this table as they are built.
 
+### Start a multiplayer game
+
+Multiplayer > start network server, reworked so a new player can follow it
+(in Pure Q2 too; it changes how the page reads, not how the game plays):
+
+* id's map list came from `maps.lst`, which lists only the campaign, so
+  the deathmatch maps (`q2dm1` to `q2dm8`, in `pak1.pak`) never appeared.
+  Every map in the game's folders and paks is now found and sorted into
+  kinds: deathmatch arenas, campaign levels, capture the flag and other
+  maps (only the kinds that have maps are shown). Names come from
+  `maps.lst` and id's deathmatch names (The Edge, Tokay's Towers and so on);
+  the status bar shows the map's file name.
+* The game type comes first ("deathmatch: everyone against everyone",
+  "cooperative: play the campaign together, up to 4 players") and picks
+  the kind of map that suits it.
+* Plainer names and a hint on every row: server name (the player's name
+  instead of id's "noname"), match rules (id's "deathmatch flags"), start
+  the server (id's "begin"), time limit in minutes, frag limit as kills to
+  win.
+* Fixes id's map list growing each time the page was opened after a start.
+
 ### Smooth menu logo (`m_smoothspin`)
 
 The turning Quake logo beside the main menu is id's 15 small frames
@@ -1383,7 +1404,9 @@ they were re-authored in UTC with the same content.)
   the Flag game code is built into `ctf/`. The menu's turning logo turns
   smoothly in Modern (`m_smoothspin`). From the first PC test: Vulkan gets
   "sync every frame", video texture changes apply at once in every
-  renderer, and the cinematics page can play any cinematic.
+  renderer, the cinematics page can play any cinematic, and the start
+  server page finds every map (id's deathmatch maps were missing) and
+  sorts them into kinds.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
@@ -1399,7 +1422,8 @@ they were re-authored in UTC with the same content.)
   - `eec9aa1` isnotnullable (Opus 5.5): Smooth turning menu logo (m_smoothspin, Modern)
   - `52fbf61` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
   - `a3386a7` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
-  - `pending` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
+  - `3c8e4c2` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
+  - `pending` isnotnullable (Opus 5.5): Start server page: every map found, sorted into kinds, plainer names
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot
