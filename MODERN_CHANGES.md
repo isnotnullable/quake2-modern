@@ -92,7 +92,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
+| AI-upscaled textures in the software renderer | [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58) | Walls near the camera and model skins at 2x in true colour; checked in the cloud (pixel-identical off) and on the owner's PC |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58): software renderer: AI-upscaled walls and skins at 2x
 
 ## Plan
 
@@ -850,10 +850,11 @@ re-created after `vid_restart`.
 ## AI-upscaled textures
 
 Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default:
+by default; the software renderer has the first:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
-  skins, sprites.
+  skins, sprites. In the software renderer, with the texture filter (true
+  colour) on: walls near the camera and model skins at 2x (see below).
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
   anything the AI changed, are drawn from the original with the pixel-exact
@@ -893,8 +894,27 @@ coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. Vulkan builds the OpenGL renderer's image code
 (`gl_image.c`) and so gets the same options. The loader
-(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared so the software
-renderer can use the same files; it doesn't yet.
+(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared with the software
+renderer, which uses the same files in true colour (`sw_texfilter 1`): a wall's
+nearest mip gets a surface-cache plane at twice the texel resolution (colour
+from the upscaled texture area-averaged to 2x, light interpolated at the finer
+step, fullbright texels still decided by the 8-bit texel underneath), unless
+that plane would pass 1 MB; farther mips, water, translucent surfaces, sprites
+and skies stay original. Model skins are sampled from a 2x copy in the opaque
+and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
+and everything with `r_upscaled 0` draw exactly as before. The surface cache
+is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
+it on or off rebuilds the cache, with no renderer restart. An animated texture
+keeps its 2x block between frames; a frame without an upscaled copy fills it
+from its 8-bit texels. The map's walls and skins are loaded and scaled
+when the map loads (about 1.2 s more on base1), not on first sight, which
+had tripled the 99th-percentile frame time. The 2x planes and skins are
+drawn by the C code; the SSE2/AVX2/SSE4.1 paths (PRs #53-#57) still do
+everything else, and with the option off nothing changes. Cost, `timedemo
+demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
+AVX2): about 50 fps off, the same as `main` and the same picture, and about
+30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
+the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
 
 ## Sound
 
@@ -974,7 +994,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
-| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls and model skins at 2x |
 | `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
@@ -1104,7 +1124,16 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #47
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #58
+  Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
+  in true colour, loaded with the map; pixel-identical with the option off.
+  - `3a3f386` isnotnullable (Opus 5.5): Software renderer: AI-upscaled walls and skins at 2x in true colour
+  - `23715f3` isnotnullable (Opus 5.5): Software upscaled: fix animated textures, keep the off path as fast as before
+  - `5ded51b` isnotnullable (Opus 5.5): Software upscaled: load the textures with the map, not on first sight
+  - `219b8fd` isnotnullable (Opus 5.5): Software upscaled: keep the SIMD paths to 1x planes and skins
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #58
+
+- **`8532e6c`** · 2026-12-15 14:26 · isnotnullable (Opus 5.5) · merge of PR #47
   16:9 console background: the sides are now the original's outer band
   mirrored, with no seam (the AI-painted sides stayed streaky after colour
   and grain matching; `--ai-sides` keeps them, matched to the original's

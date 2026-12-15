@@ -75,5 +75,8 @@ The outputs are derived from id Software's data. Keep them on your own machine; 
 commit or share them.
 
 Supported in the OpenGL and Vulkan renderers (Vulkan runs the OpenGL renderer's own image
-code). The software renderer will read the same files (`ref_shared/r_upscaled.h`); it
-doesn't yet.
+code), and in the software renderer when its texture filter (true colour, `sw_texfilter 1`)
+is on: there "world graphics" draws walls near the camera and model skins at twice the
+original resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`).
+Farther walls (smaller mips), water, translucent surfaces, sprites, skies and the menu and
+HUD art stay original in the software renderer.

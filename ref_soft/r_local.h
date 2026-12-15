@@ -69,6 +69,8 @@ typedef struct image_s
 	int             registration_sequence;  // 0 = free
 	byte		*pixels[4];				// mip levels
 	unsigned	*pixels32;				// true-colour copy of mip 0 (model skins, sw_texfilter 1)
+	unsigned	*up32;					// r_upscaled: AI-upscaled copy at 2x mip 0, 0xAARRGGBB
+	int			uptried;				// looked for it already (it may not exist)
 } image_t;
 
 
@@ -381,6 +383,7 @@ typedef struct surfcache_s
 	float                           mipscale;
 	image_t							*image;
 	int								tcoffset;		// 32-bit plane offset in data, 0 = none
+	int								tcshift;		// 32-bit plane is (width << tcshift) wide: 1 = upscaled
 	int								batch;			// referenced by pending span jobs of this batch
 	byte                            data[4];        // width*height elements
 } surfcache_t;
@@ -523,6 +526,7 @@ typedef struct
 	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
 	int			vmin, vmax;			// rows the spans cover (queued jobs)
 	qboolean	noz, zonly;			// queued sky: texture and depth as two jobs
+	int			tcshift;			// SPAN_TC: the 32-bit plane has 1 << tcshift texels per 8-bit one
 } spanparams_t;
 extern unsigned *r_turb_pbase32;
 extern qboolean r_turb_reflect;	// that water is on the reflection plane (r_mirror.c)
@@ -555,6 +559,7 @@ extern int		r_aliastint[3];
 extern int		r_alias_tcalpha;	// true-colour translucent model alpha, 0-256
 		// true-colour model light hue, 256 = white
 extern int		r_tc_cachemode;
+extern int		r_tc_upmode;		// r_upscaled latched: nearby surface caches get a 2x plane
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);
 void R_TC_ViewDone (void);
@@ -566,6 +571,11 @@ extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
 extern byte		tc_fullbright[256+4];
 unsigned *R_TC_SkinPixels (struct image_s *image);
+unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
+void R_TC_PreloadUpscaled (void);	// end of registration: load them all now
+extern unsigned	*r_aliasskinup;		// r_aliasskin32's upscaled copy, or NULL
+extern cvar_t	*r_upscaled;
+#define TC_UP_MAXBYTES	(1 << 20)	// biggest upscaled surface cache plane
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
 // the colour currently shown at a pixel (true colour if valid, else palette)
