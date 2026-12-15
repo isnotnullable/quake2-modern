@@ -15,7 +15,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
   unchanged movement physics, and one vsync setting for both renderers
 * Classic, HD remaster or AI-upscaled cinematics
-* Optional AI-upscaled textures (OpenGL and Vulkan; world textures and model skins in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
+* Optional AI-upscaled textures (OpenGL and Vulkan; world textures, model skins, menu and HUD art in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
 * Hosting without port forwarding: when you host a multiplayer game, the
   game asks your router to open the port (UPnP / NAT-PMP) and tells you
   where friends can join, or what to do if the router won't
