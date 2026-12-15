@@ -74,5 +74,6 @@ script again: only the finish step is redone for images Real-ESRGAN already did.
 The outputs are derived from id Software's data. Keep them on your own machine; never
 commit or share them.
 
-Supported in the OpenGL renderer. The software and Vulkan renderers will read the same files
-(`ref_shared/r_upscaled.h`); they don't yet.
+Supported in the OpenGL and Vulkan renderers (Vulkan runs the OpenGL renderer's own image
+code). The software renderer will read the same files (`ref_shared/r_upscaled.h`); it
+doesn't yet.
