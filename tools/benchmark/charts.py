@@ -49,6 +49,22 @@ def latest(d, demo, ref):
     return runs[-1] if runs else None
 
 
+def build_of(d):
+    """'r261 5418ac2' from the first run's build string"""
+    parts = d["runs"][0].get("build", "").split()
+    return " ".join(parts[-2:]) if len(parts) >= 2 else "?"
+
+
+def build_num(d):
+    m = re.search(r"\br(\d+)\b", d["runs"][0].get("build", ""))
+    return int(m.group(1)) if m else 0
+
+
+def run_date(d):
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", d["_name"])
+    return m.group(1) if m else ""
+
+
 def demos(d):
     seen = []
     for r in d["runs"]:
@@ -123,15 +139,16 @@ def index_chart(d, demo, path):
         series.append((label, color, rolling_median(ratio), r["fps"] / gl["fps"]))
     if not series:
         return False
-    width, height, left, right, top, bottom = 900, 320, 56, 140, 48, 36
+    width, height, left, right, top, bottom = 900, 336, 56, 140, 66, 36
     n = max(len(s[2]) for s in series)
     vmax = max(1.2, max(max(s[2]) for s in series) * 1.05)
     px = lambda i: left + i * (width - left - right) / max(n - 1, 1)
     py = lambda v: top + (1 - v / vmax) * (height - top - bottom)
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' viewBox='0 0 {width} {height}'>",
            f"<rect width='100%' height='100%' fill='{SURFACE}'/>",
-           svg_text(16, 22, f"{demo}: each frame's speed against OpenGL's (1.0 = as fast as OpenGL)", 14, TEXT, weight="600"),
-           svg_text(16, 38, f"{d['system']['cpu']} / {gpu_of(d)}; median of 15 frames", 11, TEXT2)]
+           svg_text(16, 22, f"{demo}, build {build_of(d)} ({run_date(d)}): speed against OpenGL in the same run, higher is faster", 14, TEXT, weight="600"),
+           svg_text(16, 38, f"{d['system']['cpu']} / {gpu_of(d).split('/')[0]}; median of 15 frames", 11, TEXT2),
+           svg_text(16, 53, f"1.0 = OpenGL's speed ({gl['fps']:.0f} fps in this run); above 1.0 = faster than OpenGL, below = slower", 11, TEXT2)]
     step = 0.5 if vmax <= 3 else 1
     v = 0.0
     while v <= vmax:
@@ -152,11 +169,11 @@ def index_chart(d, demo, path):
 
 
 def main():
-    files = load()
+    files = sorted(load(), key=build_num, reverse=True)		# newest build first
     os.makedirs(OUT, exist_ok=True)
     rows, table, images = [], [], []
-    table.append("| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |")
-    table.append("|---|---|---|---|---|---|---|---|---|")
+    table.append("| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL | Vulkan / OpenGL |")
+    table.append("|---|---|---|---|---|---|---|---|---|---|")
     for d in files:
         for demo in demos(d):
             got = {ref: latest(d, demo, ref) for ref, _, _ in REFS}
@@ -168,19 +185,34 @@ def main():
             rows.append(row)
             cell = lambda r: (f"{r['fps']:.1f} (1% low {1000 / r['p99_ms']:.0f})" if r and r.get("p99_ms") else "–")
             ratio = (f"{got['soft']['fps'] / got['gl']['fps']:.2f}x" if got["soft"] and got["gl"] else "–")
+            vkratio = (f"{got['vk']['fps'] / got['gl']['fps']:.2f}x" if got["vk"] and got["gl"] else "–")
             table.append(f"| {d['system']['cpu']}, {d['system']['logical_cores']} threads | {gpu_of(d)} | {demo} | "
                          f"{any_run['width']}x{any_run['height']} | {any_run['build'].split()[-1]} | "
-                         f"{cell(got['soft'])} | {cell(got['gl'])} | {cell(got['vk'])} | {ratio} |")
+                         f"{cell(got['soft'])} | {cell(got['gl'])} | {cell(got['vk'])} | {ratio} | {vkratio} |")
             name = f"index-{d['_name']}-{demo}.svg"
             if index_chart(d, demo, os.path.join(OUT, name)):
-                images.append(f"![{d['system']['cpu']}, {demo}: each frame against OpenGL](docs/bench/{name})")
+                def said(ref, label):
+                    if not got[ref] or not got["gl"]:
+                        return None
+                    x = got[ref]["fps"] / got["gl"]["fps"]
+                    word = "faster than" if x > 1.02 else "slower than" if x < 0.98 else "about as fast as"
+                    return f"{label} {got[ref]['fps']:.0f} fps, {x:.2f}x ({word} OpenGL)"
+                parts = [p for p in (said("vk", "Vulkan"), said("soft", "software")) if p]
+                images.append(f"**{demo}, build {build_of(d)}, {run_date(d)}{' (newest)' if d is files[0] else ' (older build)'}:** "
+                              f"OpenGL {got['gl']['fps']:.0f} fps; " + "; ".join(parts) + ".\n\n"
+                              f"![{demo}, build {build_of(d)}: each renderer's speed against OpenGL in the same run](docs/bench/{name})")
     if not rows:
         print("no results in benchmarks/")
         return
     fps_chart(rows, os.path.join(OUT, "fps-by-machine.svg"))
 
     block = ("<!-- bench:begin -->\n![timedemo fps by machine](docs/bench/fps-by-machine.svg)\n\n"
-             + "\n".join(table) + "\n\n" + "\n\n".join(images) + "\n<!-- bench:end -->")
+             + "\n".join(table) + "\n\n"
+             + "Each chart below is one benchmark run (one machine, one demo, one build), newest build first. "
+             "It plots every renderer's speed on each frame divided by OpenGL's speed on the same frame of the "
+             "same run, so OpenGL is always the 1.0 line and higher is faster. If OpenGL's own fps differs between runs, "
+             "every ratio in that run moves with it, so compare fps across runs, and ratios only within one chart.\n\n"
+             + "\n\n".join(images) + "\n<!-- bench:end -->")
     with open(DOC, encoding="utf-8") as f:
         doc = f.read()
     if "<!-- bench:begin -->" not in doc:
