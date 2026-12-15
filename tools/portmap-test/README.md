@@ -29,3 +29,12 @@ The game finds the pretend router through two test cvars, `net_upnp_ssdp`
 (where to send UPnP discovery) and `net_natpmp_gw` (the NAT-PMP gateway), which
 the harness reads from the environment. The same cvars work in the game itself,
 for trying it against `mock_router.py` by hand.
+
+## On a real router (Windows)
+
+`router-test.ps1` runs a dedicated server on UDP 27950 from a test folder that
+holds the `quake2.exe` to test (with the game install as `basedir`), waits 20
+seconds, and lists the router's mapping for that port through Windows' own
+UPnP client, then stops the server and removes any leftover mapping:
+
+    .\router-test.ps1 -Install G:\Games\q2modern -Test G:\Games\q2modern\portmap-test

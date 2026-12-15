@@ -1114,6 +1114,9 @@ the same code into a small program and runs it against a pretend router
 (`mock_router.py`) in eight cases (UPnP opens it, CGNAT, refused, port
 taken, permanent leases only, chunked replies on a PPP router, NAT-PMP, no
 router), plus lease renewal; `tools/portmap-test/run.sh` on Linux.
+`tools/portmap-test/router-test.ps1` checks a real router from Windows: it
+runs a dedicated server and reads the mapping back through Windows' own UPnP
+client.
 
 ## New and changed cvars
 
@@ -1301,7 +1304,9 @@ they were re-authored in UTC with the same content.)
   `portmap` command; tests against a mock router in `tools/portmap-test`.
   Docs: open pull requests and the menus row brought up to date.
   - `3102042` isnotnullable (Opus 5.5): Hosting: open the server port on the router (UPnP / NAT-PMP)
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #67) into the hosting branch
+  - `3e3bbb4` isnotnullable (Opus 5.5): Merge main (PR #67) into the hosting branch
+  - `bae3d26` isnotnullable (Opus 5.5): Docs: PR #67 off the open pull requests list
+  - `pending` isnotnullable (Opus 5.5): portmap-test: real-router check script for Windows; changelog hashes
 
 - **`163d445`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
