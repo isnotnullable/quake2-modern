@@ -928,7 +928,7 @@ the cursor.
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
 | Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections; OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
-| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, objective compass (only when the Modern game is installed) |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, spinning logo (classic or smooth), objective compass (only when the Modern game is installed) |
 
 Every page except Video applies a change at once. The Video page applies
 everything when you leave it with Esc ("cancel" drops the changes, "undo
@@ -956,6 +956,7 @@ frame rate, menu size, Hor+) are not part of it.
 | `cl_railcolor` | 0 (id's blue) | left as it is |
 | `cl_compass` | 0 | left as it is (off unless chosen) |
 | `cl_subtitles` | 0 | left as it is (off unless chosen) |
+| `m_smoothspin` | 0 (id's 15 frames, 10 a second) | 1 (the menu logo turns smoothly) |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
 The Modern game code is a game folder named `modern` next to `baseq2` (see
@@ -964,6 +965,20 @@ The preset never switches away from a third-party mod. A change of game code
 applies when a game is next started or loaded. `preset pure` and
 `preset modern` do the same from the console. Gameplay extras that the plan
 marks **Modern only** join this table as they are built.
+
+### Smooth menu logo (`m_smoothspin`)
+
+The turning Quake logo beside the main menu is id's 15 small frames
+(`m_cursor0` to `14`) at 10 frames a second, and the frames are not evenly
+spaced: two steps (frames 3 to 4 and 9 to 10, into and out of edge-on) turn
+it about 40 degrees, the rest 13 to 27, so its width jumps by up to 8 of its
+22 pixels. With `m_smoothspin 1` (Modern) it turns at id's speed, one turn in
+1.5 s, but at the display's frame rate: the frame nearest the current angle
+is drawn squeezed sideways to that angle's width, placed to the real pixel.
+The logo is nearly flat, so a squeezed view is close to the real one; the
+width now changes by at most 1.5 pixels a frame at 60 fps. It works on the
+classic and the AI-upscaled frames alike. The software renderer's stretched
+pics now keep their see-through pixels (id's only stretched opaque ones).
 
 ## Modern game
 
@@ -1097,6 +1112,7 @@ All are saved to `config.cfg` unless noted.
 | `cl_compass` | 0 | Modern game: objective compass (userinfo) |
 | `cl_railcolor` | 0 | railgun trail colour: 0 id's blue, 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 violet, 7 pink, 8 white (userinfo) |
 | `cl_subtitles` | 0 | subtitles for spoken sounds and cinematics (see [Subtitles](#subtitles-cl_subtitles)) |
+| `m_smoothspin` | 0 | 1 = the main menu's turning Quake logo turns at the display's frame rate (see [Smooth menu logo](#smooth-menu-logo-m_smoothspin)) |
 | `cl_extensions` | 1 | userinfo flag: this client understands the engine's extra server messages (read-only) |
 | `cin_hdpath` | "" | folder of the remaster's `.ogv` files (overrides the Steam search) |
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
@@ -1217,7 +1233,8 @@ they were re-authored in UTC with the same content.)
   Mods page and console commands that download a mod in the background over
   HTTPS, check its SHA-256 and unpack it into its own game folder; the list
   of ten mods is in, their links and checksums are not yet. id's Capture
-  the Flag game code is built into `ctf/`.
+  the Flag game code is built into `ctf/`. The menu's turning logo turns
+  smoothly in Modern (`m_smoothspin`).
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
@@ -1229,7 +1246,8 @@ they were re-authored in UTC with the same content.)
   - `b6658a7` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
   - `7bc1864` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
   - `61a8ded` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
-  - `pending` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
+  - `3e852b1` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
+  - `pending` isnotnullable (Opus 5.5): Smooth turning menu logo (m_smoothspin, Modern)
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

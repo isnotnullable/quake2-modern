@@ -191,6 +191,22 @@ void Draw_StretchPicImplementation (int x, int y, int w, int h, image_t	*pic)
 	dest = vid.buffer + y * vid.rowbytes + x;
 
 	fstep = pic->width*0x10000/w;
+
+	// a pic with see-through pixels (the menu's turning logo, drawn
+	// squeezed) keeps what is behind them; id only stretched opaque pics
+	if (pic->transparent)
+	{
+		for (v=0 ; v<height ; v++, dest += vid.rowbytes)
+		{
+			sv = (skip + v)*pic->height/h;
+			source = pic->pixels[0] + sv*pic->width;
+			for (u=0, f=0 ; u<w ; u++, f += fstep)
+				if (source[f>>16] != TRANSPARENT_COLOR)
+					dest[u] = source[f>>16];
+		}
+		return;
+	}
+
 	for (v=0 ; v<height ; v++, dest += vid.rowbytes)
 	{
 		sv = (skip + v)*pic->height/h;

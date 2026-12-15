@@ -306,6 +306,66 @@ x,y.  The pic will extend to the left of x,
 and both above and below y.
 =============
 */
+/*
+=============
+M_DrawCursorSmooth
+
+m_smoothspin 1: id's 15 cursor frames are not evenly spaced (two steps
+turn the logo about 40 degrees, the rest 13 to 27) and change 10 times a
+second, so the turn looks choppy near edge-on.  This turns the logo at
+id's speed (one turn in 1.5 s) at the display rate instead: the frame
+nearest the current angle is drawn squeezed sideways to that angle's
+width.  The logo is nearly flat, so a squeezed view is close to the real
+one.  Works on any version of the frames (classic or AI-upscaled).
+=============
+*/
+// the angle each frame shows, measured from its width (frame 7 face on)
+static const float cursor_angles[NUM_CURSOR_FRAMES] =
+{
+	204.6f, 223.3f, 243.0f, 270.0f, 309.5f, 329.7f, 342.7f, 0.0f,
+	24.6f, 50.5f, 90.0f, 117.0f, 136.7f, 155.4f, 180.0f
+};
+#define CURSOR_EDGE_MIN		(6.0f / 22.0f)	// edge-on width: the logo's thickness
+
+static float M_AngleDiff( float a, float b )
+{
+	float d = fmod( fabs( a - b ), 360.0f );
+	return d > 180.0f ? 360.0f - d : d;
+}
+
+static void M_DrawCursorSmooth( int x, int y )
+{
+	char	cursorname[80];
+	float	angle, best = 999, d, want, have;
+	int		i, f = 0;
+
+	angle = fmod( cursor_angles[0] + cls.realtime * 0.24f, 360.0f );	// 240 degrees a second
+	for ( i = 0; i < NUM_CURSOR_FRAMES; i++ )
+	{
+		d = M_AngleDiff( angle, cursor_angles[i] );
+		// an edge-on frame can't be widened, so it is used only close to edge-on
+		if ( ( i == 3 || i == 10 ) && d > 12.0f )
+			continue;
+		if ( d < best )
+		{
+			best = d;
+			f = i;
+		}
+	}
+
+	Com_sprintf( cursorname, sizeof(cursorname), "m_cursor%d", f );
+	if ( f == 3 || f == 10 )
+	{
+		re.DrawPic( x, y, cursorname );
+		return;
+	}
+	want = fabs( cos( angle * M_PI / 180.0 ) );
+	have = fabs( cos( cursor_angles[f] * M_PI / 180.0 ) );
+	if ( want < CURSOR_EDGE_MIN )
+		want = CURSOR_EDGE_MIN;
+	SCR_DrawPicSqueezed( x, y, want / have, 11.0f, cursorname );
+}
+
 void M_DrawCursor( int x, int y, int f )
 {
 	char	cursorname[80];
@@ -324,6 +384,11 @@ void M_DrawCursor( int x, int y, int f )
 		cached = true;
 	}
 
+	if ( Cvar_VariableValue( "m_smoothspin" ) )
+	{
+		M_DrawCursorSmooth( x, y );
+		return;
+	}
 	Com_sprintf( cursorname, sizeof(cursorname), "m_cursor%d", f );
 	re.DrawPic( x, y, cursorname );
 }
@@ -1488,6 +1553,7 @@ static menulist_s		s_ui_fps_box;
 static menulist_s		s_ui_compass_box;
 static menulist_s		s_ui_railcolor_box;
 static menulist_s		s_ui_subtitles_box;
+static menulist_s		s_ui_spin_box;
 
 static void UIScaleFunc( void *unused )
 {
@@ -1513,6 +1579,11 @@ static void RailColorFunc( void *unused )
 static void SubtitlesFunc( void *unused )
 {
 	Cvar_SetValue( "cl_subtitles", s_ui_subtitles_box.curvalue );
+}
+
+static void SpinFunc( void *unused )
+{
+	Cvar_SetValue( "m_smoothspin", s_ui_spin_box.curvalue );
 }
 
 static void CompassFunc( void *unused )
@@ -1560,10 +1631,19 @@ static void Interface_MenuInit( void )
 	s_ui_subtitles_box.curvalue = Cvar_Get( "cl_subtitles", "0", CVAR_ARCHIVE )->value ? 1 : 0;
 	Menu_AddItem( &s_ui_menu, &s_ui_subtitles_box );
 
+	{
+		static const char *spin_names[] = { "classic", "smooth", 0 };
+
+		M_InitSpin( &s_ui_spin_box, "spinning logo", 50, spin_names, SpinFunc,
+			"smooth: the menu's Quake logo turns at the display's frame rate" );
+		s_ui_spin_box.curvalue = Cvar_Get( "m_smoothspin", "0", CVAR_ARCHIVE )->value ? 1 : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_spin_box );
+	}
+
 	// the Modern game draws it; offered once that game is installed
 	if ( CL_ModernGameInstalled() )
 	{
-		M_InitSpin( &s_ui_compass_box, "objective compass", 50, offon_names, CompassFunc,
+		M_InitSpin( &s_ui_compass_box, "objective compass", 60, offon_names, CompassFunc,
 			"Modern game: points to the next unvisited exit" );
 		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
 		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
@@ -1884,7 +1964,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
 	y += 10;
 	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
-		"HUD size, widescreen, fps, rail colour, subtitles, compass" );
+		"HUD size, widescreen, fps, rail colour, subtitles, logo, compass" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
 
