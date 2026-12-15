@@ -1129,25 +1129,33 @@ static double BackProject (byte *final, const byte *orig, int w, int h, int wrap
 /* ------------------------------------------------------- fine grain */
 
 /*
-Real-ESRGAN makes surfaces cleaner than id drew them: the speckle, rust and
-rivet grit mostly smooths away even where the contrast check above passes.
-Bringing the original's own pixels back would only be blocky at 4x, so
-instead finish synthesises new grain at the full resolution and adds it
-where the original had grain and the result lost it:
+Real-ESRGAN makes plain surfaces cleaner than id drew them: painted metal,
+grips and panels come out smooth and plasticky.  Bringing the original's own
+pixels back would only be blocky at 4x, so finish synthesises grit at the
+full resolution and adds it to plain surfaces:
 
-* amplitude: the original's local grain (luma minus its 3x3 median; the
-  median of its size over 5x5, so drawn lines and edges don't count) times
-  the grain strength (1.6 by default: the median reads lower than an RMS,
-  and the owner asked for more grit than 0.8 gave), less what the result still has at that
-  spot, so already-detailed areas get nothing and flat paint stays flat;
+* where: the original's local detail (luma minus its 3x3 median; the median
+  of its size over 5x5) is measured.  Plain areas (under GRAIN_FLAT) get
+  the full amount, busy ones (markings, panel patterns, dither the contrast
+  restore already brought back; over GRAIN_BUSY) get none, so detail stays
+  clean and only the plastic look goes;
+* how much: GRAIN_LEVELS x the strength (--grain, default 1), less what the
+  result already has there;
 * texture: noise at the upscaled resolution, softened by a [1 2 1] blur to
   a fine, 2-3 pixel grit, the same every run (seeded from the name) and
   seamless on tiling walls (wrapped);
 * colour: added in proportion to each channel, so a red panel gets red
-  grit, not grey.
+  grit, not grey; on skins only inside the UV islands.
+
+(A first version scaled grit with the original's own grain; on the owner's
+railgun that put it all on the busy barrel markings and none on the plain
+metal, the opposite of what was wanted.)
 */
 
-#define GRAIN_STRENGTH	1.6		// default; finish --grain <n> sets it (0 = none)
+#define GRAIN_STRENGTH	1.0		// default; finish --grain <n> scales it (0 = none)
+#define GRAIN_LEVELS	4.0		// grit on plain surfaces, luma levels (std) at strength 1
+#define GRAIN_FLAT		3.0		// original's local detail below this: plain, full grit
+#define GRAIN_BUSY		10.0	// above this: busy detail, no grit
 
 static double	grain_strength = GRAIN_STRENGTH;
 
@@ -1244,7 +1252,16 @@ static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, c
 					e += v * v;
 				}
 			e = sqrtf (e / (SCALE*SCALE));
-			t = used && !used[y*w + x] ? 0 : (float)(amp[y*w + x] * grain_strength);
+			{
+				// busy detail (markings, dither the contrast restore
+				// already brought back) gets none; plain surfaces get the
+				// full amount
+				float	a = amp[y*w + x], flat;
+
+				flat = a <= GRAIN_FLAT ? 1 : a >= GRAIN_BUSY ? 0
+					: (GRAIN_BUSY - a) / (GRAIN_BUSY - GRAIN_FLAT);
+				t = used && !used[y*w + x] ? 0 : (float)(GRAIN_LEVELS * grain_strength * flat);
+			}
 			tmp[y*w + x] = t > e ? sqrtf (t*t - e*e) : 0;
 		}
 	memcpy (amp, tmp, w * h * sizeof(float));

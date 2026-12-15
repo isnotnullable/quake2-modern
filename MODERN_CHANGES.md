@@ -777,10 +777,10 @@ that still falls short). A short list keeps the original outright, where the
 AI invents content: the armor, key, bandolier, help and commander's head HUD
 icons, the space sky (`env/space1*`, it loses faint stars), the rocket
 explosion skin, and warp liquids (water, lava, slime; found by their warp
-flag). Fine grain the AI cleaned off is put back at the full
-resolution: new noise, matched to how grainy the original is at each spot
-and tinted like the surface, is added to walls and skins (seamless on
-tiling walls, the same every run). Model skins are padded before upscaling
+flag). Plain surfaces the AI made plasticky get grit back at
+the full resolution: new fine noise, tinted like the surface, is added to
+the plain parts of walls and skins and kept off busy detail such as
+markings (seamless on tiling walls, the same every run). Model skins are padded before upscaling
 using the model's own texture coordinates, so the black gutter between UV
 islands no longer darkens the seams. The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
@@ -944,14 +944,15 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
-  AI textures keep their grit: fine grain, synthesised at the full
-  resolution and matched to the original's grain at each spot, is added to
-  walls and skins; model skins are padded along their UV islands so seams
+  AI textures keep their grit: fine grit, synthesised at the full
+  resolution, is added to the plain parts of walls and skins (not to busy
+  detail such as markings); model skins are padded along their UV islands so seams
   aren't darkened by the black gutter.
   - `af1c129` isnotnullable (Opus 5.5): AI textures: synthesised fine grain; skins padded along their UV islands
   - `67a1d16` isnotnullable (Opus 5.5): Changelog: PR #37
   - `b34ac21` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
-  - `pending` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
+  - `8578647` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
+  - `pending` isnotnullable (Opus 5.5): Grit on plain surfaces, none on busy detail
 - **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
   renderers, from the owner's PC.

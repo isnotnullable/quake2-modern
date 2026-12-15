@@ -55,15 +55,14 @@ grown bilinearly and added, three passes) and reported as "contrast 0.16x, resto
 0.9x"; if it still falls short the original is kept. `keep_original` in `q2texprep.c` lists
 images that keep the original outright because the AI invents content (armor, key and
 bandolier HUD icons, `env/space1*`, the explosion skin); warp liquids are skipped by their
-SURF_WARP flag. `export` removes an earlier upscale of any of these. `finish` also adds fine grain to walls and skins:
-Real-ESRGAN cleans off speckle and rust even where the contrast check passes, and the
-original's own pixels would be blocky at 4x, so it synthesises noise at the full
-resolution (seeded from the texture's name, a [1 2 1]-softened 2-3 pixel grit, wrapped on
-walls) and adds it where the original was grainy and the result isn't: 1.6 x the original's
-local grain (the median size, over 5x5, of its difference from the 3x3 median, so drawn
-lines, markings and edges count as none), less what the result already has, in proportion
-to each colour channel, and on skins only inside the UV islands.
-`--grain <n>` (`-Grain` in the script) sets the 1.6, and `--no-grain` (`-NoGrain`) leaves it out. `export` pads model skins: it reads
+SURF_WARP flag. `export` removes an earlier upscale of any of these. `finish` also adds fine grit to walls and skins: Real-ESRGAN makes plain painted metal,
+grips and panels smooth and plasticky, and the original's own pixels would be blocky at
+4x, so it synthesises noise at the full resolution (seeded from the texture's name, a
+[1 2 1]-softened 2-3 pixel grit, wrapped on walls) and adds it to plain areas only: where
+the original's local detail (the median size, over 5x5, of its difference from the 3x3
+median) is low it adds 4 luma levels, fading to none on busy detail such as markings or
+dither, less what the result already has, in proportion to each colour channel, and on
+skins only inside the UV islands. `--grain <n>` (`-Grain` in the script) scales it (default 1), and `--no-grain` (`-NoGrain`) leaves it out. `export` pads model skins: it reads
 the UV triangles of the `.md2` that uses each skin (for player skins, their folder's
 `tris.md2` or `weapon.md2`; it says so when no model uses a skin) and paints the unused gutter with the islands' edge colours, so
 the black gutter doesn't darken the seams. When an image's input changes like this,
