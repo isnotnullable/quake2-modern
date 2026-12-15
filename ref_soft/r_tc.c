@@ -619,7 +619,7 @@ TC_INLINE void D_DrawSpans16_TC_Sh (espan_t *pspan, const spanparams_t *p, int v
 				}
 			}
 
-			if (tc_bilerp_run)
+			if (tc_bilerp_run && !sh)	// the SIMD runs read a 1x plane
 			{
 				// SSE2 / AVX2 (r_simd.c): the same pixels as the loop below
 				tc_bilerp_run (pbase, pbase32, cw, maxx, maxy, s, t, sstep, tstep,

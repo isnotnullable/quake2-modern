@@ -907,10 +907,13 @@ it on or off rebuilds the cache, with no renderer restart. An animated texture
 keeps its 2x block between frames; a frame without an upscaled copy fills it
 from its 8-bit texels. The map's walls and skins are loaded and scaled
 when the map loads (about 1.2 s more on base1), not on first sight, which
-had tripled the 99th-percentile frame time. Cost, `timedemo demo1` at
-2560x1440: on a 4-thread cloud machine (Xvfb, stand-in textures) 52 fps off
-(51.5 on `main`, and the picture is identical) and 46 on; on the owner's
-2990WX, before loading moved to map load, 75 fps off and 58 on.
+had tripled the 99th-percentile frame time. The 2x planes and skins are
+drawn by the C code; the SSE2/AVX2/SSE4.1 paths (PRs #53-#57) still do
+everything else, and with the option off nothing changes. Cost, `timedemo
+demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
+AVX2): about 50 fps off, the same as `main` and the same picture, and about
+30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
+the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
 
 ## Sound
 

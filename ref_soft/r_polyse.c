@@ -1295,6 +1295,7 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 	const unsigned	*skin32 = st->skin32;
 	const unsigned	*skintc = st->skinup ? st->skinup : skin32;
 	const byte		*skin8 = st->skin8;
+	const int		skinlast = st->skinlast;
 	const unsigned	tag = tc_tag << 24;
 	int			d_aspancount = st->aspancount, errorterm = st->errorterm;
 	const int	erroradjustup = st->erroradjustup, erroradjustdown = st->erroradjustdown;
@@ -1334,7 +1335,7 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 			llight = pspanpackage->light;
 			lzi = pspanpackage->zi;
 
-			if (tc_alias_run && skin32 && !irmode && !st->blend && lcount > 0)
+			if (tc_alias_run && skin32 && !st->skinup && !irmode && !st->blend && lcount > 0)
 			{
 				// AVX2 (r_simd.c): the same pixels as the loop below
 				tc_aliasrun_t	ar;
@@ -1561,6 +1562,7 @@ typedef struct
 	byte			*pskin;
 	int				skinwidth, skinheight;
 	const unsigned	*skin32;
+	const unsigned	*skinup;		// its 2x copy (r_upscaled), or NULL
 	int				irmode;
 	int				tint[3];
 	int				blend, tcalpha;
@@ -1831,6 +1833,7 @@ static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const sp
 	st->irmode = e->irmode;
 	st->skin8 = e->pskin;
 	st->skin32 = e->skin32;
+	st->skinup = e->skinup;
 	st->tint[0] = e->tint[0];
 	st->tint[1] = e->tint[1];
 	st->tint[2] = e->tint[2];
@@ -1948,6 +1951,7 @@ static qboolean R_AliasQueueTri (void)
 	e.skinheight = r_affinetridesc.skinheight;
 	e.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
 	e.skin32 = (r_tc_frame && !e.irmode) ? r_aliasskin32 : NULL;
+	e.skinup = e.skin32 ? r_aliasskinup : NULL;
 	e.tint[0] = r_aliastint[0];
 	e.tint[1] = r_aliastint[1];
 	e.tint[2] = r_aliastint[2];
