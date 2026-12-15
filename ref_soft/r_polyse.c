@@ -1818,7 +1818,7 @@ static void R_AliasLeftEdge (polyctx_t *c, const int *top, const int *bottom, in
 }
 
 /* the state R_AliasSpans_S needs for one part of the right edge */
-static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const spanpackage_t *pkgs, int first, int rows)
+static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, int first, int rows, int row0)
 {
 	const aliasent_t	*e = c->e;
 
@@ -1847,7 +1847,11 @@ static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const sp
 	st->tcalpha = e->tcalpha;
 	st->first = first;
 	st->rows = rows;
-	st->row0 = rows > 0 ? ((byte *)pkgs[first].pdest - e->viewbuffer) / e->screenwidth : 0x7FFFFFFF;
+	// the scanline the part starts on, from its vertex: working it out from
+	// the first span's address gave the next row when that span starts
+	// just past the right edge of the screen (u == width), so the band
+	// below drew the part's rows one row up, racing the band that owns them
+	st->row0 = rows > 0 ? row0 : 0x7FFFFFFF;
 }
 
 static void R_AliasSetupTri (const aliastri_t *tri)
@@ -1883,7 +1887,7 @@ static void R_AliasSetupTri (const aliastri_t *tri)
 	R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
 	c.aspancount = 0;
 	c.countextrastep = c.ubasestep + 1;
-	R_AliasPartState (&c, &st[0], aliaspkgs, tri->first, initialrightheight);
+	R_AliasPartState (&c, &st[0], tri->first, initialrightheight, prighttop[1]);
 
 	// and its bottom part
 	if (et[5] == 2)
@@ -1894,10 +1898,10 @@ static void R_AliasSetupTri (const aliastri_t *tri)
 		height = prightbottom[1] - prighttop[1];
 		R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
 		c.countextrastep = c.ubasestep + 1;
-		R_AliasPartState (&c, &st[1], aliaspkgs, tri->first + initialrightheight, height);
+		R_AliasPartState (&c, &st[1], tri->first + initialrightheight, height, prighttop[1]);
 	}
 	else
-		R_AliasPartState (&c, &st[1], aliaspkgs, 0, 0);
+		R_AliasPartState (&c, &st[1], 0, 0, 0);
 }
 
 static void R_AliasSetupBand (int band, void *arg)
