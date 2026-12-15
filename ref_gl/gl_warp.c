@@ -217,6 +217,10 @@ void EmitWaterPolys (msurface_t *fa)
 	float		scroll;
 	float		rdt = r_newrefdef.time;
 
+	// the mirrored view leaves out the water that mirrors it, top and underside
+	if (r_reflect_pass && R_Reflect_SurfInPlane (fa))
+		return;
+
 	if (fa->texinfo->flags & SURF_FLOWING)
 		scroll = -64 * ( (r_newrefdef.time*0.5) - (int)(r_newrefdef.time*0.5) );
 	else

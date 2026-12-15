@@ -65,6 +65,11 @@ typedef struct
 
 	float		color[4];
 	float		st[2][2];
+	float		q0;				// unit 0's q, from glTexCoord4f
+
+	// GL_CLIP_PLANE0, kept in eye space like GL
+	qboolean	clipplane;
+	float		clipeye[4];
 
 	// vertex arrays (alias models)
 	qboolean	vertexarray, colorarray;
@@ -117,6 +122,47 @@ static void M_MultCurrent( const float *m )
 	float *c = M_Current();
 
 	M_Multiply( c, m, c );
+}
+
+// out = inverse of m (general 4x4, column major); false if singular
+static qboolean M_Invert( const float *m, float *out )
+{
+	float	inv[16], det;
+	int		i;
+
+	inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+	inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+	inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+	inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+	inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+	inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+	inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
+	inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
+	inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
+	inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
+	inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
+	inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
+	inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
+	inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
+	inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
+	inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
+
+	det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+	if ( det == 0 )
+		return false;
+	det = 1.0f / det;
+	for ( i = 0; i < 16; i++ )
+		out[i] = inv[i] * det;
+	return true;
+}
+
+// a plane (row vector) carried through m: out = p * m
+static void M_PlaneTimes( const float *p, const float *m, float *out )
+{
+	int j;
+
+	for ( j = 0; j < 4; j++ )
+		out[j] = p[0]*m[j*4+0] + p[1]*m[j*4+1] + p[2]*m[j*4+2] + p[3]*m[j*4+3];
 }
 
 // ------------------------------------------------------------ helpers
@@ -256,6 +302,12 @@ static void BuildState( vkdrawstate_t *st, int topology )
 		flags |= PF_ALPHATEST | ( ( gs.alphafunc - GL_NEVER ) << PF_ALPHAFUNC_SHIFT );
 		st->push.alpharef = gs.alpharef;
 	}
+	if ( gs.clipplane && VKB_HasClipDistance() )
+	{
+		// eye space plane to the vertices' own space: p * modelview
+		flags |= PF_CLIPPLANE;
+		M_PlaneTimes( gs.clipeye, gs.modelview[gs.mvdepth], st->push.clip );
+	}
 	st->push.flags = flags;
 
 	// GL's viewport origin is bottom left: flip with a negative height
@@ -308,6 +360,7 @@ static void PrimVertex( float x, float y, float z, const float *color )
 	v->xyz[2] = z;
 	v->st0[0] = gs.st[0][0];
 	v->st0[1] = gs.st[0][1];
+	v->st0[2] = gs.q0;
 	v->st1[0] = gs.st[1][0];
 	v->st1[1] = gs.st[1][1];
 	memcpy( v->rgba, color ? color : gs.color, sizeof( v->rgba ) );
@@ -437,6 +490,15 @@ static void APIENTRY vk_TexCoord2f( GLfloat s, GLfloat t )
 {
 	gs.st[0][0] = s;
 	gs.st[0][1] = t;
+	gs.q0 = 1;
+}
+
+// projective coordinates for unit 0 (the water reflection); r is unused
+static void APIENTRY vk_TexCoord4f( GLfloat s, GLfloat t, GLfloat r, GLfloat q )
+{
+	gs.st[0][0] = s;
+	gs.st[0][1] = t;
+	gs.q0 = q;
 }
 
 static void APIENTRY vk_MTexCoord2fSGIS( GLenum target, GLfloat s, GLfloat t )
@@ -445,6 +507,8 @@ static void APIENTRY vk_MTexCoord2fSGIS( GLenum target, GLfloat s, GLfloat t )
 
 	gs.st[unit][0] = s;
 	gs.st[unit][1] = t;
+	if ( !unit )
+		gs.q0 = 1;
 }
 
 static void APIENTRY vk_Color4f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
@@ -542,6 +606,7 @@ static void SetCap( GLenum cap, qboolean on )
 	case GL_CULL_FACE:		gs.cullface = on; break;
 	case GL_SCISSOR_TEST:	gs.scissortest = on; break;
 	case GL_TEXTURE_2D:		gs.tex2d[gs.activetmu] = on; break;
+	case GL_CLIP_PLANE0:	gs.clipplane = on; break;
 	default:				break;		// point smooth, shared palette ...
 	}
 }
@@ -851,6 +916,11 @@ static void APIENTRY vk_TexParameterf( GLenum target, GLenum pname, GLfloat para
 	}
 }
 
+static void APIENTRY vk_TexParameteri( GLenum target, GLenum pname, GLint param )
+{
+	vk_TexParameterf( target, pname, ( GLfloat ) param );
+}
+
 static qboolean FormatHasNoAlpha( GLint f )
 {
 	return f == 3 || f == GL_RGB || f == GL_R3_G3_B2 || ( f >= GL_RGB4 && f <= GL_RGB16 )
@@ -934,6 +1004,28 @@ static void APIENTRY vk_DeleteTextures( GLsizei n, const GLuint *textures )
 	}
 }
 
+static void APIENTRY vk_ClipPlane( GLenum plane, const GLdouble *equation )
+{
+	float	p[4], inv[16];
+	int		i;
+
+	if ( plane != GL_CLIP_PLANE0 )
+		return;
+	// GL keeps the plane in eye space: p * inverse(modelview at this call)
+	for ( i = 0; i < 4; i++ )
+		p[i] = ( float ) equation[i];
+	if ( !M_Invert( gs.modelview[gs.mvdepth], inv ) )
+		return;
+	M_PlaneTimes( p, inv, gs.clipeye );
+}
+
+static void APIENTRY vk_CopyTexSubImage2D( GLenum target, GLint level, GLint xoffset, GLint yoffset,
+	GLint x, GLint y, GLsizei width, GLsizei height )
+{
+	if ( level == 0 && VKB_InFrame() )
+		VKB_CopyToTexture( gs.bound[gs.activetmu], xoffset, yoffset, x, y, width, height );
+}
+
 static void APIENTRY vk_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height, GLenum format,
 	GLenum type, GLvoid *pixels )
 {
@@ -986,9 +1078,13 @@ void ( APIENTRY * qglScalef )(GLfloat x, GLfloat y, GLfloat z);
 void ( APIENTRY * qglScissor )(GLint x, GLint y, GLsizei width, GLsizei height);
 void ( APIENTRY * qglShadeModel )(GLenum mode);
 void ( APIENTRY * qglTexCoord2f )(GLfloat s, GLfloat t);
+void ( APIENTRY * qglTexCoord4f )(GLfloat s, GLfloat t, GLfloat r, GLfloat q);
+void ( APIENTRY * qglClipPlane )(GLenum plane, const GLdouble *equation);
+void ( APIENTRY * qglCopyTexSubImage2D )(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height);
 void ( APIENTRY * qglTexEnvf )(GLenum target, GLenum pname, GLfloat param);
 void ( APIENTRY * qglTexImage2D )(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels);
 void ( APIENTRY * qglTexParameterf )(GLenum target, GLenum pname, GLfloat param);
+void ( APIENTRY * qglTexParameteri )(GLenum target, GLenum pname, GLint param);
 void ( APIENTRY * qglTexSubImage2D )(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const GLvoid *pixels);
 void ( APIENTRY * qglTranslatef )(GLfloat x, GLfloat y, GLfloat z);
 void ( APIENTRY * qglVertex2f )(GLfloat x, GLfloat y);
@@ -1021,6 +1117,7 @@ static void ResetState( void )
 	gs.polymode = GL_FILL;
 	gs.depthnear = 0;
 	gs.depthfar = 1;
+	gs.q0 = 1;
 	gs.cleardepth = 1;
 	gs.texenv[0] = gs.texenv[1] = GL_MODULATE;
 	gs.matrixmode = GL_MODELVIEW;
@@ -1082,9 +1179,13 @@ qboolean QGL_Init( const char *dllname )
 	qglScissor = vk_Scissor;
 	qglShadeModel = vk_ShadeModel;
 	qglTexCoord2f = vk_TexCoord2f;
+	qglTexCoord4f = vk_TexCoord4f;
+	qglClipPlane = vk_ClipPlane;
+	qglCopyTexSubImage2D = vk_CopyTexSubImage2D;
 	qglTexEnvf = vk_TexEnvf;
 	qglTexImage2D = vk_TexImage2D;
 	qglTexParameterf = vk_TexParameterf;
+	qglTexParameteri = vk_TexParameteri;
 	qglTexSubImage2D = vk_TexSubImage2D;
 	qglTranslatef = vk_Translatef;
 	qglVertex2f = vk_Vertex2f;

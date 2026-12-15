@@ -199,7 +199,7 @@ extern vktex_t	vk_textures[VK_MAX_TEXTURES];
 typedef struct
 {
 	float	xyz[3];
-	float	st0[2];
+	float	st0[3];			// s, t, q (q is 1 except for glTexCoord4f)
 	float	st1[2];
 	float	rgba[4];
 } vkvert_t;
@@ -225,6 +225,7 @@ typedef struct
 #define PF_TEX1_NOALPHA		0x0080
 #define PF_ALPHATEST		0x0100
 #define PF_ALPHAFUNC_SHIFT	9			// 3 bits: GL alpha func - GL_NEVER
+#define PF_CLIPPLANE		0x1000		// user clip plane (GL_CLIP_PLANE0) in push.clip
 
 typedef struct
 {
@@ -232,6 +233,7 @@ typedef struct
 	unsigned	flags;
 	float		alpharef;
 	float		pad[2];
+	float		clip[4];		// GL_CLIP_PLANE0 in object space
 } vkpush_t;
 
 typedef struct
@@ -273,8 +275,10 @@ void		VKB_TexImage( int name, int level, int width, int height, const byte *rgba
 void		VKB_TexSubImage( int name, int level, int x, int y, int width, int height, const byte *rgba );
 void		VKB_DeleteTexture( int name );
 int			VKB_MaxTextureSize( void );
+qboolean	VKB_HasClipDistance( void );	// GL_CLIP_PLANE0 works (shaderClipDistance)
 
 // reads the last finished frame: RGB rows from the bottom up like glReadPixels
+void		VKB_CopyToTexture( int name, int xoffset, int yoffset, int x, int y, int width, int height );
 void		VKB_ReadPixels( int x, int y, int width, int height, byte *rgb );
 
 #endif
