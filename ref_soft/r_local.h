@@ -542,6 +542,8 @@ void R_Profile_f (void);
 void R_ProfileShutdown (void);
 void R_ProfileFrame (void);
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg);
+extern double r_jobs_us;		// R_RunJobs time since R_RenderFrame began
+double R_Microseconds (void);
 
 // r_edge.c: deferred, multithreaded solid surfaces
 extern int	sc_batch;

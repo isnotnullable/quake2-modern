@@ -63,13 +63,24 @@ static cvar_t	*bench_out;
 static cvar_t	*bench_quit;
 
 static float	*frame_ms;
+static float	*stage_ms;			// per frame: render, present, render-thread jobs
 static int		num_frames, max_frames;
 static unsigned long long	last_us;
+static double	acc_us[2];			// this frame so far: render, present
+static cvar_t	*r_jobs_ms;			// set by ref_soft: time its threads worked in the last RenderFrame
+
+/* the client's time in re.RenderFrame (0) and re.EndFrame (1) */
+void CL_Bench_Stage (int which, unsigned long long us)
+{
+	if (bench_out && bench_out->string[0] && which >= 0 && which < 2)
+		acc_us[which] += us;
+}
 
 void CL_Bench_Init (void)
 {
 	bench_out = Cvar_Get ("bench_out", "", 0);
 	bench_quit = Cvar_Get ("bench_quit", "0", 0);
+	r_jobs_ms = Cvar_Get ("r_jobs_ms", "0", 0);
 }
 
 /* each timedemo frame, from V_RenderView */
@@ -84,16 +95,25 @@ void CL_Bench_Frame (void)
 	{
 		num_frames = 0;		// a new timedemo
 		last_us = now;
+		acc_us[0] = acc_us[1] = 0;
 		return;
 	}
 	if (num_frames == max_frames)
 	{
-		float *n = realloc (frame_ms, (max_frames ? max_frames * 2 : 4096) * sizeof(float));
-		if (!n)
+		int		m = max_frames ? max_frames * 2 : 4096;
+		float	*n = realloc (frame_ms, m * sizeof(float));
+		float	*n3 = n ? realloc (stage_ms, m * 3 * sizeof(float)) : NULL;
+		if (n)
+			frame_ms = n;
+		if (!n || !n3)
 			return;
-		frame_ms = n;
-		max_frames = max_frames ? max_frames * 2 : 4096;
+		stage_ms = n3;
+		max_frames = m;
 	}
+	stage_ms[num_frames*3 + 0] = acc_us[0] / 1000.0f;
+	stage_ms[num_frames*3 + 1] = acc_us[1] / 1000.0f;
+	stage_ms[num_frames*3 + 2] = r_jobs_ms ? r_jobs_ms->value : 0;
+	acc_us[0] = acc_us[1] = 0;
 	frame_ms[num_frames++] = (now - last_us) / 1000.0f;
 	last_us = now;
 }
@@ -239,7 +259,22 @@ static void write_run (FILE *f, int frames, float seconds)
 	fprintf (f, ",\n      \"frame_ms\": [");
 	for (i = 0; i < num_frames; i++)
 		fprintf (f, "%s%.2f", i ? (i % 20 ? "," : ",\n        ") : "\n        ", frame_ms[i]);
-	fprintf (f, "\n      ]\n    }");
+	fprintf (f, "\n      ]");
+	{
+		// where each frame went, the frame before the one frame_ms[i] ends:
+		// the 3D view (re.RenderFrame), presenting it (re.EndFrame) and, for
+		// the software renderer, the time its threads worked inside the view
+		static const char *names[3] = { "render_ms", "present_ms", "jobs_ms" };
+		int k;
+		for (k = 0; k < 3; k++)
+		{
+			fprintf (f, ",\n      \"%s\": [", names[k]);
+			for (i = 0; i < num_frames; i++)
+				fprintf (f, "%s%.2f", i ? (i % 20 ? "," : ",\n        ") : "\n        ", stage_ms[i*3 + k]);
+			fprintf (f, "\n      ]");
+		}
+	}
+	fprintf (f, "\n    }");
 }
 
 /* the logical CPUs this process can run on: SDL sees one processor group,
