@@ -94,7 +94,7 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
@@ -922,6 +922,7 @@ All are saved to `config.cfg` unless noted.
 | `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
+| `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
 Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
@@ -1018,13 +1019,25 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
+  Software renderer: every model triangle's setup (edge table, gradients,
+  left-edge walk) runs on all render threads instead of the main thread,
+  about 30% of the main thread's own work on the 32-player stress demo;
+  pixel-identical output. Benchmark: `bench_shots` saves screenshots at
+  chosen timedemo frames for image checks between builds.
+  - `01da73c` isnotnullable (Opus 5.5): ref_soft: set up model triangles on every thread
+  - `36b18df` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
+  - `3ba1762` isnotnullable (Opus 5.5): Merge branch 'main' into soft-alias-setup-mt
+  - `ea00d81` isnotnullable (Opus 5.5): Docs: PR #50 hash
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #52 merged
+
+- **`e828e04`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
   Multiplayer demos, like the 32-player stress demo, play as timedemos:
   the client's anti-cheat check no longer resets `timedemo` to 0 during
   demo playback, so the benchmark gets a result for them.
   - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
   - `4a2d973` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
-  - `pending` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
+  - `fd3d9e3` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
 
 - **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
   Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and

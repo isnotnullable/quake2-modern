@@ -61,6 +61,7 @@ extern int	vid_realwidth, vid_realheight;	// cl_scrn.c: pixels, not the UI scale
 
 static cvar_t	*bench_out;
 static cvar_t	*bench_quit;
+static cvar_t	*bench_shots;		// "100,500": screenshots at these timedemo frames (for image checks)
 
 static float	*frame_ms;
 static float	*stage_ms;			// per frame: render, present, render-thread jobs
@@ -80,6 +81,7 @@ void CL_Bench_Init (void)
 {
 	bench_out = Cvar_Get ("bench_out", "", 0);
 	bench_quit = Cvar_Get ("bench_quit", "0", 0);
+	bench_shots = Cvar_Get ("bench_shots", "", 0);
 	r_jobs_ms = Cvar_Get ("r_jobs_ms", "0", 0);
 }
 
@@ -87,6 +89,25 @@ void CL_Bench_Init (void)
 void CL_Bench_Frame (void)
 {
 	unsigned long long	now;
+
+	// a timedemo draws every demo frame once, so frame N is the same image
+	// on every run: the screenshot is taken before the next frame is drawn
+	if (bench_shots && bench_shots->string[0])
+	{
+		const char	*p = bench_shots->string;
+		while (*p)
+		{
+			if (atoi (p) == cl.timedemo_frames)
+			{
+				Cbuf_AddText ("screenshot\n");
+				break;
+			}
+			while (*p && *p != ',')
+				p++;
+			if (*p == ',')
+				p++;
+		}
+	}
 
 	if (!bench_out || !bench_out->string[0])
 		return;
