@@ -1849,6 +1849,29 @@ static qboolean CL_TestSkipDraw (void)
 	return !CL_TestShotDue ();
 }
 
+/*
+OpenGL reads its screenshot from the back buffer, which is undefined once the
+frame has been swapped: with page flipping (NVIDIA on Windows) it holds the
+frame before, so a shot taken after the swap is one interval late.  So OpenGL
+test shots are taken just before the swap.  Vulkan reads the last frame shown
+and the software renderer composes its own buffers, so both keep shooting
+after the frame is shown.
+*/
+static int	test_earlyshot;
+
+void CL_TestBeforePresent (void)
+{
+	int		rel;
+
+	if (!CL_TestMode () || strcmp (Cvar_VariableString ("vid_ref"), "gl"))
+		return;
+	rel = CL_TestShotDue ();
+	if (!rel)
+		return;
+	Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
+	test_earlyshot = rel;
+}
+
 static void CL_TestFrameDone (qboolean drawn)
 {
 	int		rel;
@@ -1888,11 +1911,21 @@ static void CL_TestFrameDone (qboolean drawn)
 		return;
 	}
 
-	rel = drawn ? CL_TestShotDue () : 0;
-	if (!rel)
-		return;
+	if (test_earlyshot)
+	{
+		rel = test_earlyshot;	// taken before the frame was shown
+		test_earlyshot = 0;
+		if (!drawn)
+			return;
+	}
+	else
+	{
+		rel = drawn ? CL_TestShotDue () : 0;
+		if (!rel)
+			return;
+		Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
+	}
 	test_lastshot = rel;
-	Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
 	if (test_shotcount->value > 0 && ++test_numshots >= test_shotcount->value)
 	{
 		Com_Printf ("test_shots: %i shots taken\n", test_numshots);

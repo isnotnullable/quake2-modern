@@ -31,6 +31,12 @@ The engine has a test mode for this (see `client/cl_main.c`):
 Two runs of the same renderer give bit-identical screenshots (checked for
 all three renderers on Mesa, on demos and on maps).
 
+OpenGL test shots are read just before the frame is swapped: after the swap
+the back buffer is undefined, and with page flipping (NVIDIA on Windows) it
+holds the previous drawn frame, one interval early. Compare shots made on the
+same platform: Windows' and Linux's C libraries give different random numbers,
+so particles land differently between the two.
+
 ## Scripts
 
 | Script | What it does |

@@ -1660,6 +1660,7 @@ void SCR_UpdateScreen (void)
 		}
 		SCR_DrawTestLabel ();
 	}
+	CL_TestBeforePresent ();	// render tests: OpenGL shots before the swap
 	{
 		unsigned long long t0 = Sys_Microseconds ();
 		re.EndFrame();

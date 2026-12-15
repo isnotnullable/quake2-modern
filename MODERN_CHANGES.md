@@ -944,7 +944,10 @@ this repository. `test_shots` makes the runs deterministic: every frame steps
 the game, client and console clocks by exactly 10 ms whatever the wall clock
 does, the client's random numbers are reseeded from the client clock every
 frame, and shots are taken exactly on server frames. Two runs of the same
-renderer give bit-identical images. The scripts, the diff and contact-sheet
+renderer give bit-identical images (on one platform: Windows and Linux
+give different random numbers, so particles differ between them). OpenGL
+test shots are read before the frame is swapped, since after the swap
+NVIDIA's back buffer holds the frame before. The scripts, the diff and contact-sheet
 tools, and `fakebots.py` (scripted crowds of 32 to 64 network players for
 stress-test demos, recorded from a flying camera) are in
 [tools/rendertest](tools/rendertest/README.md).
