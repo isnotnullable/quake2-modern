@@ -44,6 +44,7 @@ byte		tc_fullbright[256];
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
+qboolean	r_turb_reflect;		// that water is on the reflection plane (r_mirror.c)
 static qboolean	tc_tables_ok;
 
 static int		tc_bl[3][1024];		// per-channel brightness factors, 8.8

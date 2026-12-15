@@ -186,7 +186,25 @@ void D_DrawTurbulent8Span (void)
 	int				count = r_turb_spancount;
 	const unsigned	*pbase32 = r_turb_pbase32;
 
-	if (pbase32)
+	if (pbase32 && r_turb_reflect)
+	{
+		// true colour, with the water's reflection blended in (r_mirror.c)
+		reflspan_t	rs;
+
+		R_Reflect_SpanBegin (&rs, pdest - (unsigned char *)d_viewbuffer, 1.0f);
+		do
+		{
+			int ss = s + turb[(t>>16)&(CYCLE-1)];
+			int tt = t + turb[(s>>16)&(CYCLE-1)];
+			int ofs = pdest - (unsigned char *)d_viewbuffer;
+			byte idx = pbase[(((tt>>16)&63)<<6) + ((ss>>16)&63)];
+			*pdest++ = idx;
+			TC_PUT (ofs, R_Reflect_Mix (&rs, TC_SampleWrap64 (pbase32, ss, tt)), idx);
+			s += sstep;
+			t += tstep;
+		} while (--count > 0);
+	}
+	else if (pbase32)
 	{
 		// true colour: bilinear on the warped coordinates
 		do
