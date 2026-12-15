@@ -43,6 +43,12 @@ def main():
         h = dt.datetime.fromtimestamp(t, dt.timezone.utc).replace(minute=0, second=0)
         hours[h] = hours.get(h, 0) + 1
     first, last = min(hours), max(hours)
+    markers = json.load(open(MARKERS)) if os.path.exists(MARKERS) else []
+    for m in markers:
+        # show a shaded period in full, even if no commits came after it
+        end = utc(m["to"]).replace(minute=0, second=0)
+        if end > last:
+            last = end
     seq = []
     h = first
     while h <= last:
@@ -53,8 +59,6 @@ def main():
         f.write("hour_utc,commits\n")
         for h, n in seq:
             f.write(f"{h:%Y-%m-%dT%H:00Z},{n}\n")
-
-    markers = json.load(open(MARKERS)) if os.path.exists(MARKERS) else []
 
     W, H = 940, 360
     L, R, T, B = 56, 20, 78, 70
@@ -77,7 +81,7 @@ def main():
          f'<rect width="{W}" height="{H}" fill="{SURFACE}"/>',
          f'<text x="{L}" y="30" font-size="17" font-weight="600" fill="{INK}">Commits per hour on main (UTC)</text>',
          f'<text x="{L}" y="52" font-size="13" fill="{INK2}">{len(stamps)} commits from '
-         f'{first:%Y-%m-%d %H:00} to {last:%Y-%m-%d %H:00} UTC; busiest hour {vmax}</text>']
+         f'{first:%Y-%m-%d %H:00} to {max(hours):%Y-%m-%d %H:00} UTC; busiest hour {vmax}</text>']
 
     # shaded periods, behind everything
     for m in markers:

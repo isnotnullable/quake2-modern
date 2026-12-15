@@ -1012,6 +1012,13 @@ example while the owner was away) come from
 from git history with `python3 scripts/commit_rate.py`, as part of each
 changelog update, so it shows `main` as of the change that last redrew it.
 
+While the owner slept (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
+`main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
+drawing, surface-cache fill and model skins in the software renderer, model
+triangle setup on every thread, faster thread hand-off between job batches,
+multiplayer demos as timedemos, and benchmark results from the 2990WX with the
+stress demo. The last of them merged at 06:03 UTC.
+
 ## History
 
 | build | change |
@@ -1084,7 +1091,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #57
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Docs: the activity chart shades the night of Dec 15 (03:04 to 13:55 UTC)
+  as "Owner asleep", with a note on what landed overnight; the chart now
+  extends to the end of a shaded period.
+- **`85a461a`** · 2026-12-15 06:03 · isnotnullable (Opus 5.5) · merge of PR #57
   Software renderer: SSE4.1 surface-cache fill and model skins, used
   where the start-up timing picks SSE2 (Zen 1, Zen+, Bulldozer); the same
   pixels as C. About 11% on the 2990WX.
@@ -1092,8 +1103,9 @@ they were re-authored in UTC with the same content.)
   - `63c2d79` isnotnullable (Opus 5.5): ref_soft: console names the SSE4.1 level
   - `86bb6aa` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
   - `pending` isnotnullable (Opus 5.5): Docs: PR #57 merged
+  - `15393ce` isnotnullable (Opus 5.5): Docs: PR #57 merged
 
-- **`0d9dd1d`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #56
+- **`0d9dd1d`** · 2026-12-15 06:01 · isnotnullable (Opus 5.5) · merge of PR #56
   Software render threads' batch hand-off: the main thread spins for a
   batch to finish, wakes only sleeping threads, each on its own semaphore,
   and the shared counters have cache lines of their own. Stress demo 83.8
@@ -1105,14 +1117,14 @@ they were re-authored in UTC with the same content.)
   - `03757ce` isnotnullable (Opus 5.5): ref_soft: spin on plain loads, counters on their own cache lines
   - `51891d1` isnotnullable (Opus 5.5): ref_soft: sw_threadspin off by default; 2990WX results
 
-- **`f0a808f`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #55
+- **`f0a808f`** · 2026-12-15 05:24 · isnotnullable (Opus 5.5) · merge of PR #55
   2990WX benchmark results for build 5418ac2, with the 32-player stress
   demo: software 89.4 fps (demo1) and 83.8 (stress). OpenGL's run-to-run
   variance on that PC noted. The fps chart's rows lead with demo and build.
   - `3f6c1f0` isnotnullable (Opus 5.5): Benchmark: 2990WX results with the stress demo (build 5418ac2)
   - `966c375` isnotnullable (Opus 5.5): Docs: PR #55 merged
 
-- **`2b298d0`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
+- **`2b298d0`** · 2026-12-15 04:23 · isnotnullable (Opus 5.5) · merge of PR #54
   Software renderer SIMD pass, part 2: the true-colour surface-cache fill
   and opaque model skins in AVX2, bit-identical to C. First 2990WX timings
   of the SIMD pass in the plan.
@@ -1121,7 +1133,7 @@ they were re-authored in UTC with the same content.)
   - `455443a` isnotnullable (Opus 5.5): ref_soft: AVX2 model skins
   - `e349d68` isnotnullable (Opus 5.5): Docs: PR #54 merged; first 2990WX SIMD timings
 
-- **`5418ac2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
+- **`5418ac2`** · 2026-12-15 04:03 · isnotnullable (Opus 5.5) · merge of PR #53
   Software renderer SIMD pass, first part: the true-colour world span
   drawer in SSE2 and AVX2 and the frame compose in AVX2, bit-identical to
   C; `sw_simd` picks the fastest at start-up by timing each (or forces C,
@@ -1131,7 +1143,7 @@ they were re-authored in UTC with the same content.)
   - `6ab3de7` isnotnullable (Opus 5.5): ref_soft: AVX2 frame compose
   - `a9dcab5` isnotnullable (Opus 5.5): Docs: PR #53 merged
 
-- **`c2d68a4`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
+- **`c2d68a4`** · 2026-12-15 03:37 · isnotnullable (Opus 5.5) · merge of PR #52
   Software renderer: every model triangle's setup (edge table, gradients,
   left-edge walk) runs on all render threads instead of the main thread,
   about 30% of the main thread's own work on the 32-player stress demo;
@@ -1143,7 +1155,7 @@ they were re-authored in UTC with the same content.)
   - `ea00d81` isnotnullable (Opus 5.5): Docs: PR #50 hash
   - `2f37d43` isnotnullable (Opus 5.5): Docs: PR #52 merged
 
-- **`e828e04`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
+- **`e828e04`** · 2026-12-15 03:21 · isnotnullable (Opus 5.5) · merge of PR #50
   Multiplayer demos, like the 32-player stress demo, play as timedemos:
   the client's anti-cheat check no longer resets `timedemo` to 0 during
   demo playback, so the benchmark gets a result for them.
