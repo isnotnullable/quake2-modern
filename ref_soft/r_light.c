@@ -116,6 +116,7 @@ LIGHT SAMPLING
 vec3_t	pointcolor;
 vec3_t	pointrgb;		// the same, in colour (true-colour models)
 vec3_t	r_lightpoint_rgb;	// R_LightPoint's colour, dynamic lights included
+vec3_t	r_lightpoint_gl;	// the colour OpenGL's R_LightPoint gives (gl_modulate twice, as gl_light.c)
 mplane_t		*lightplane;		// used as shadow plane
 vec3_t			lightspot;
 
@@ -263,6 +264,7 @@ void R_LightPoint (vec3_t p, vec3_t color)
 	{
 		VectorCopy (vec3_origin, color);
 		VectorCopy (vec3_origin, r_lightpoint_rgb);
+		VectorCopy (vec3_origin, r_lightpoint_gl);
 	}
 	else
 	{
@@ -271,6 +273,7 @@ void R_LightPoint (vec3_t p, vec3_t color)
 			VectorCopy (pointrgb, r_lightpoint_rgb);
 		else
 			VectorCopy (pointcolor, r_lightpoint_rgb);
+		VectorScale (r_lightpoint_rgb, gl_modulate_sw->value, r_lightpoint_gl);
 	}
 
 	//
@@ -289,8 +292,10 @@ void R_LightPoint (vec3_t p, vec3_t color)
 		{
 			VectorMA (color, add, dl->color, color);
 			VectorMA (r_lightpoint_rgb, add, dl->color, r_lightpoint_rgb);
+			VectorMA (r_lightpoint_gl, add, dl->color, r_lightpoint_gl);
 		}
 	}
+	VectorScale (r_lightpoint_gl, gl_modulate_sw->value, r_lightpoint_gl);
 }
 
 //===================================================================

@@ -72,6 +72,7 @@ typedef struct image_s
 	unsigned	*up32;					// r_upscaled: AI-upscaled copy at 2x mip 0, 0xAARRGGBB
 	int			uptried;				// looked for it already (it may not exist)
 	int			upshift;				// up32 is (width << upshift) wide: 1, or 2 for skins
+	int			pix32gl, upgl;		// pixels32 / up32 of a skin were built for sw_lightcurve 1 (intensity 2)
 	unsigned	*uppic;					// r_upscaled_pics: a pic's AI-upscaled copy, 0xAARRGGBB
 	int			uppicw, uppich, uppictried;
 } image_t;
@@ -575,6 +576,9 @@ extern int		tc_fac[1024];
 extern byte		tc_fullbright[256+4];
 extern unsigned	tc_wallpal[256];		// wall texels for the surface cache fill, as d_8to24table (sw_lightcurve 1: OpenGL's intensity 2)
 extern byte		tc_wallfb[256+4];		// wall texels left unlit (sw_lightcurve 0: the colormap's fullbrights; 1: none, as OpenGL)
+extern int		tc_lightcap;			// a model pixel's light factor at most this (8.8; sw_lightcurve 1: 256, OpenGL clamps vertex colours at 1)
+#define TC_LCAP(f)		((f) < tc_lightcap ? (f) : tc_lightcap)
+extern int		r_alias_gllight;		// this model is lit as OpenGL lights it (shadedots, shadelight)
 unsigned *R_TC_SkinPixels (struct image_s *image);
 unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
 void R_TC_PreloadUpscaled (void);	// end of registration: load them all now

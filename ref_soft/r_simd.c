@@ -420,6 +420,7 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 	const __m256i	one = _mm256_set1_epi32 (1);
 	const __m256i	vtag = _mm256_set1_epi32 ((int)(tc_tag << 24));
 	const __m256i	t0 = _mm256_set1_epi32 (a->tint[0]), t1 = _mm256_set1_epi32 (a->tint[1]), t2 = _mm256_set1_epi32 (a->tint[2]);
+	const __m256i	lcap = _mm256_set1_epi32 (tc_lightcap);
 	const int		base = (int)(ptex - a->skin8);
 	int				i;
 
@@ -502,11 +503,11 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 
 			vt8 = _mm256_loadu_si256 ((const __m256i *)tex8);
 			vc8 = _mm256_loadu_si256 ((const __m256i *)col8);
-			fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_fullbright, vt8, 1), ff), one);
+			fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_wallfb, vt8, 1), ff), one);
 			fac = _mm256_i32gather_epi32 (tc_fac, _mm256_and_si256 (_mm256_srai_epi32 (vl, 4), _mm256_set1_epi32 (1023)), 4);
-			r = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (r, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t0), 8)), 8), v255), r, fb);
-			g = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (g, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t1), 8)), 8), v255), g, fb);
-			b = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (b, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t2), 8)), 8), v255), b, fb);
+			r = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (r, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t0), 8), lcap)), 8), v255), r, fb);
+			g = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (g, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t1), 8), lcap)), 8), v255), g, fb);
+			b = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (b, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t2), 8), lcap)), 8), v255), b, fb);
 			c = _mm256_or_si256 (_mm256_or_si256 (_mm256_slli_epi32 (r, 16), _mm256_slli_epi32 (g, 8)), _mm256_or_si256 (b, vtag));
 			_mm256_maskstore_epi32 ((int *)(tc_buffer + ofs), pass, c);
 			{
@@ -614,6 +615,7 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 	const __m128i	one = _mm_set1_epi32 (1);
 	const __m128i	vtag = _mm_set1_epi32 ((int)(tc_tag << 24));
 	const __m128i	t0 = _mm_set1_epi32 (a->tint[0]), t1 = _mm_set1_epi32 (a->tint[1]), t2 = _mm_set1_epi32 (a->tint[2]);
+	const __m128i	lcap = _mm_set1_epi32 (tc_lightcap);
 	const int		base = (int)(ptex - a->skin8);
 	const unsigned	*skin32 = a->skin32;
 	int				i;
@@ -664,7 +666,7 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 				cc[k] = a->colormap[tex8 + (ln[k] & 0xFF00)];
 				d[k] = (byte)cc[k];
 				z[k] = (short)((zi + (i + k) * a->zistepx) >> 16);
-				fbv[k] = tc_fullbright[tex8];
+				fbv[k] = tc_wallfb[tex8];
 				c[0][k] = skin32[j0[k]];	c[1][k] = skin32[j1[k]];
 				c[2][k] = skin32[j2[k]];	c[3][k] = skin32[j3[k]];
 				fv[k] = tc_fac[fv[k]];
@@ -705,9 +707,9 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 
 			fb = _mm_cmpgt_epi32 (_mm_loadu_si128 ((const __m128i *)fbv), zero);
 			fac = _mm_loadu_si128 ((const __m128i *)fv);
-			r = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (r, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t0), 8)), 8), v255), r, fb);
-			g = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (g, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t1), 8)), 8), v255), g, fb);
-			b = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (b, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t2), 8)), 8), v255), b, fb);
+			r = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (r, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t0), 8), lcap)), 8), v255), r, fb);
+			g = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (g, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t1), 8), lcap)), 8), v255), g, fb);
+			b = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (b, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t2), 8), lcap)), 8), v255), b, fb);
 			cv = _mm_or_si128 (_mm_or_si128 (_mm_slli_epi32 (r, 16), _mm_slli_epi32 (g, 8)), _mm_or_si128 (b, vtag));
 			_mm_storeu_si128 ((__m128i *)out, cv);
 			for (k=0 ; k<m ; k++)

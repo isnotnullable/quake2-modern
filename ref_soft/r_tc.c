@@ -47,6 +47,24 @@ byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	tc_wallpal[256];
 byte		tc_wallfb[256+4];
 static int		tc_glcurve;			// the tables are for sw_lightcurve 1
+int			tc_lightcap = 1 << 24;	// see r_local.h
+int			r_alias_gllight;
+
+// OpenGL's intensity 2 (gl_image.c intensitytable): every colour channel
+// doubled and clamped, alpha kept, for skins drawn as OpenGL draws them
+static void TC_Intensity2 (unsigned *p, int n)
+{
+	int i;
+	for (i=0 ; i<n ; i++)
+	{
+		unsigned	c = p[i];
+		int			r = ((c >> 16) & 0xFF) * 2, g = ((c >> 8) & 0xFF) * 2, b = (c & 0xFF) * 2;
+		if (r > 255) r = 255;
+		if (g > 255) g = 255;
+		if (b > 255) b = 255;
+		p[i] = (c & 0xFF000000u) | (r << 16) | (g << 8) | b;
+	}
+}
 static float	tc_glmodulate;		// and this gl_modulate
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
@@ -125,6 +143,15 @@ void R_TC_InitTables (void)
 		b = bright[row] * (1 - f) + bright[row < 63 ? row+1 : 63] * f;
 		tc_fac[k] = (int)(b * 256 + 0.5);
 	}
+
+	// models (sw_lightcurve 1): a vertex's light is OpenGL's shadedot,
+	// 0 to 2, stored as llight = shadedot * 512 << 4; the factor is it * 256,
+	// times the model's shadelight (the tint), capped at 1 as OpenGL
+	// clamps vertex colours
+	tc_lightcap = (sw_lightcurve->value != 0) ? 256 : 1 << 24;
+	if (sw_lightcurve->value != 0)
+		for (k=0 ; k<1024 ; k++)
+			tc_fac[k] = (k + 1) >> 1;
 
 	// walls: OpenGL uploads them through intensitytable (intensity 2,
 	// clamped) and lights every texel, fullbright colours included
@@ -460,9 +487,18 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 	byte		*pic;
 	int			pw, ph, w2, h2, x, y, sh = 1;
 
+	// a skin built for the other light curve: load it again
+	if (image->type == it_skin && image->uptried && image->upgl != tc_glcurve)
+	{
+		free (image->up32);
+		image->up32 = NULL;
+		image->uptried = 0;
+	}
+
 	if (image->up32 || image->uptried)
 		return image->up32;
 	image->uptried = 1;
+	image->upgl = tc_glcurve;
 	if (!image->pixels[0] || image->width < 1 || image->height < 1)
 		return NULL;
 
@@ -504,6 +540,8 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 		}
 	}
 	Upscaled_Free (pic);
+	if (image->up32 && image->type == it_skin && tc_glcurve)
+		TC_Intensity2 (image->up32, w2 * h2);
 	return image->up32;
 }
 
@@ -1266,8 +1304,15 @@ unsigned *R_TC_SkinPixels (image_t *image)
 
 	if (!tc_tables_ok)
 		R_TC_InitTables ();
+	// a skin built for the other light curve (intensity 2 or not): rebuild
+	if (image->pixels32 && image->type == it_skin && image->pix32gl != tc_glcurve)
+	{
+		free (image->pixels32);
+		image->pixels32 = NULL;
+	}
 	if (image->pixels32 || !image->pixels[0])
 		return image->pixels32;
+	image->pix32gl = tc_glcurve;
 
 	if (image->type == it_sky && (image->pixels32 = TC_LoadSkyTGA (image)) != NULL)
 		return image->pixels32;
@@ -1282,6 +1327,8 @@ unsigned *R_TC_SkinPixels (image_t *image)
 		// alpha byte: 0 for the transparent index 255 (sprites, keyed pics)
 		image->pixels32[i] = tc_pal[idx] | (idx == 255 ? 0 : 0xFF000000u);
 	}
+	if (image->type == it_skin && tc_glcurve)
+		TC_Intensity2 (image->pixels32, n);
 	return image->pixels32;
 }
 
