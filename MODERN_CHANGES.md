@@ -888,7 +888,10 @@ boards, labelled panels, stencilled crates, doors and train cars, the rocket
 and bomb markings; `text_textures` in `q2texprep.c`, found by looking at every
 wall and skin of the game) get the same treatment as the menu text: the AI
 surface stays, but their letters come from the smoothly scaled original, and
-they get no added grain.
+they get no added grain. Signs that are mostly lettering (exit and level-end
+boards, base1's "INSTALLATION" sign; `text_signs`) are the original smoothly
+scaled with no AI at all, since dim or embossed letters still came out
+misspelt from the mix.
 
 When an option is on, each texture of that kind is replaced by
 `<mod>/upscaled/<original path>.png` if it exists (e.g.
@@ -1184,9 +1187,11 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
   drawn filtered in OpenGL; OpenGL no longer loads images before its image
-  system is set up (the Video menu banner came out solid white).
+  system is set up (the Video menu banner came out solid white). Signs that
+  are mostly lettering: original smoothly scaled, no AI.
   - `913c37a` isnotnullable (Opus 5.5): AI menu font with sharp outlines; no image loads before GL_InitImages
   - `pending` isnotnullable (Opus 5.5): Changelog: PR #64
+  - `pending` isnotnullable (Opus 5.5): AI signs that are mostly lettering: original, no AI
 
 - **`6ea2d80`** · 2026-12-15 17:10 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb

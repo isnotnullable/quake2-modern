@@ -35,7 +35,8 @@ and that whole patch is drawn the same way. Their cut-outs are smoothed
 the same way too. Wall textures and model skins with lettering (`text_textures`:
 signs, exit boards, labelled panels, stencilled crates and doors, the rocket and bomb
 markings) are finished the same way as the text pics, and get no grain, which would
-speckle the letters. The console and menu font (`pics/conchars`) uses no AI: each 8x8 glyph is
+speckle the letters. Signs that are mostly lettering (`text_signs`: exit and level-end boards,
+base1's "INSTALLATION") are the original smoothly scaled, with no AI at all. The console and menu font (`pics/conchars`) uses no AI: each 8x8 glyph is
 scaled on its own (Lanczos) and its coverage put through a steep curve around 50%, so the
 letters keep their exact shapes with clean, smooth outlines. `-Pics` also makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
