@@ -1165,6 +1165,9 @@ are merged locally with `git merge --no-ff`, authored
 they were re-authored in UTC with the same content.)
 
 - **`pending`** · pending · isnotnullable (Opus 5.5)
+  Docs: changelog fixes: a stray duplicate sub-commit line under PR #60
+  removed.
+- **`f53bb7c`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
   Docs: the activity chart is a clean single-day view, cut at the end of the
   owner's day (2026-12-15 05:00 UTC), before the next day's commits.
 - **`ef0ec9f`** · 2026-12-15 16:45 · isnotnullable (Opus 5.5)
@@ -1179,7 +1182,6 @@ they were re-authored in UTC with the same content.)
   the numbers; newest build first; the table gains a Vulkan / OpenGL
   column, with a note on OpenGL's run-to-run spread on the 2990WX.
   - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
-  - `pending` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
   - `b2e54db` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
