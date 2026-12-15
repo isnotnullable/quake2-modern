@@ -48,17 +48,30 @@ New-Item -ItemType Directory -Force -Path 'benchmarks' | Out-Null
 $out = "benchmarks\$name.json"
 if (Test-Path $out) { Remove-Item $out }
 
+function Get-RunCount {
+	if (-not (Test-Path $out)) { return 0 }
+	try { return @((Get-Content -Raw $out | ConvertFrom-Json).runs).Count } catch { return 0 }
+}
+
+$failed = @()
+$runs = 0
 foreach ($demo in $Demos) {
 	foreach ($ref in $Renderers) {
 		Write-Host "$demo on $ref ..."
 		$qargs = @('+set', 'test_background', '2', '+set', 'vid_ref', $ref,
 			'+set', 'sw_texfilter', '1', '+set', 'vid_vsync', '0', '+set', 'vid_maxfps', '0',
 			'+set', 's_initsound', '0', '+set', 'bench_out', $out, '+set', 'bench_demo', $demo,
-			'+set', 'bench_quit', '1', '+timedemo', '1', '+map', "$demo.dm2")
+			'+set', 'bench_quit', '1', '+timedemo', '1', '+demomap', "$demo.dm2")
 		$p = Start-Process -FilePath '.\quake2.exe' -ArgumentList $qargs -PassThru
 		if (-not $p.WaitForExit(15 * 60 * 1000)) {
 			Write-Host "  no result after 15 minutes; stopped"
 			$p.Kill()
+		}
+		$before = $runs
+		$runs = Get-RunCount
+		if ($runs -le $before) {
+			Write-Host "  failed: no result for $demo on $ref"
+			$failed += "$demo/$ref"
 		}
 	}
 }
@@ -111,3 +124,8 @@ if (Test-Path $out) {
 } else {
 	Write-Host 'No results were written; see baseq2\qconsole.log if logging is on.'
 }
+if ($failed.Count -gt 0) {
+	Write-Host ('Failed runs: ' + ($failed -join ', '))
+	exit 1
+}
+exit 0

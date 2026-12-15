@@ -398,8 +398,6 @@ Called after an ERR_DROP was thrown
 */
 void CL_Drop (void)
 {
-	CL_Bench_Drop ();
-
 	if (cls.state == ca_uninitialized)
 		return;
 	if (cls.state == ca_disconnected)

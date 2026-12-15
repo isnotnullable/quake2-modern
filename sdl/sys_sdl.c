@@ -486,6 +486,7 @@ main
 int main (int argc, char **argv)
 {
 	int		time, oldtime, newtime;
+	cvar_t	*timedemo;
 
 	SDL_SetAppMetadata ("Quake 2", "3.21", "quake2");
 
@@ -500,6 +501,7 @@ int main (int argc, char **argv)
 
 	Qcommon_Init (argc, argv);
 	oldtime = Sys_Milliseconds ();
+	timedemo = Cvar_Get ("timedemo", "0", 0);
 
 	/* main loop */
 	while (1)
@@ -510,11 +512,13 @@ int main (int argc, char **argv)
 			SDL_Delay (1);
 		}
 
+		// at least 1 ms a frame, except in a timedemo: there every frame
+		// counts and a fast GPU would be held to 1000 fps
 		do
 		{
 			newtime = Sys_Milliseconds ();
 			time = newtime - oldtime;
-		} while (time < 1);
+		} while (time < 1 && !timedemo->value);
 
 		Qcommon_Frame (time);
 

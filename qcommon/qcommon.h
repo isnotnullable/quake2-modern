@@ -799,6 +799,7 @@ CLIENT / SERVER SYSTEMS
 
 void CL_Init (void);
 void CL_Drop (void);
+void CL_Bench_Drop (void);	// an error ended a benchmark run: quit if bench_quit
 void CL_Shutdown (void);
 void CL_Frame (int msec);
 void Con_Print (char *text);
