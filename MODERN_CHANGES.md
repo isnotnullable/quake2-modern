@@ -429,6 +429,11 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   the engine, which stirs it every server frame, so the bridged game's `rand`
   and `srand` call the engine's own C runtime too. Without that the two drew
   different numbers and parted ways within a few frames.
+* **Clip brushes:** id pointed brush sides with no texture (clip brushes) at
+  `map_surfaces[-1]`, so a trace that hit one gave the game whatever memory
+  lay before the array as its surface (here, contents bits that read as
+  surface flags). They now get the empty `nullsurface`, natively too. This was
+  the last difference between native and bridged runs.
 * **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
   bad configstring index and the like) jumps out of the emulator without
   unwinding it; mods that use threads or other Win32 APIs bridge32 doesn't
@@ -1263,11 +1268,13 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
   32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
   dedicated servers run the command line after `+map` and start without a
-  console on stdin; experimental 64-bit Windows build in CI.
+  console on stdin; clip brushes no longer hand the game a surface read from
+  before `map_surfaces`; experimental 64-bit Windows build in CI.
   - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
   - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
   - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
-  - `pending` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
+  - `63b4979` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
+  - `pending` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
