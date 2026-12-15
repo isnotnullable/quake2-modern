@@ -1177,7 +1177,10 @@ Options > cinematics picks which version plays (`cin_mode`):
 * **AI upscaled** (2): `baseq2/video/ai/<name>.ogv`, made only from the
   original `.cin` files with [`tools/upscale-cinematics`](tools/upscale-cinematics)
   (Real-ESRGAN `realesr-animevideov3` 4x to 1280x960, RIFE 14 to 28 fps,
-  Theora/Vorbis via ffmpeg).
+  then Lanczos to the output size, Theora/Vorbis via ffmpeg). The output size
+  defaults to the desktop resolution with the 4:3 picture fitted inside it;
+  `-Resolution WxH` picks any size and `-Stretch` fills it.
+  Changing the size later only re-encodes, from the kept frames.
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
@@ -1741,7 +1744,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 20:20 · isnotnullable (Opus 5.5) · merge of PR #48
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
+  upscale-cinematics: any output size, desktop resolution by default.
+  `upscale.ps1 -Resolution desktop|WxH [-Stretch]` (Linux `RES`, `STRETCH`):
+  Real-ESRGAN still upscales 4x, then ffmpeg scales with Lanczos to the target,
+  4:3 fitted inside it unless stretched. A video made at another size is
+  re-encoded from the kept frames instead of being skipped.
+  - `e0e7121` isnotnullable (Opus 5.5): upscale-cinematics: any output size, desktop resolution by default
+  - `4d68658` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the cinematics resolution branch
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
+
+- **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
+
+- **`db3ddbb`** · 2026-12-15 20:20 · isnotnullable (Opus 5.5) · merge of PR #48
   Discord integration as the GPL-safe stand-in for Steam friends: the plan
   (Discord's Social SDK and Game SDK are proprietary, so the engine speaks
   Discord's local IPC protocol itself), then Rich Presence, Join and Ask to
