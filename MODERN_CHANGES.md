@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Benchmark: where each frame's time goes ([PR #43](https://github.com/isnotnullable/quake2-modern/pull/43))
 
 ## Plan
 
@@ -964,13 +964,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #41
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #43
+  Benchmark results split each frame's time into the 3D view, presenting
+  it, and (software) the part drawn by all render threads, so the serial
+  part shows up on many-core machines.
+  - `ab346d4` isnotnullable (Opus 5.5): Benchmark: where each frame's time goes
+
+- **`37a0a1f`** · 2026-12-15 01:27 · isnotnullable (Opus 5.5) · merge of PR #41
   Software renderer: the sky is drawn by every render thread, queued with
   the solid surfaces; it was the main thread's biggest job in outdoor
   scenes. Same pictures.
   - `ae5f415` isnotnullable (Opus 5.5): Software: draw the sky on every thread
   - `5f2082f` isnotnullable (Opus 5.5): Docs: the sky on every thread (PR #41)
   - `3a7315b` isnotnullable (Opus 5.5): Merge main into soft-sky-mt
+  - `409be63` isnotnullable (Opus 5.5): Merge main into soft-sky-mt; docs: PR #41 merged
 
 - **`1c1c9c2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
   AI textures keep their grit: fine grit, synthesised at the full
