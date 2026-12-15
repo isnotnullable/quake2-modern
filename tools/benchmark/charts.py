@@ -6,9 +6,8 @@
 Reads every results file that benchmark.bat (or a timedemo with bench_out set)
 wrote, and writes:
   docs/bench/fps-by-machine.svg        fps of each renderer on each machine
-  docs/bench/index-<file>-<demo>.svg   each frame's fps against OpenGL's on
-                                       the same frame (software/OpenGL,
-                                       Vulkan/OpenGL)
+  docs/bench/index-<file>-<demo>.svg   each frame's fps / 100 for every
+                                       renderer (1.00 = 100 fps)
 and replaces the table between <!-- bench:begin --> and <!-- bench:end -->
 in MODERN_CHANGES.md.  Standard library only.
 """
@@ -23,6 +22,7 @@ DOC = os.path.join(ROOT, "MODERN_CHANGES.md")
 # fixed per renderer so a renderer keeps its colour on every chart
 REFS = [("soft", "Software", "#257de0"), ("gl", "OpenGL", "#f47230"), ("vk", "Vulkan", "#00b894")]
 TEXT, TEXT2, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
+BASE_FPS = 100			# the per-frame charts' fixed scale: 1.00 = 100 fps
 FONT = "font-family='system-ui, -apple-system, Segoe UI, sans-serif'"
 
 
@@ -123,45 +123,47 @@ def rolling_median(xs, n=15):
 
 
 def index_chart(d, demo, path):
-    """each frame's fps over OpenGL's on the same frame (ratio of frame times)"""
-    gl = latest(d, demo, "gl")
-    if not gl:
-        return False
+    """each frame's fps divided by 100, every renderer on one fixed scale
+    (1.00 = 100 fps), so noise in one renderer doesn't move the others"""
     series = []
     for ref, label, color in REFS:
-        if ref == "gl":
-            continue
         r = latest(d, demo, ref)
         if not r:
             continue
-        n = min(len(r["frame_ms"]), len(gl["frame_ms"]))
-        ratio = [gl["frame_ms"][i] / r["frame_ms"][i] if r["frame_ms"][i] > 0 else 0 for i in range(n)]
-        series.append((label, color, rolling_median(ratio), r["fps"] / gl["fps"]))
+        ys = [(1000.0 / ms) / BASE_FPS if ms > 0 else 0 for ms in r["frame_ms"]]
+        series.append((label, color, rolling_median(ys), r["fps"] / BASE_FPS, r["fps"]))
     if not series:
         return False
-    width, height, left, right, top, bottom = 900, 336, 56, 140, 66, 36
+    width, height, left, right, top, bottom = 900, 336, 56, 190, 66, 36
     n = max(len(s[2]) for s in series)
     vmax = max(1.2, max(max(s[2]) for s in series) * 1.05)
     px = lambda i: left + i * (width - left - right) / max(n - 1, 1)
     py = lambda v: top + (1 - v / vmax) * (height - top - bottom)
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' viewBox='0 0 {width} {height}'>",
            f"<rect width='100%' height='100%' fill='{SURFACE}'/>",
-           svg_text(16, 22, f"{demo}, build {build_of(d)} ({run_date(d)}): speed against OpenGL in the same run, higher is faster", 14, TEXT, weight="600"),
+           svg_text(16, 22, f"{demo}, build {build_of(d)} ({run_date(d)}): fps per frame / {BASE_FPS}, higher is faster", 14, TEXT, weight="600"),
            svg_text(16, 38, f"{d['system']['cpu']} / {gpu_of(d).split('/')[0]}; median of 15 frames", 11, TEXT2),
-           svg_text(16, 53, f"1.0 = OpenGL's speed ({gl['fps']:.0f} fps in this run); above 1.0 = faster than OpenGL, below = slower", 11, TEXT2)]
-    step = 0.5 if vmax <= 3 else 1
+           svg_text(16, 53, f"1.00 = {BASE_FPS} fps, so 1.09 = 109 fps; the same fixed scale on every chart", 11, TEXT2)]
+    step = next(x for x in (0.5, 1, 2, 5, 10, 20, 50) if vmax / x <= 8)
     v = 0.0
     while v <= vmax:
         out.append(f"<line x1='{left}' x2='{width-right}' y1='{py(v):.1f}' y2='{py(v):.1f}' stroke='{GRID}' stroke-width='{1.5 if abs(v-1)<1e-6 else 1}'/>")
-        out.append(svg_text(left - 6, py(v) + 4, f"{v:.1f}", 11, TEXT2, "end"))
+        out.append(svg_text(left - 6, py(v) + 4, f"{v:.1f}" if step < 1 else f"{v:.0f}", 11, TEXT2, "end"))
         v += step
     for i in range(0, n, max(1, n // 6)):
         out.append(svg_text(px(i), height - bottom + 16, str(i), 11, TEXT2, "middle"))
     out.append(svg_text((left + width - right) / 2, height - 6, "frame", 11, TEXT2, "middle"))
-    for label, color, ys, overall in series:
+    labels = []
+    for label, color, ys, overall, fps in series:
         pts = " ".join(f"{px(i):.1f},{py(y):.1f}" for i, y in enumerate(ys))
         out.append(f"<polyline points='{pts}' fill='none' stroke='{color}' stroke-width='2' stroke-linejoin='round'/>")
-        out.append(svg_text(width - right + 8, py(ys[-1]) + 4, f"{label} {overall:.2f}x", 12, TEXT))
+        labels.append([py(ys[-1]) + 4, f"{label} {overall:.2f} ({fps:.0f} fps)", color])
+    labels.sort()
+    for k in range(1, len(labels)):		# keep end labels 14 px apart
+        labels[k][0] = max(labels[k][0], labels[k-1][0] + 14)
+    for y, text, color in labels:
+        out.append(f"<rect x='{width - right + 8}' y='{y - 9:.1f}' width='8' height='8' rx='2' fill='{color}'/>")
+        out.append(svg_text(width - right + 20, y, text, 12, TEXT))
     out.append("</svg>")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
@@ -192,15 +194,12 @@ def main():
             name = f"index-{d['_name']}-{demo}.svg"
             if index_chart(d, demo, os.path.join(OUT, name)):
                 def said(ref, label):
-                    if not got[ref] or not got["gl"]:
-                        return None
-                    x = got[ref]["fps"] / got["gl"]["fps"]
-                    word = "faster than" if x > 1.02 else "slower than" if x < 0.98 else "about as fast as"
-                    return f"{label} {got[ref]['fps']:.0f} fps, {x:.2f}x ({word} OpenGL)"
-                parts = [p for p in (said("vk", "Vulkan"), said("soft", "software")) if p]
+                    r = got[ref]
+                    return f"{label} {r['fps'] / BASE_FPS:.2f} ({r['fps']:.0f} fps)" if r else None
+                parts = [p for p in (said("gl", "OpenGL"), said("vk", "Vulkan"), said("soft", "software")) if p]
                 images.append(f"**{demo}, build {build_of(d)}, {run_date(d)}{' (newest)' if d is files[0] else ' (older build)'}:** "
-                              f"OpenGL {got['gl']['fps']:.0f} fps; " + "; ".join(parts) + ".\n\n"
-                              f"![{demo}, build {build_of(d)}: each renderer's speed against OpenGL in the same run](docs/bench/{name})")
+                              + "; ".join(parts) + ".\n\n"
+                              f"![{demo}, build {build_of(d)}: each renderer's fps per frame divided by {BASE_FPS}](docs/bench/{name})")
     if not rows:
         print("no results in benchmarks/")
         return
@@ -208,10 +207,10 @@ def main():
 
     block = ("<!-- bench:begin -->\n![timedemo fps by machine](docs/bench/fps-by-machine.svg)\n\n"
              + "\n".join(table) + "\n\n"
-             + "Each chart below is one benchmark run (one machine, one demo, one build), newest build first. "
-             "It plots every renderer's speed on each frame divided by OpenGL's speed on the same frame of the "
-             "same run, so OpenGL is always the 1.0 line and higher is faster. If OpenGL's own fps differs between runs, "
-             "every ratio in that run moves with it, so compare fps across runs, and ratios only within one chart.\n\n"
+             + f"Each chart below is one benchmark run (one machine, one demo, one build), newest build first. "
+             f"Every renderer, OpenGL included, is drawn on the same fixed scale: fps on each frame divided by "
+             f"{BASE_FPS}, so 1.00 = {BASE_FPS} fps and 1.09 = {BASE_FPS * 109 // 100} fps, higher is faster. "
+             "Noise in one renderer's fps doesn't move the others' lines.\n\n"
              + "\n\n".join(images) + "\n<!-- bench:end -->")
     with open(DOC, encoding="utf-8") as f:
         doc = f.read()

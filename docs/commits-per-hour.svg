@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 360" width="940" height="360" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="940" height="360" fill="#ffffff"/>
 <text x="56" y="30" font-size="17" font-weight="600" fill="#1f1f1f">Commits per hour on main (UTC)</text>
-<text x="56" y="52" font-size="13" fill="#5c5c5c">299 commits from 2026-12-14 17:00 to 2026-12-15 14:00 UTC; busiest hour 47</text>
-<rect x="451.3" y="78" width="426.1" height="212" fill="#f1f1f1"/>
-<text x="664.4" y="92" font-size="12" text-anchor="middle" fill="#5c5c5c">Owner asleep</text>
+<text x="56" y="52" font-size="13" fill="#5c5c5c">300 commits from 2026-12-14 17:00 to 2026-12-15 16:00 UTC; busiest hour 47</text>
+<rect x="418.4" y="78" width="390.6" height="212" fill="#f1f1f1"/>
+<text x="613.7" y="92" font-size="12" text-anchor="middle" fill="#5c5c5c">Owner asleep</text>
 <line x1="56" x2="920" y1="290.0" y2="290.0" stroke="#e7e7e7" stroke-width="1"/>
 <text x="48" y="294.0" font-size="11" text-anchor="end" fill="#5c5c5c">0</text>
 <line x1="56" x2="920" y1="247.6" y2="247.6" stroke="#e7e7e7" stroke-width="1"/>
@@ -16,37 +16,40 @@
 <text x="48" y="124.4" font-size="11" text-anchor="end" fill="#5c5c5c">40</text>
 <line x1="56" x2="920" y1="78.0" y2="78.0" stroke="#e7e7e7" stroke-width="1"/>
 <text x="48" y="82.0" font-size="11" text-anchor="end" fill="#5c5c5c">50</text>
-<path d="M57.0,290.0 V272.8 Q57.0,268.8 61.0,268.8 H90.3 Q94.3,268.8 94.3,272.8 V290.0 Z" fill="#257de0"><title>2026-12-14 17:00 UTC: 5 commits</title></path>
-<path d="M96.3,290.0 V243.1 Q96.3,239.1 100.3,239.1 H129.5 Q133.5,239.1 133.5,243.1 V290.0 Z" fill="#257de0"><title>2026-12-14 18:00 UTC: 12 commits</title></path>
-<path d="M135.5,290.0 V238.9 Q135.5,234.9 139.5,234.9 H168.8 Q172.8,234.9 172.8,238.9 V290.0 Z" fill="#257de0"><title>2026-12-14 19:00 UTC: 13 commits</title></path>
-<path d="M174.8,290.0 V137.1 Q174.8,133.1 178.8,133.1 H208.1 Q212.1,133.1 212.1,137.1 V290.0 Z" fill="#257de0"><title>2026-12-14 20:00 UTC: 37 commits</title></path>
-<path d="M214.1,290.0 V205.0 Q214.1,201.0 218.1,201.0 H247.4 Q251.4,201.0 251.4,205.0 V290.0 Z" fill="#257de0"><title>2026-12-14 21:00 UTC: 21 commits</title></path>
-<path d="M253.4,290.0 V179.5 Q253.4,175.5 257.4,175.5 H286.6 Q290.6,175.5 290.6,179.5 V290.0 Z" fill="#257de0"><title>2026-12-14 22:00 UTC: 27 commits</title></path>
-<path d="M292.6,290.0 V99.0 Q292.6,95.0 296.6,95.0 H325.9 Q329.9,95.0 329.9,99.0 V290.0 Z" fill="#257de0"><title>2026-12-14 23:00 UTC: 46 commits</title></path>
-<path d="M331.9,290.0 V94.7 Q331.9,90.7 335.9,90.7 H365.2 Q369.2,90.7 369.2,94.7 V290.0 Z" fill="#257de0"><title>2026-12-15 00:00 UTC: 47 commits</title></path>
-<path d="M371.2,290.0 V149.8 Q371.2,145.8 375.2,145.8 H404.5 Q408.5,145.8 408.5,149.8 V290.0 Z" fill="#257de0"><title>2026-12-15 01:00 UTC: 34 commits</title></path>
-<path d="M410.5,290.0 V260.1 Q410.5,256.1 414.5,256.1 H443.7 Q447.7,256.1 447.7,260.1 V290.0 Z" fill="#257de0"><title>2026-12-15 02:00 UTC: 8 commits</title></path>
-<path d="M449.7,290.0 V221.9 Q449.7,217.9 453.7,217.9 H483.0 Q487.0,217.9 487.0,221.9 V290.0 Z" fill="#257de0"><title>2026-12-15 03:00 UTC: 17 commits</title></path>
-<path d="M489.0,290.0 V260.1 Q489.0,256.1 493.0,256.1 H522.3 Q526.3,256.1 526.3,260.1 V290.0 Z" fill="#257de0"><title>2026-12-15 04:00 UTC: 8 commits</title></path>
-<path d="M528.3,290.0 V264.3 Q528.3,260.3 532.3,260.3 H561.5 Q565.5,260.3 565.5,264.3 V290.0 Z" fill="#257de0"><title>2026-12-15 05:00 UTC: 7 commits</title></path>
-<path d="M567.5,290.0 V272.8 Q567.5,268.8 571.5,268.8 H600.8 Q604.8,268.8 604.8,272.8 V290.0 Z" fill="#257de0"><title>2026-12-15 06:00 UTC: 5 commits</title></path>
-<path d="M881.7,290.0 V243.1 Q881.7,239.1 885.7,239.1 H915.0 Q919.0,239.1 919.0,243.1 V290.0 Z" fill="#257de0"><title>2026-12-15 14:00 UTC: 12 commits</title></path>
-<line x1="95.3" x2="95.3" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="95.3" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">18:00</text>
-<text x="95.3" y="324" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 14</text>
-<line x1="213.1" x2="213.1" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="213.1" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">21:00</text>
-<line x1="330.9" x2="330.9" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="330.9" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">00:00</text>
-<text x="330.9" y="324" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 15</text>
-<line x1="448.7" x2="448.7" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="448.7" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">03:00</text>
-<line x1="566.5" x2="566.5" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="566.5" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">06:00</text>
-<line x1="684.4" x2="684.4" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="684.4" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">09:00</text>
-<line x1="802.2" x2="802.2" y1="290" y2="294" stroke="#5c5c5c"/>
-<text x="802.2" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">12:00</text>
+<path d="M57.0,290.0 V272.8 Q57.0,268.8 61.0,268.8 H87.0 Q91.0,268.8 91.0,272.8 V290.0 Z" fill="#257de0"><title>2026-12-14 17:00 UTC: 5 commits</title></path>
+<path d="M93.0,290.0 V243.1 Q93.0,239.1 97.0,239.1 H123.0 Q127.0,239.1 127.0,243.1 V290.0 Z" fill="#257de0"><title>2026-12-14 18:00 UTC: 12 commits</title></path>
+<path d="M129.0,290.0 V238.9 Q129.0,234.9 133.0,234.9 H159.0 Q163.0,234.9 163.0,238.9 V290.0 Z" fill="#257de0"><title>2026-12-14 19:00 UTC: 13 commits</title></path>
+<path d="M165.0,290.0 V137.1 Q165.0,133.1 169.0,133.1 H195.0 Q199.0,133.1 199.0,137.1 V290.0 Z" fill="#257de0"><title>2026-12-14 20:00 UTC: 37 commits</title></path>
+<path d="M201.0,290.0 V205.0 Q201.0,201.0 205.0,201.0 H231.0 Q235.0,201.0 235.0,205.0 V290.0 Z" fill="#257de0"><title>2026-12-14 21:00 UTC: 21 commits</title></path>
+<path d="M237.0,290.0 V179.5 Q237.0,175.5 241.0,175.5 H267.0 Q271.0,175.5 271.0,179.5 V290.0 Z" fill="#257de0"><title>2026-12-14 22:00 UTC: 27 commits</title></path>
+<path d="M273.0,290.0 V99.0 Q273.0,95.0 277.0,95.0 H303.0 Q307.0,95.0 307.0,99.0 V290.0 Z" fill="#257de0"><title>2026-12-14 23:00 UTC: 46 commits</title></path>
+<path d="M309.0,290.0 V94.7 Q309.0,90.7 313.0,90.7 H339.0 Q343.0,90.7 343.0,94.7 V290.0 Z" fill="#257de0"><title>2026-12-15 00:00 UTC: 47 commits</title></path>
+<path d="M345.0,290.0 V149.8 Q345.0,145.8 349.0,145.8 H375.0 Q379.0,145.8 379.0,149.8 V290.0 Z" fill="#257de0"><title>2026-12-15 01:00 UTC: 34 commits</title></path>
+<path d="M381.0,290.0 V260.1 Q381.0,256.1 385.0,256.1 H411.0 Q415.0,256.1 415.0,260.1 V290.0 Z" fill="#257de0"><title>2026-12-15 02:00 UTC: 8 commits</title></path>
+<path d="M417.0,290.0 V221.9 Q417.0,217.9 421.0,217.9 H447.0 Q451.0,217.9 451.0,221.9 V290.0 Z" fill="#257de0"><title>2026-12-15 03:00 UTC: 17 commits</title></path>
+<path d="M453.0,290.0 V260.1 Q453.0,256.1 457.0,256.1 H483.0 Q487.0,256.1 487.0,260.1 V290.0 Z" fill="#257de0"><title>2026-12-15 04:00 UTC: 8 commits</title></path>
+<path d="M489.0,290.0 V264.3 Q489.0,260.3 493.0,260.3 H519.0 Q523.0,260.3 523.0,264.3 V290.0 Z" fill="#257de0"><title>2026-12-15 05:00 UTC: 7 commits</title></path>
+<path d="M525.0,290.0 V272.8 Q525.0,268.8 529.0,268.8 H555.0 Q559.0,268.8 559.0,272.8 V290.0 Z" fill="#257de0"><title>2026-12-15 06:00 UTC: 5 commits</title></path>
+<path d="M813.0,290.0 V243.1 Q813.0,239.1 817.0,239.1 H843.0 Q847.0,239.1 847.0,243.1 V290.0 Z" fill="#257de0"><title>2026-12-15 14:00 UTC: 12 commits</title></path>
+<path d="M885.0,290.0 V289.8 Q885.0,285.8 889.0,285.8 H915.0 Q919.0,285.8 919.0,289.8 V290.0 Z" fill="#257de0"><title>2026-12-15 16:00 UTC: 1 commits</title></path>
+<line x1="92.0" x2="92.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="92.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">18:00</text>
+<text x="92.0" y="324" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 14</text>
+<line x1="200.0" x2="200.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="200.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">21:00</text>
+<line x1="308.0" x2="308.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="308.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">00:00</text>
+<text x="308.0" y="324" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 15</text>
+<line x1="416.0" x2="416.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="416.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">03:00</text>
+<line x1="524.0" x2="524.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="524.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">06:00</text>
+<line x1="632.0" x2="632.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="632.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">09:00</text>
+<line x1="740.0" x2="740.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="740.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">12:00</text>
+<line x1="848.0" x2="848.0" y1="290" y2="294" stroke="#5c5c5c"/>
+<text x="848.0" y="308" font-size="11" text-anchor="middle" fill="#5c5c5c">15:00</text>
 <line x1="56" x2="920" y1="290" y2="290" stroke="#5c5c5c" stroke-width="1"/>
 <text x="56" y="350" font-size="11" fill="#5c5c5c">Drawn by scripts/commit_rate.py from git history; hourly counts in docs/commits-per-hour.csv.</text>
 </svg>
