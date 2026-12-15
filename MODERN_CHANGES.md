@@ -43,6 +43,13 @@ if it's already in the plan. Items marked **⚠ review** in the plan are candida
 that may conflict with this rule and need a keep-or-cut decision from the
 owner before any work starts.
 
+Gameplay changes that do make the cut never go into id's game code: they
+live only in the separate **Modern** game DLL (see
+[Pure and Modern game DLLs](#planned-in-this-order) in the plan). The stock
+**Pure** game stays id's 3.21 game code, untouched. Client-only visual and
+comfort options (renderers, filtering, AI art, cinematics, sound, input) stay
+ordinary settings that work with either.
+
 Ground rules for everything below:
 
 - Keep the original Quake 2 look, feel and gameplay. New features are options,
@@ -157,6 +164,22 @@ All rendering work comes first, then the other features.
      still be changed on its own afterwards. Per the [scope rule](#scope-rule),
      every feature must be optional and covered by this switch; anything that
      can't be turned off this way doesn't ship.
+   - **Pure and Modern game DLLs (gameplay hot-swap).** Two game DLLs side
+     by side:
+     - **Pure**: id's stock 3.21 game code (`baseq2`), untouched. The
+       default, and what "Pure Q2" selects.
+     - **Modern**: a separate game directory, loaded like a mod through the
+       `game` cvar, holding every opt-in gameplay extra (the objective
+       compass and any future feature that affects play). It is built from
+       the same 3.21 game source plus those extras, so with every extra off
+       it plays like Pure.
+     - Switched from the menu (and by the Pure Q2 / Modern preset); the
+       change takes effect when the next map loads. In multiplayer the
+       server's choice applies, as with any mod.
+     - Save games belong to their game directory, so a Pure save loads in
+       Pure and a Modern save in Modern.
+     - Client-only visual and comfort options stay cvars that work with
+       either DLL; only gameplay changes may live in the Modern DLL.
 8. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
@@ -164,7 +187,7 @@ All rendering work comes first, then the other features.
      an accessibility option if it only transcribes what is said.
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
-     available in deathmatch.
+     available in deathmatch. Lives in the Modern game DLL.
 9. **macOS build**, tested in CI only.
 
 ### Backlog (not soon)
@@ -838,7 +861,12 @@ they were re-authored in UTC with the same content.)
   - `f6dc9da` isnotnullable (Opus 5.5): Test scenes: waitready, and wait N counts real frames
   - `be0db18` isnotnullable (Opus 5.5): Docs: plan a profiling round against OpenGL before the intrinsics pass
 
-- **`dad1d0b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #27
+- **`ad8a2b2`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Plan: Pure and Modern game DLLs, so gameplay extras can be switched on
+  the next map without touching id's game code; scope rule updated to
+  match. Changelog: PR #27 hash and sub-commits, times on entries.
+
+- **`dad1d0b`** · 2026-12-14 23:53 · isnotnullable (Opus 5.5) · merge of PR #27
   Renderer parity found with new scripted test scenes (`tools/scenes`):
   translucent surfaces in the software renderer use their own texture
   instead of a 64x64 flowing one (an id bug that hid base1's window emblem),
@@ -848,7 +876,9 @@ they were re-authored in UTC with the same content.)
   - `3433983` isnotnullable (Opus 5.5): ref_soft: true colour underwater
   - `8a9595e` isnotnullable (Opus 5.5): Particles are the same size in every renderer and at every resolution
   - `809759f` isnotnullable (Opus 5.5): ref_soft: translucent surfaces use their own texture, not a 64x64 flow
-- **`b881e0b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #8
+  - `b6621b0` isnotnullable (Opus 5.5): Docs: renderer parity fixes and test scenes
+  - `06cd03a` isnotnullable (Opus 5.5): Docs: PR #27 merged, no open pull requests
+- **`b881e0b`** · 2026-12-14 23:41 · isnotnullable (Opus 5.5) · merge of PR #8
   Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, none or
   a number) while moves still go to the server at id's rate, so movement
   physics are unchanged. One `vid_vsync` setting for all three renderers
@@ -858,9 +888,9 @@ they were re-authored in UTC with the same content.)
   - `9a38ea4` isnotnullable (Opus 5.5): Changelog entry for PR #8
   - `101c372` isnotnullable (Opus 5.5): Merge main into uncapped-fps
   - `c2f3585` isnotnullable (Opus 5.5): Merge main into uncapped-fps (ROADMAP.md folded into this file)
-- **`c454a6b`** · 2026-12-14 · isnotnullable (Opus 5.5)
+- **`c454a6b`** · 2026-12-14 23:40 · isnotnullable (Opus 5.5)
   Changelog: PR #13 merge hash filled in.
-- **`b9f91b0`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #13
+- **`b9f91b0`** · 2026-12-14 23:39 · isnotnullable (Opus 5.5) · merge of PR #13
   Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GPUs and newer): OpenGL's scene
   code on a Vulkan back end, so it looks and works the same as OpenGL;
   "Vulkan" in the video menu, falls back to OpenGL without a Vulkan driver.
@@ -876,7 +906,7 @@ they were re-authored in UTC with the same content.)
   - `4f1cb9e` isnotnullable (Opus 5.5): Docs: Vulkan renderer test results
   - `e666b67` isnotnullable (Opus 5.5): Docs: the Vulkan renderer is PR #13
   - `f6af53d` isnotnullable (Opus 5.5): Add a Vulkan renderer (ref_vk)
-- **`82fa057`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #25
+- **`82fa057`** · 2026-12-14 23:39 · isnotnullable (Opus 5.5) · merge of PR #25
   The 16:9 console background step is back to sampling on the GPU: on the
   CPU it ran without errors but painted the sides almost black-maroon with a
   hard seam, worse than the GPU result.
