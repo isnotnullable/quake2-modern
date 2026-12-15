@@ -3188,6 +3188,12 @@ static menufield_s	s_hostname_field;
 static menulist_s	s_startmap_list;
 static menulist_s	s_mapkind_list;
 static menulist_s	s_rules_box;
+static menulist_s	s_upnp_box;
+
+static void UpnpFunc( void *self )
+{
+	Cvar_SetValue( "net_upnp", s_upnp_box.curvalue );
+}
 
 static int StartMaps_Find( const char *file )
 {
@@ -3620,11 +3626,24 @@ void StartServer_MenuInit( void )
 		Com_sprintf( s_hostname_field.buffer, s_hostname_field.length + 1, "%s",
 			Cvar_VariableString( "name" ) );
 
+	// open the server port on the router (UPnP / NAT-PMP, net_portmap.c)
+	{
+		static const char *upnp_names[] = { "no", "yes", 0 };
+		s_upnp_box.generic.type = MTYPE_SPINCONTROL;
+		s_upnp_box.generic.x	= 0;
+		s_upnp_box.generic.y	= 108;
+		s_upnp_box.generic.name	= "open router port";
+		s_upnp_box.generic.statusbar = "lets players outside your home join without port forwarding";
+		s_upnp_box.generic.callback = UpnpFunc;
+		s_upnp_box.itemnames = upnp_names;
+		s_upnp_box.curvalue = Cvar_VariableValue( "net_upnp" ) != 0;
+	}
+
 	s_startserver_dmoptions_action.generic.type = MTYPE_ACTION;
 	s_startserver_dmoptions_action.generic.name	= " match rules";
 	s_startserver_dmoptions_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_dmoptions_action.generic.x	= 24;
-	s_startserver_dmoptions_action.generic.y	= 108;
+	s_startserver_dmoptions_action.generic.y	= 128;
 	s_startserver_dmoptions_action.generic.statusbar = NULL;
 	s_startserver_dmoptions_action.generic.callback = DMOptionsFunc;
 
@@ -3632,7 +3651,7 @@ void StartServer_MenuInit( void )
 	s_startserver_start_action.generic.name	= " start the server";
 	s_startserver_start_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_start_action.generic.x	= 24;
-	s_startserver_start_action.generic.y	= 128;
+	s_startserver_start_action.generic.y	= 148;
 	s_startserver_start_action.generic.callback = StartServerActionFunc;
 
 	Menu_AddItem( &s_startserver_menu, &s_rules_box );
@@ -3642,6 +3661,7 @@ void StartServer_MenuInit( void )
 	Menu_AddItem( &s_startserver_menu, &s_fraglimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_maxclients_field );
 	Menu_AddItem( &s_startserver_menu, &s_hostname_field );
+	Menu_AddItem( &s_startserver_menu, &s_upnp_box );
 	Menu_AddItem( &s_startserver_menu, &s_startserver_dmoptions_action );
 	Menu_AddItem( &s_startserver_menu, &s_startserver_start_action );
 

@@ -23,11 +23,12 @@ section below links to its full write-up there.
 12. [The Modern game and Modern extras](#the-modern-game-and-modern-extras)
 13. [Mods](#mods)
 14. [Starting a multiplayer game](#starting-a-multiplayer-game)
-15. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
-16. [Discord](#discord)
-17. [Tools](#tools)
-18. [Testing and CI](#testing-and-ci)
-19. [Known limitations](#known-limitations)
+15. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+16. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
+17. [Discord](#discord)
+18. [Tools](#tools)
+19. [Testing and CI](#testing-and-ci)
+20. [Known limitations](#known-limitations)
 
 ## Building
 
@@ -285,6 +286,23 @@ or cooperative to play the campaign together), then the kind of map
 and the map by name. Every map in your game folders is listed, id's
 deathmatch maps included, which id's own list left out.
 
+## Hosting a multiplayer game
+
+Full write-up: [Hosting a multiplayer game](../MODERN_CHANGES.md#hosting-a-multiplayer-game).
+
+When you start a game for more than one player, the game asks your router to
+open the server's UDP port (27910) to your PC, by UPnP or NAT-PMP, so nobody
+has to set up port forwarding. A few seconds after you are in the game, a
+notice at the top of the screen says where others can join
+("Others can join you at *address*:27910"), or what to do if the router
+couldn't help: UPnP is off, the router refused, another PC has the port, or a
+second router or your provider's shared address (CGNAT) is in the way. The
+port is closed again when the server stops.
+
+The start-server menu's **open router port** option (`net_upnp`, on by
+default) turns it off. `portmap` in the console shows the result again and
+`portmap retry` asks the router again.
+
 ## 32-bit mods in a 64-bit engine
 
 Full write-up: [32-bit mods in a 64-bit engine](../MODERN_CHANGES.md#32-bit-mods-in-a-64-bit-engine-bridge32).
@@ -336,6 +354,7 @@ is linked, so the engine stays GPL.
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 | [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
+| [tools/portmap-test](../tools/portmap-test) | Tests the router port opening against a pretend router (Linux), and against a real one from Windows. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
@@ -368,5 +387,7 @@ changed cvar and command is listed in
 
 The main ones: Windows release builds are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
-audio or controller support yet, and macOS hasn't been run on a real Mac. The current list is kept in
+audio or controller support yet, hosting for players outside your network
+needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and
+macOS hasn't been run on a real Mac. The current list is kept in
 [MODERN_CHANGES.md: Known limitations](../MODERN_CHANGES.md#known-limitations).

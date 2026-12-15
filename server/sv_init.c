@@ -357,6 +357,12 @@ void SV_InitGame (void)
 	// init network stuff
 	NET_Config ( (maxclients->value > 1) );
 
+	// hosting for other players: ask the router to forward the port here
+	if (maxclients->value > 1)
+		NET_PortMap_Open (NET_ServerPort ());
+	else
+		NET_PortMap_Close ();
+
 	// heartbeats will always be sent to the id master
 	svs.last_heartbeat = -99999;		// send immediately
 	Com_sprintf(idmaster, sizeof(idmaster), "192.246.40.37:%i", PORT_MASTER);
