@@ -123,6 +123,45 @@ void D_WarpScreen (void)
 		for ( ; u<w ; u++)
 			dest[u] = row[turb[u]][col[u]];
 	}
+
+	// true colour: the plane was drawn in warp-buffer layout; warp it the
+	// same way into screen layout (through a copy, as both share tc_buffer)
+	if (r_tc_present)
+	{
+		static unsigned	*tc_src;
+		static byte		*i8_src;
+		static int		src_size;
+		int				size = vid.width * vid.height;
+
+		if (size != src_size)
+		{
+			free (tc_src);
+			free (i8_src);
+			tc_src = malloc (size * 4);
+			i8_src = malloc (size);
+			src_size = (tc_src && i8_src) ? size : 0;
+		}
+		if (src_size)
+		{
+			memcpy (tc_src, tc_buffer, size * 4);
+			memcpy (i8_src, tc_index8, size);
+			for (v=0 ; v<h ; v++)
+			{
+				int			dofs = (r_newrefdef.y + v) * vid.width + r_newrefdef.x;
+				unsigned	*d32 = tc_buffer + dofs;
+				byte		*d8 = tc_index8 + dofs;
+
+				col = &column[turb[v]];
+				row = &rowptr[v];
+				for (u=0 ; u<w ; u++)
+				{
+					int sofs = (int)(row[turb[u]] - r_warpbuffer) + col[u];
+					d32[u] = tc_src[sofs];
+					d8[u] = i8_src[sofs];
+				}
+			}
+		}
+	}
 }
 
 
@@ -147,7 +186,25 @@ void D_DrawTurbulent8Span (void)
 	int				count = r_turb_spancount;
 	const unsigned	*pbase32 = r_turb_pbase32;
 
-	if (pbase32)
+	if (pbase32 && r_turb_reflect)
+	{
+		// true colour, with the water's reflection blended in (r_mirror.c)
+		reflspan_t	rs;
+
+		R_Reflect_SpanBegin (&rs, pdest - (unsigned char *)d_viewbuffer, 1.0f);
+		do
+		{
+			int ss = s + turb[(t>>16)&(CYCLE-1)];
+			int tt = t + turb[(s>>16)&(CYCLE-1)];
+			int ofs = pdest - (unsigned char *)d_viewbuffer;
+			byte idx = pbase[(((tt>>16)&63)<<6) + ((ss>>16)&63)];
+			*pdest++ = idx;
+			TC_PUT (ofs, R_Reflect_Mix (&rs, TC_SampleWrap64 (pbase32, ss, tt)), idx);
+			s += sstep;
+			t += tstep;
+		} while (--count > 0);
+	}
+	else if (pbase32)
 	{
 		// true colour: bilinear on the warped coordinates
 		do
@@ -858,6 +915,7 @@ void D_SpanParamsFromGlobals (spanparams_t *p)
 	p->cacheblock32 = NULL;
 	p->mode = SPAN_PLAIN;
 	p->spans = NULL;
+	p->noz = p->zonly = false;
 }
 
 void D_DrawSpans16 (espan_t *pspan)

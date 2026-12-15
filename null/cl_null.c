@@ -12,6 +12,10 @@ void CL_Init (void)
 {
 }
 
+void CL_Bench_Drop (void)
+{
+}
+
 void CL_Drop (void)
 {
 }

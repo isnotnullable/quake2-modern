@@ -633,6 +633,7 @@ void CL_Disconnect (void)
 		if (time > 0)
 			Com_Printf ("%i frames, %3.1f seconds: %3.1f fps\n", cl.timedemo_frames,
 			time/1000.0, cl.timedemo_frames*1000.0 / time);
+		CL_Bench_Done (cl.timedemo_frames, time);
 	}
 
 	VectorClear (cl.refdef.blend);
@@ -1416,6 +1417,7 @@ void CL_InitLocal (void)
 	cls.realtime = Sys_Milliseconds ();
 
 	CL_InitInput ();
+	CL_Bench_Init ();
 
 	adr0 = Cvar_Get( "adr0", "", CVAR_ARCHIVE );
 	adr1 = Cvar_Get( "adr1", "", CVAR_ARCHIVE );
@@ -1573,8 +1575,9 @@ void CL_WriteConfiguration (void)
 
 	if (cls.state == ca_uninitialized)
 		return;
-	if (test_shots && test_shots->value)
-		return;		// automated test runs never touch the player's config
+	// automated test and benchmark runs leave the player's settings alone
+	if (Cvar_VariableValue ("test_background") || (test_shots && test_shots->value))
+		return;
 
 	Com_sprintf (path, sizeof(path),"%s/config.cfg",FS_Gamedir());
 	f = fopen (path, "w");
@@ -1975,11 +1978,16 @@ static void CL_FrameAsync (int msec)
 	if (packettime < 1000/cl_maxfps->value)
 		packetframe = false;
 
-	// pictures: vid_maxfps
+	// pictures: vid_maxfps.  With fixedtime (scripted test scenes) every
+	// frame is drawn: game time no longer follows the clock, so a real-time
+	// pace would draw only now and then, and a screenshot would read a
+	// picture taken many game frames earlier
 	now = Sys_Microseconds ();
 	maxfps = vid_maxfps->value;
 	if (maxfps < 0)
 		maxfps = VID_GetRefreshRate ();
+	if (Cvar_VariableValue ("fixedtime"))
+		maxfps = 0;
 	drawframe = true;
 	if (maxfps > 0)
 	{
@@ -2070,10 +2078,25 @@ void CL_Frame (int msec)
 CL_Init
 ====================
 */
+/*
+====================
+CL_LevelReady
+
+For "waitready": the level is loaded and drawn, and the player is in it.
+====================
+*/
+static qboolean CL_LevelReady (void)
+{
+	return cls.state == ca_active && cl.refresh_prepped && cl.frame.valid
+		&& !cls.disable_screen;
+}
+
 void CL_Init (void)
 {
 	if (dedicated->value)
 		return;		// nothing running on the client
+
+	Cmd_ReadyCheck = CL_LevelReady;
 
 	// all archived variables will now be loaded
 

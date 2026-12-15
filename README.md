@@ -9,6 +9,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
   GL-like look, multithreading across every CPU core and a built-in profiler
 * id's final 3.21 fixes on top of the 3.19 source id published on GitHub
 * A Vulkan renderer (Vulkan 1.1, GTX 10-series and newer) that looks the same as OpenGL
+* Optional water reflections in every renderer (software with true colour on), off by default
 * Sound fixes, including the long-standing missing sound effects, and a
   sound output device choice
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
@@ -35,9 +36,20 @@ Vulkan. Click an image for the full size.
 | [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
 
 These shots were taken before
-[PR #23](https://github.com/isnotnullable/quake2-modern/pull/23): in them the
-software renderer still lights the glass panel on the right, so its emblem
-doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
+[PR #27](https://github.com/isnotnullable/quake2-modern/pull/27): in them the
+software renderer's glass panel on the right is missing its emblem, which it
+now shows like GL and Vulkan.
+
+Water reflections (`r_reflect 1`, off by default) on base2, the same frame in
+each renderer:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, water reflection](docs/compare/water-reflect-soft.jpg)](docs/compare/water-reflect-soft.jpg) | [![OpenGL renderer, water reflection](docs/compare/water-reflect-gl.jpg)](docs/compare/water-reflect-gl.jpg) | [![Vulkan renderer, water reflection](docs/compare/water-reflect-vk.jpg)](docs/compare/water-reflect-vk.jpg) |
+
+More scenes (water, under water, powerups, damage, railgun, rockets) are
+scripted in [tools/scenes](tools/scenes), which explains how to take them
+in every renderer.
 
 The three renderers are also compared automatically on old deathmatch demos:
 a deterministic test mode (`test_shots`) plays a demo and saves screenshots at

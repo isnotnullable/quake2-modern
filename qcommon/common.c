@@ -209,6 +209,7 @@ void Com_Error (int code, char *fmt, ...)
 	
 	if (code == ERR_DISCONNECT)
 	{
+		CL_Bench_Drop ();
 		CL_Drop ();
 		recursive = false;
 		longjmp (abortframe, -1);
@@ -217,6 +218,7 @@ void Com_Error (int code, char *fmt, ...)
 	{
 		Com_Printf ("********************\nERROR: %s\n********************\n", msg);
 		SV_Shutdown (va("Server crashed: %s\n", msg), false);
+		CL_Bench_Drop ();
 		CL_Drop ();
 		recursive = false;
 		longjmp (abortframe, -1);
@@ -1566,6 +1568,8 @@ void Qcommon_Init (int argc, char **argv)
 Qcommon_Frame
 =================
 */
+int		com_framecount;
+
 void Qcommon_Frame (int msec)
 {
 	char	*s;
@@ -1573,6 +1577,8 @@ void Qcommon_Frame (int msec)
 
 	if (setjmp (abortframe) )
 		return;			// an ERR_DROP was thrown
+
+	com_framecount++;
 
 	if ( log_stats->modified )
 	{

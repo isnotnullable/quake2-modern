@@ -10,9 +10,10 @@ layout(push_constant) uniform PC {
 	mat4	mvp;
 	uint	flags;
 	float	alpharef;
+	vec4	clip;
 } pc;
 
-layout(location = 0) in vec2 v_st0;
+layout(location = 0) in vec3 v_st0;	// s, t, q: projective for glTexCoord4f
 layout(location = 1) in vec2 v_st1;
 layout(location = 2) in vec4 v_color;
 
@@ -38,7 +39,7 @@ void main()
 	vec4 c = v_color;
 
 	if ((pc.flags & 0x1u) != 0u)
-		c = texenv(c, texture(tex0, v_st0), (pc.flags >> 1) & 3u, (pc.flags & 0x8u) != 0u);
+		c = texenv(c, texture(tex0, v_st0.xy / v_st0.z), (pc.flags >> 1) & 3u, (pc.flags & 0x8u) != 0u);
 	if ((pc.flags & 0x10u) != 0u)
 		c = texenv(c, texture(tex1, v_st1), (pc.flags >> 5) & 3u, (pc.flags & 0x80u) != 0u);
 

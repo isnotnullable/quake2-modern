@@ -646,7 +646,7 @@ void R_DrawParticle( void )
 	** determine the screen area covered by the particle,
 	** which also means clamping to a min and max
 	*/
-	pix = izi >> d_pix_shift;
+	pix = (int)(((long long)izi * d_pix_mul) >> 16);
 	if (pix < d_pix_min)
 		pix = d_pix_min;
 	else if (pix > d_pix_max)
@@ -746,6 +746,9 @@ void R_DrawParticles (void)
 
 	for (p=r_newrefdef.particles, i=0 ; i<r_newrefdef.num_particles ; i++,p++)
 	{
+		if ( r_reflect_pass && R_Reflect_PointBelow( p->origin ) )
+			continue;	// under the water that's being reflected
+
 
 		if ( p->alpha > 0.66 )
 			partparms.level = PARTICLE_OPAQUE;

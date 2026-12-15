@@ -37,6 +37,9 @@ glstate_t  gl_state;
 
 image_t		*r_notexture;		// use for bad textures
 image_t		*r_particletexture;	// little dot for particles
+#ifdef REF_VK
+image_t		*r_particledisc;	// round particles (Vulkan has no smooth points)
+#endif
 
 entity_t	*currententity;
 model_t		*currentmodel;
@@ -81,6 +84,13 @@ cvar_t	*r_lerpmodels;
 cvar_t	*r_lefthand;
 
 cvar_t	*r_lightlevel;	// FIXME: This is a HACK to get the client's light level
+
+cvar_t	*r_reflect;			// water reflections
+cvar_t	*r_reflect_scale;	// their size, as a fraction of the view
+qboolean		r_reflect_pass;
+qboolean		r_reflect_active;
+reflect_plane_t	r_reflect_plane;
+reflect_view_t	r_reflect_view;
 
 cvar_t	*gl_nosubimage;
 cvar_t	*gl_allow_software;
@@ -330,6 +340,8 @@ void R_DrawEntitiesOnList (void)
 		currententity = &r_newrefdef.entities[i];
 		if (currententity->flags & RF_TRANSLUCENT)
 			continue;	// solid
+		if (r_reflect_pass && (currententity->flags & RF_WEAPONMODEL))
+			continue;	// not in the water's reflection
 
 		if ( currententity->flags & RF_BEAM )
 		{
@@ -369,6 +381,8 @@ void R_DrawEntitiesOnList (void)
 		currententity = &r_newrefdef.entities[i];
 		if (!(currententity->flags & RF_TRANSLUCENT))
 			continue;	// solid
+		if (r_reflect_pass && (currententity->flags & RF_WEAPONMODEL))
+			continue;
 
 		if ( currententity->flags & RF_BEAM )
 		{
@@ -468,8 +482,81 @@ void GL_DrawParticles( int num_particles, const particle_t particles[], const un
 R_DrawParticles
 ===============
 */
+#ifdef REF_VK
+/*
+** Vulkan has no smooth GL_POINTS, so OpenGL's point path is drawn as quads
+** facing the viewer with a disc texture, at the size OpenGL gives a point:
+** gl_particle_size * sqrt (1 / (a + b*d + c*d*d)) pixels, d the distance from
+** the eye, clamped to gl_particle_min_size .. gl_particle_max_size, all
+** scaled with the view height like the GL path.
+*/
+static void VK_DrawParticleDiscs (void)
+{
+	const particle_t *p;
+	int			i;
+	byte		color[4];
+	float		res, size, minsize, maxsize, att, d, depth, perpixel, h;
+	vec3_t		dir, up, right;
+	float		a = gl_particle_att_a->value, b = gl_particle_att_b->value, c = gl_particle_att_c->value;
+
+	res = vid.height / 480.0f;
+	if (res < 1)
+		res = 1;
+	minsize = gl_particle_min_size->value * res;
+	maxsize = gl_particle_max_size->value * res;
+	// world units per pixel at a depth of 1
+	perpixel = 2 * tan (r_newrefdef.fov_x * M_PI / 360.0) / r_newrefdef.width;
+
+	GL_Bind (r_particledisc->texnum);
+	qglDepthMask (GL_FALSE);
+	qglEnable (GL_BLEND);
+	GL_TexEnv (GL_MODULATE);
+	qglBegin (GL_QUADS);
+	for (i = 0, p = r_newrefdef.particles; i < r_newrefdef.num_particles; i++, p++)
+	{
+		VectorSubtract (p->origin, r_origin, dir);
+		depth = DotProduct (dir, vpn);
+		if (depth < 4)
+			continue;				// behind the near plane, as GL clips the point
+		d = VectorLength (dir);
+		att = a + b*d + c*d*d;
+		size = gl_particle_size->value * res * (att > 0 ? sqrt (1 / att) : 1);
+		if (size < minsize) size = minsize;
+		if (size > maxsize) size = maxsize;
+		h = size * 0.5f * depth * perpixel;
+		VectorScale (vup, h, up);
+		VectorScale (vright, h, right);
+
+		*(int *)color = d_8to24table[p->color];
+		color[3] = p->alpha*255;
+		qglColor4ubv (color);
+
+		qglTexCoord2f (0, 0);
+		qglVertex3f (p->origin[0] - right[0] + up[0], p->origin[1] - right[1] + up[1], p->origin[2] - right[2] + up[2]);
+		qglTexCoord2f (1, 0);
+		qglVertex3f (p->origin[0] + right[0] + up[0], p->origin[1] + right[1] + up[1], p->origin[2] + right[2] + up[2]);
+		qglTexCoord2f (1, 1);
+		qglVertex3f (p->origin[0] + right[0] - up[0], p->origin[1] + right[1] - up[1], p->origin[2] + right[2] - up[2]);
+		qglTexCoord2f (0, 1);
+		qglVertex3f (p->origin[0] - right[0] - up[0], p->origin[1] - right[1] - up[1], p->origin[2] - right[2] - up[2]);
+	}
+	qglEnd ();
+	qglDisable (GL_BLEND);
+	qglColor4f (1, 1, 1, 1);
+	qglDepthMask (1);
+	GL_TexEnv (GL_REPLACE);
+}
+#endif
+
 void R_DrawParticles (void)
 {
+#ifdef REF_VK
+	if ( gl_ext_pointparameters->value )
+	{
+		VK_DrawParticleDiscs ();
+		return;
+	}
+#endif
 	if ( gl_ext_pointparameters->value && qglPointParameterfEXT )
 	{
 		int i;
@@ -480,7 +567,17 @@ void R_DrawParticles (void)
 		qglEnable( GL_BLEND );
 		qglDisable( GL_TEXTURE_2D );
 
-		qglPointSize( gl_particle_size->value );
+		// point sizes are in pixels: scale them with the view height so
+		// particles cover the same part of the screen as at 640x480, as
+		// they do in the software renderer and in the textured path
+		{
+			float res = vid.height / 480.0f;
+			if ( res < 1 )
+				res = 1;
+			qglPointSize( gl_particle_size->value * res );
+			qglPointParameterfEXT( GL_POINT_SIZE_MIN_EXT, gl_particle_min_size->value * res );
+			qglPointParameterfEXT( GL_POINT_SIZE_MAX_EXT, gl_particle_max_size->value * res );
+		}
 
 		qglBegin( GL_POINTS );
 		for ( i = 0, p = r_newrefdef.particles; i < r_newrefdef.num_particles; i++, p++ )
@@ -763,7 +860,7 @@ R_Clear
 */
 void R_Clear (void)
 {
-	if (gl_ztrick->value)
+	if (gl_ztrick->value && !r_reflect->value)	// reflections clear the depth themselves
 	{
 		static int trickframe;
 
@@ -806,6 +903,82 @@ void R_Flash( void )
 
 /*
 ================
+R_RenderReflection
+
+Draws the scene from the eye mirrored through r_reflect_plane into the
+reflection target, then puts the main view back.  The main view's PVS is
+kept: the mirrored eye is often inside the floor.
+================
+*/
+#if R_REFLECT_SUPPORTED
+static void R_RenderReflection (void)
+{
+	refdef_t	saved = r_newrefdef;
+	vec3_t		org, fwd, right, up;
+	cplane_t	savedfrustum[4];
+	float		scale = r_reflect_scale->value;
+	int			w, h;
+
+	if (scale < 0.125f)
+		scale = 0.125f;
+	else if (scale > 1)
+		scale = 1;
+	w = (int)(saved.width * scale);
+	h = (int)(saved.height * scale);
+	if (w < 16 || h < 16)
+		return;
+
+	// the main view, which the water's coordinates are worked out from
+	VectorCopy (r_origin, r_reflect_view.org);
+	VectorCopy (vpn, r_reflect_view.forward);
+	VectorCopy (vright, r_reflect_view.right);
+	VectorCopy (vup, r_reflect_view.up);
+	r_reflect_view.tan_y = tan (saved.fov_y * M_PI / 360.0);
+	r_reflect_view.tan_x = r_reflect_view.tan_y * saved.width / saved.height;
+
+	VectorCopy (r_origin, org);
+	VectorCopy (vpn, fwd);
+	VectorCopy (vright, right);
+	VectorCopy (vup, up);
+	memcpy (savedfrustum, frustum, sizeof(frustum));
+
+	// the mirrored view, the same shape, at the bottom left of the view
+	R_Reflect_MirrorView (&r_reflect_plane, saved.vieworg, saved.viewangles,
+		r_newrefdef.vieworg, r_newrefdef.viewangles);
+	r_newrefdef.y = saved.y + saved.height - h;
+	r_newrefdef.width = w;
+	r_newrefdef.height = h;
+	VectorCopy (r_newrefdef.vieworg, r_origin);
+	AngleVectors (r_newrefdef.viewangles, vpn, vright, vup);
+	R_SetFrustum ();
+
+	r_reflect_pass = true;
+	GL_Reflect_BeginTarget (w, h);
+	R_SetupGL ();
+	GL_Reflect_SetClipPlane (&r_reflect_plane);
+
+	R_DrawWorld ();
+	R_DrawEntitiesOnList ();
+	R_RenderDlights ();
+	R_DrawParticles ();
+	R_DrawAlphaSurfaces ();
+
+	GL_Reflect_SetClipPlane (NULL);
+	GL_Reflect_EndTarget ();
+	r_reflect_pass = false;
+
+	r_newrefdef = saved;
+	VectorCopy (org, r_origin);
+	VectorCopy (fwd, vpn);
+	VectorCopy (right, vright);
+	VectorCopy (up, vup);
+	memcpy (frustum, savedfrustum, sizeof(frustum));
+	r_reflect_active = true;
+}
+#endif
+
+/*
+================
 R_RenderView
 
 r_newrefdef must be set before the first call
@@ -836,9 +1009,15 @@ void R_RenderView (refdef_t *fd)
 
 	R_SetFrustum ();
 
-	R_SetupGL ();
-
 	R_MarkLeaves ();	// done here so we know if we're in water
+
+	r_reflect_active = false;
+#if R_REFLECT_SUPPORTED
+	if (r_reflect->value && R_Reflect_FindPlane (&r_reflect_plane))
+		R_RenderReflection ();
+#endif
+
+	R_SetupGL ();
 
 	R_DrawWorld ();
 
@@ -984,6 +1163,8 @@ void R_Register( void )
 	r_speeds = ri.Cvar_Get ("r_speeds", "0", 0);
 
 	r_lightlevel = ri.Cvar_Get ("r_lightlevel", "0", 0);
+	r_reflect = ri.Cvar_Get ("r_reflect", "0", CVAR_ARCHIVE);
+	r_reflect_scale = ri.Cvar_Get ("r_reflect_scale", "0.5", CVAR_ARCHIVE);
 
 	gl_nosubimage = ri.Cvar_Get( "gl_nosubimage", "0", 0 );
 	gl_allow_software = ri.Cvar_Get( "gl_allow_software", "0", 0 );
@@ -1167,6 +1348,11 @@ int R_Init( void *hinstance, void *hWnd )
 	ri.Con_Printf (PRINT_ALL, "GL_RENDERER: %s\n", gl_config.renderer_string );
 	gl_config.version_string = qglGetString (GL_VERSION);
 	ri.Con_Printf (PRINT_ALL, "GL_VERSION: %s\n", gl_config.version_string );
+	// for benchmark results (cl_bench.c)
+	ri.Cvar_Get ("r_gpu", "", 0);
+	ri.Cvar_Get ("r_driver", "", 0);
+	ri.Cvar_Set ("r_gpu", (char *)gl_config.renderer_string);
+	ri.Cvar_Set ("r_driver", (char *)gl_config.version_string);
 	gl_config.extensions_string = qglGetString (GL_EXTENSIONS);
 	ri.Con_Printf (PRINT_ALL, "GL_EXTENSIONS: %s\n", gl_config.extensions_string );
 

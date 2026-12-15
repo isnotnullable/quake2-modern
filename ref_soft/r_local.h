@@ -408,6 +408,7 @@ typedef struct
 	int         stipple_parity;
 	unsigned	*pixels32;			// true-colour copy of pixels, or NULL
 	int			keyed;				// pixels has 255 = transparent texels
+	int			reflect;			// water on the reflection plane (r_mirror.c)
 } polydesc_t;
 
 // FIXME: compress, make a union if that will help
@@ -521,8 +522,10 @@ typedef struct
 	espan_t		*spans;
 	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
 	int			vmin, vmax;			// rows the spans cover (queued jobs)
+	qboolean	noz, zonly;			// queued sky: texture and depth as two jobs
 } spanparams_t;
 extern unsigned *r_turb_pbase32;
+extern qboolean r_turb_reflect;	// that water is on the reflection plane (r_mirror.c)
 
 void D_SpanParamsFromGlobals (spanparams_t *p);
 void D_DrawSpans16_P (espan_t *pspan, const spanparams_t *p, int v0, int v1);
@@ -539,6 +542,8 @@ void R_Profile_f (void);
 void R_ProfileShutdown (void);
 void R_ProfileFrame (void);
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg);
+extern double r_jobs_us;		// R_RunJobs time since R_RenderFrame began
+double R_Microseconds (void);
 
 // r_edge.c: deferred, multithreaded solid surfaces
 extern int	sc_batch;
@@ -555,6 +560,7 @@ void R_TC_DrawSurface (struct surfcache_s *cache);
 void R_TC_ViewDone (void);
 extern unsigned	*tc_buffer;
 extern byte		*tc_index8;
+extern qboolean	r_tc_present;
 extern unsigned	tc_tag;
 extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
@@ -563,8 +569,8 @@ unsigned *R_TC_SkinPixels (struct image_s *image);
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
 // the colour currently shown at a pixel (true colour if valid, else palette)
-#define TC_CURRENT(ofs) ( ((tc_buffer[ofs] >> 24) == tc_tag && tc_index8[ofs] == vid.buffer[ofs]) \
-	? (tc_buffer[ofs] & 0xFFFFFF) : tc_pal[vid.buffer[ofs]] )
+#define TC_CURRENT(ofs) ( ((tc_buffer[ofs] >> 24) == tc_tag && tc_index8[ofs] == ((byte *)d_viewbuffer)[ofs]) \
+	? (tc_buffer[ofs] & 0xFFFFFF) : tc_pal[((byte *)d_viewbuffer)[ofs]] )
 
 static inline unsigned TC_Lerp (unsigned a, unsigned b, int f)	// f/256 of b
 {
@@ -628,6 +634,52 @@ void R_TC_BeginFrame (void);
 void R_TC_SetupFrame (void);
 void R_TC_WorldDone (void);
 void R_TC_Shutdown (void);
+
+/*
+** water reflections (r_reflect, ref_shared/r_reflect.h), true colour only:
+** r_mirror.c draws the mirrored view into the top left of the view, keeps
+** it as 32-bit pixels, and the water spans on the chosen plane blend it in
+*/
+#include "../ref_shared/r_reflect.h"
+extern cvar_t			*r_reflect, *r_reflect_scale;
+extern qboolean			r_reflect_pass;		// drawing the mirrored view
+extern qboolean			r_reflect_active;	// this frame's water has a reflection
+extern reflect_plane_t	r_reflect_plane;
+extern clipplane_t		r_reflect_clip;		// the plane, for the edge clipper
+void R_Reflect_Frame (void);				// after the main view's R_MarkLeaves
+qboolean R_Reflect_SurfOnPlane (msurface_t *fa);
+qboolean R_Reflect_PointBelow (const vec3_t p);
+
+typedef struct
+{
+	int		x, y;			// the next pixel
+	int		left;			// pixels left in this run of 16
+	int		u, ustep;		// 16.16 column in the reflection
+	int		v;				// 16.16 row
+	float	alpha;			// the surface's own opacity
+	int		w, wstep;		// blend weight, 16.16 of 256
+	unsigned	p1, p1step, p2, p2step;	// ripple phases, 16.16 of 256 a turn (wrapping)
+} reflspan_t;
+void R_Reflect_SpanBegin (reflspan_t *r, int ofs, float alpha);
+void R_Reflect_SpanRun (reflspan_t *r);		// sets up the next 16 pixels
+unsigned R_Reflect_Sample (const reflspan_t *r);
+static inline unsigned R_Reflect_Mix (reflspan_t *r, unsigned water)
+{
+	unsigned c;
+	if (!r->left)
+		R_Reflect_SpanRun (r);
+	c = TC_Lerp (water, R_Reflect_Sample (r), r->w >> 16);
+	r->x++; r->left--;
+	r->u += r->ustep; r->w += r->wstep; r->p1 += r->p1step; r->p2 += r->p2step;
+	return c;
+}
+static inline void R_Reflect_Skip (reflspan_t *r)
+{
+	if (!r->left)
+		R_Reflect_SpanRun (r);
+	r->x++; r->left--;
+	r->u += r->ustep; r->w += r->wstep; r->p1 += r->p1step; r->p2 += r->p2step;
+}
 qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32);
 extern struct surfcache_s *sc_base;
 void R_InitCaches (void);
@@ -640,7 +692,7 @@ surfcache_t     *D_CacheSurface (msurface_t *surface, int miplevel);
 
 extern int      d_vrectx, d_vrecty, d_vrectright_particle, d_vrectbottom_particle;
 
-extern int      d_pix_min, d_pix_max, d_pix_shift;
+extern int      d_pix_min, d_pix_max, d_pix_shift, d_pix_mul;
 
 extern pixel_t  *d_viewbuffer;
 extern short *d_pzbuffer;

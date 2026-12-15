@@ -35,6 +35,7 @@
 */
 
 #include "r_local.h"
+#include <time.h>
 
 #ifdef _WIN32
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0601
@@ -576,6 +577,16 @@ void R_ThreadsFrame (void)
 		r_numthreads = rt_workers + 1;
 	}
 
+	// for benchmark results (cl_bench.c): no GPU involved
+	{
+		char	desc[64];
+		Com_sprintf (desc, sizeof(desc), "%d render threads", r_numthreads);
+		ri.Cvar_Get ("r_gpu", "", 0);
+		ri.Cvar_Get ("r_driver", "", 0);
+		ri.Cvar_Set ("r_gpu", "software");
+		ri.Cvar_Set ("r_driver", desc);
+	}
+
 #ifdef _WIN32
 	if (topo_count)
 		ri.Con_Printf (PRINT_ALL, "cpu topology: %s\n", topo_desc[0] ? topo_desc : "not used");
@@ -600,7 +611,38 @@ int RT_GetThreadHandles (HANDLE *out, int max)
 }
 #endif
 
+/*
+** Time spent in R_RunJobs this frame (all threads working), for the
+** benchmark's per-frame breakdown: R_RenderFrame publishes it as r_jobs_ms.
+*/
+double r_jobs_us;
+
+double R_Microseconds (void)
+{
+#ifdef _WIN32
+	static LARGE_INTEGER	freq;
+	LARGE_INTEGER			t;
+	if (!freq.QuadPart)
+		QueryPerformanceFrequency (&freq);
+	QueryPerformanceCounter (&t);
+	return (double)t.QuadPart * 1e6 / (double)freq.QuadPart;
+#else
+	struct timespec t;
+	clock_gettime (CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1e6 + t.tv_nsec / 1e3;
+#endif
+}
+
+static void R_RunJobs_ (void (*fn)(int job, void *arg), int numjobs, void *arg);
+
 void R_RunJobs (void (*fn)(int job, void *arg), int numjobs, void *arg)
+{
+	double t0 = R_Microseconds ();
+	R_RunJobs_ (fn, numjobs, arg);
+	r_jobs_us += R_Microseconds () - t0;
+}
+
+static void R_RunJobs_ (void (*fn)(int job, void *arg), int numjobs, void *arg)
 {
 	int i;
 

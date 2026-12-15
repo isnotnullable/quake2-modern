@@ -359,6 +359,9 @@ qboolean Cbuf_AddLateCommands (void);
 // will keep the demoloop from immediately starting
 
 void Cbuf_Execute (void);
+
+extern	int		com_framecount;		// host frames run, for "wait N"
+extern	qboolean (*Cmd_ReadyCheck) (void);	// set by the client, for "waitready"
 // Pulls off \n terminated lines of text from the command buffer and sends
 // them through Cmd_ExecuteString.  Stops when the buffer is empty.
 // Normally called once per frame, but may be explicitly invoked.
@@ -796,6 +799,7 @@ CLIENT / SERVER SYSTEMS
 
 void CL_Init (void);
 void CL_Drop (void);
+void CL_Bench_Drop (void);	// an error ended a benchmark run: quit if bench_quit
 void CL_Shutdown (void);
 void CL_Frame (int msec);
 void Con_Print (char *text);

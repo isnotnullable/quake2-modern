@@ -249,6 +249,8 @@ void R_Register (void)
 	sw_aliasstats = ri.Cvar_Get ("sw_polymodelstats", "0", 0);
 	sw_allow_modex = ri.Cvar_Get( "sw_allow_modex", "1", CVAR_ARCHIVE );
 	sw_clearcolor = ri.Cvar_Get ("sw_clearcolor", "2", 0);
+	r_reflect = ri.Cvar_Get ("r_reflect", "0", CVAR_ARCHIVE);
+	r_reflect_scale = ri.Cvar_Get ("r_reflect_scale", "0.5", CVAR_ARCHIVE);
 	sw_drawflat = ri.Cvar_Get ("sw_drawflat", "0", 0);
 	sw_draworder = ri.Cvar_Get ("sw_draworder", "0", 0);
 	sw_maxedges = ri.Cvar_Get ("sw_maxedges", STRINGER(MAXSTACKSURFACES), 0);
@@ -538,6 +540,11 @@ void R_DrawEntitiesOnList (void)
 	{
 		currententity = &r_newrefdef.entities[i];
 
+		// the water's reflection: no view weapon, nothing under the water
+		if ( r_reflect_pass && ( ( currententity->flags & RF_WEAPONMODEL )
+			|| R_Reflect_PointBelow( currententity->origin ) ) )
+			continue;
+
 		if ( currententity->flags & RF_TRANSLUCENT )
 		{
 			translucent_entities = true;
@@ -587,6 +594,9 @@ void R_DrawEntitiesOnList (void)
 		currententity = &r_newrefdef.entities[i];
 
 		if ( !( currententity->flags & RF_TRANSLUCENT ) )
+			continue;
+		if ( r_reflect_pass && ( ( currententity->flags & RF_WEAPONMODEL )
+			|| R_Reflect_PointBelow( currententity->origin ) ) )
 			continue;
 
 		if ( currententity->flags & RF_BEAM )
@@ -1017,11 +1027,14 @@ void R_RenderFrame (refdef_t *fd)
 	if (r_speeds->value || r_dspeeds->value)
 		r_time1 = Sys_Milliseconds ();
 
+	r_jobs_us = 0;
 	R_SetupFrame ();
 
 	R_TC_SetupFrame ();
 
 	R_MarkLeaves ();	// done here so we know if we're in water
+
+	R_Reflect_Frame ();	// the water's reflection, drawn first
 
 	R_PushDlights (r_worldmodel);
 
@@ -1079,6 +1092,9 @@ void R_RenderFrame (refdef_t *fd)
 
 	if (sw_reportedgeout->value && r_outofedges)
 		ri.Con_Printf (PRINT_ALL,"Short roughly %d edges\n", r_outofedges * 2 / 3);
+
+	// for the benchmark: how much of this view the render threads drew
+	ri.Cvar_SetValue ("r_jobs_ms", (float)(r_jobs_us / 1000.0));
 }
 
 /*

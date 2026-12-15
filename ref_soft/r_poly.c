@@ -511,9 +511,9 @@ void R_DrawSpanlet66Stipple( void )
 */
 static int	s_tcalpha;		// source weight of the blended spanlets, of 256
 
-#define SPANLET_OFS		( s_spanletvars.pdest - (byte *)d_viewbuffer )
+#define SPANLET_OFS		( sv->pdest - (byte *)d_viewbuffer )
 
-static void R_DrawSpanletOpaque_TC( void )
+static void R_DrawSpanletOpaque_TC( spanletvars_t *sv )
 {
 	const unsigned	*p32 = r_polydesc.pixels32;
 	const int		w = r_polydesc.pixel_width, h = r_polydesc.pixel_height, keyed = r_polydesc.keyed;
@@ -521,23 +521,23 @@ static void R_DrawSpanletOpaque_TC( void )
 
 	do
 	{
-		btemp = *(s_spanletvars.pbase + (s_spanletvars.s >> 16) + (s_spanletvars.t >> 16) * cachewidth);
-		if (btemp != 255 && *s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		btemp = *(sv->pbase + (sv->s >> 16) + (sv->t >> 16) * cachewidth);
+		if (btemp != 255 && *sv->pz <= (sv->izi >> 16))
 		{
 			int ofs = SPANLET_OFS;
-			*s_spanletvars.pz    = s_spanletvars.izi >> 16;
-			*s_spanletvars.pdest = btemp;
-			TC_PUT (ofs, TC_Sample (p32, cachewidth, w, h, s_spanletvars.s, s_spanletvars.t, keyed), btemp);
+			*sv->pz    = sv->izi >> 16;
+			*sv->pdest = btemp;
+			TC_PUT (ofs, TC_Sample (p32, cachewidth, w, h, sv->s, sv->t, keyed), btemp);
 		}
-		s_spanletvars.izi += s_spanletvars.izistep;
-		s_spanletvars.pdest++;
-		s_spanletvars.pz++;
-		s_spanletvars.s += s_spanletvars.sstep;
-		s_spanletvars.t += s_spanletvars.tstep;
-	} while (--s_spanletvars.spancount > 0);
+		sv->izi += sv->izistep;
+		sv->pdest++;
+		sv->pz++;
+		sv->s += sv->sstep;
+		sv->t += sv->tstep;
+	} while (--sv->spancount > 0);
 }
 
-static void R_DrawSpanletBlend_TC( void )
+static void R_DrawSpanletBlend_TC( spanletvars_t *sv )
 {
 	const unsigned	*p32 = r_polydesc.pixels32;
 	const int		w = r_polydesc.pixel_width, h = r_polydesc.pixel_height, keyed = r_polydesc.keyed;
@@ -546,25 +546,25 @@ static void R_DrawSpanletBlend_TC( void )
 
 	do
 	{
-		btemp = *(s_spanletvars.pbase + (s_spanletvars.s >> 16) + (s_spanletvars.t >> 16) * cachewidth);
-		if (btemp != 255 && *s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		btemp = *(sv->pbase + (sv->s >> 16) + (sv->t >> 16) * cachewidth);
+		if (btemp != 255 && *sv->pz <= (sv->izi >> 16))
 		{
 			int			ofs = SPANLET_OFS;
 			unsigned	cur = TC_CURRENT (ofs);
-			byte		out = (a < 128) ? vid.alphamap[btemp + *s_spanletvars.pdest*256]
-										: vid.alphamap[btemp*256 + *s_spanletvars.pdest];
-			*s_spanletvars.pdest = out;
-			TC_PUT (ofs, TC_Lerp (cur, TC_Sample (p32, cachewidth, w, h, s_spanletvars.s, s_spanletvars.t, keyed), a), out);
+			byte		out = (a < 128) ? vid.alphamap[btemp + *sv->pdest*256]
+										: vid.alphamap[btemp*256 + *sv->pdest];
+			*sv->pdest = out;
+			TC_PUT (ofs, TC_Lerp (cur, TC_Sample (p32, cachewidth, w, h, sv->s, sv->t, keyed), a), out);
 		}
-		s_spanletvars.izi += s_spanletvars.izistep;
-		s_spanletvars.pdest++;
-		s_spanletvars.pz++;
-		s_spanletvars.s += s_spanletvars.sstep;
-		s_spanletvars.t += s_spanletvars.tstep;
-	} while (--s_spanletvars.spancount > 0);
+		sv->izi += sv->izistep;
+		sv->pdest++;
+		sv->pz++;
+		sv->s += sv->sstep;
+		sv->t += sv->tstep;
+	} while (--sv->spancount > 0);
 }
 
-static void R_DrawSpanletTurbulentBlend_TC( void )
+static void R_DrawSpanletTurbulentBlend_TC( spanletvars_t *sv )
 {
 	const unsigned	*p32 = r_polydesc.pixels32;
 	const int		a = s_tcalpha;
@@ -573,46 +573,100 @@ static void R_DrawSpanletTurbulentBlend_TC( void )
 
 	do
 	{
-		ss = s_spanletvars.s + r_turb_turb[(s_spanletvars.t>>16)&(CYCLE-1)];
-		tt = s_spanletvars.t + r_turb_turb[(s_spanletvars.s>>16)&(CYCLE-1)];
+		ss = sv->s + r_turb_turb[(sv->t>>16)&(CYCLE-1)];
+		tt = sv->t + r_turb_turb[(sv->s>>16)&(CYCLE-1)];
 		sturb = (ss>>16)&63;
 		tturb = (tt>>16)&63;
-		btemp = *( s_spanletvars.pbase + ( sturb ) + ( tturb << 6 ) );
+		btemp = *( sv->pbase + ( sturb ) + ( tturb << 6 ) );
 
-		if ( *s_spanletvars.pz <= ( s_spanletvars.izi >> 16 ) )
+		if ( *sv->pz <= ( sv->izi >> 16 ) )
 		{
 			int			ofs = SPANLET_OFS;
 			unsigned	cur = TC_CURRENT (ofs);
-			byte		out = (a < 128) ? vid.alphamap[btemp + *s_spanletvars.pdest*256]
-										: vid.alphamap[btemp*256 + *s_spanletvars.pdest];
-			*s_spanletvars.pdest = out;
+			byte		out = (a < 128) ? vid.alphamap[btemp + *sv->pdest*256]
+										: vid.alphamap[btemp*256 + *sv->pdest];
+			*sv->pdest = out;
 			TC_PUT (ofs, TC_Lerp (cur, TC_SampleWrap64 (p32, ss, tt), a), out);
 		}
-		s_spanletvars.izi += s_spanletvars.izistep;
-		s_spanletvars.pdest++;
-		s_spanletvars.pz++;
-		s_spanletvars.s += s_spanletvars.sstep;
-		s_spanletvars.t += s_spanletvars.tstep;
-	} while ( --s_spanletvars.spancount > 0 );
+		sv->izi += sv->izistep;
+		sv->pdest++;
+		sv->pz++;
+		sv->s += sv->sstep;
+		sv->t += sv->tstep;
+	} while ( --sv->spancount > 0 );
 }
 
-static void R_DrawSpanletConstant_TC( void )
+/*
+** The water on the reflection plane: R_DrawSpanletTurbulentBlend_TC, then
+** the reflection blended over it (r_mirror.c)
+*/
+static float	s_reflalpha;	// the water's opacity, for the blend weight
+
+static void R_DrawSpanletTurbulentReflect_TC( spanletvars_t *sv )
+{
+	const unsigned	*p32 = r_polydesc.pixels32;
+	const int		a = s_tcalpha;
+	unsigned		btemp;
+	int				sturb, tturb, ss, tt;
+	reflspan_t		rs;
+
+	R_Reflect_SpanBegin (&rs, SPANLET_OFS, s_reflalpha);
+	do
+	{
+		ss = sv->s + r_turb_turb[(sv->t>>16)&(CYCLE-1)];
+		tt = sv->t + r_turb_turb[(sv->s>>16)&(CYCLE-1)];
+		sturb = (ss>>16)&63;
+		tturb = (tt>>16)&63;
+		btemp = *( sv->pbase + ( sturb ) + ( tturb << 6 ) );
+
+		if ( *sv->pz <= ( sv->izi >> 16 ) )
+		{
+			int			ofs = SPANLET_OFS;
+			unsigned	cur = TC_CURRENT (ofs);
+			byte		out = (a < 128) ? vid.alphamap[btemp + *sv->pdest*256]
+										: vid.alphamap[btemp*256 + *sv->pdest];
+			*sv->pdest = out;
+			TC_PUT (ofs, R_Reflect_Mix (&rs, TC_Lerp (cur, TC_SampleWrap64 (p32, ss, tt), a)), out);
+		}
+		else
+			R_Reflect_Skip (&rs);
+		sv->izi += sv->izistep;
+		sv->pdest++;
+		sv->pz++;
+		sv->s += sv->sstep;
+		sv->t += sv->tstep;
+	} while ( --sv->spancount > 0 );
+}
+
+static void R_DrawSpanletConstant_TC( spanletvars_t *sv )
 {
 	const unsigned	src = tc_pal[r_polyblendcolor];
 	do
 	{
-		if (*s_spanletvars.pz <= (s_spanletvars.izi >> 16))
+		if (*sv->pz <= (sv->izi >> 16))
 		{
 			int			ofs = SPANLET_OFS;
 			unsigned	cur = TC_CURRENT (ofs);
-			byte		out = vid.alphamap[r_polyblendcolor + *s_spanletvars.pdest*256];
-			*s_spanletvars.pdest = out;
+			byte		out = vid.alphamap[r_polyblendcolor + *sv->pdest*256];
+			*sv->pdest = out;
 			TC_PUT (ofs, TC_Lerp (cur, src, 85), out);
 		}
-		s_spanletvars.izi += s_spanletvars.izistep;
-		s_spanletvars.pdest++;
-		s_spanletvars.pz++;
-	} while (--s_spanletvars.spancount > 0);
+		sv->izi += sv->izistep;
+		sv->pdest++;
+		sv->pz++;
+	} while (--sv->spancount > 0);
+}
+
+/*
+** The true-colour spanlets take their span state as an argument, so a big
+** polygon can be drawn by every thread (R_PolygonDrawSpans); the serial
+** path hands them the global state through R_DrawSpanletTC.
+*/
+static void	(*s_tcspanlet)( spanletvars_t *sv );
+
+static void R_DrawSpanletTC( void )
+{
+	s_tcspanlet (&s_spanletvars);
 }
 
 /*
@@ -697,31 +751,24 @@ int R_ClipPolyFace (int nump, clipplane_t *pclipplane)
 ** R_PolygonDrawSpans
 */
 // PGM - iswater was qboolean. changed to allow passing more flags
-void R_PolygonDrawSpans(espan_t *pspan, int iswater )
+static void R_PolygonDrawSpansSV( espan_t *pspan, int iswater, spanletvars_t *sv, int v0, int v1 )
 {
 	int			count;
 	fixed16_t	snext, tnext;
 	float		sdivz, tdivz, zi, z, du, dv, spancountminus1;
 	float		sdivzspanletstepu, tdivzspanletstepu, zispanletstepu;
 
-	s_spanletvars.pbase = cacheblock;
-
-//PGM
-	if ( iswater & SURF_WARP)
-		r_turb_turb = sintable + ((int)(r_newrefdef.time*SPEED)&(CYCLE-1));
-	else if (iswater & SURF_FLOWING)
-		r_turb_turb = blanktable;
-//PGM
+	sv->pbase = cacheblock;
 
 	sdivzspanletstepu = d_sdivzstepu * AFFINE_SPANLET_SIZE;
 	tdivzspanletstepu = d_tdivzstepu * AFFINE_SPANLET_SIZE;
 	zispanletstepu = d_zistepu * AFFINE_SPANLET_SIZE;
 
 // we count on FP exceptions being turned off to avoid range problems
-	s_spanletvars.izistep = (int)(d_zistepu * 0x8000 * 0x10000);
-	s_spanletvars.izistep_times_2 = s_spanletvars.izistep * 2;
+	sv->izistep = (int)(d_zistepu * 0x8000 * 0x10000);
+	sv->izistep_times_2 = sv->izistep * 2;
 
-	s_spanletvars.pz = 0;
+	sv->pz = 0;
 
 	// the right edge is clamped to the view and can produce no spans at all
 	// (a sliver just above or below it): then the list is only the end
@@ -731,14 +778,14 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 
 	do
 	{
-		s_spanletvars.pdest   = (byte *)d_viewbuffer + ( d_scantable[pspan->v] /*r_screenwidth * pspan->v*/) + pspan->u;
-		s_spanletvars.pz      = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
-		s_spanletvars.u       = pspan->u;
-		s_spanletvars.v       = pspan->v;
+		sv->pdest   = (byte *)d_viewbuffer + ( d_scantable[pspan->v] /*r_screenwidth * pspan->v*/) + pspan->u;
+		sv->pz      = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
+		sv->u       = pspan->u;
+		sv->v       = pspan->v;
 
 		count = pspan->count;
 
-		if (count <= 0)
+		if (count <= 0 || pspan->v < v0 || pspan->v >= v1)
 			goto NextSpan;
 
 	// calculate the initial s/z, t/z, 1/z, s, and t and clamp
@@ -751,33 +798,33 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 		zi = d_ziorigin + dv*d_zistepv + du*d_zistepu;
 		z = (float)0x10000 / zi;	// prescale to 16.16 fixed-point
 	// we count on FP exceptions being turned off to avoid range problems
-		s_spanletvars.izi = (int)(zi * 0x8000 * 0x10000);
+		sv->izi = (int)(zi * 0x8000 * 0x10000);
 
-		s_spanletvars.s = (int)(sdivz * z) + sadjust;
-		s_spanletvars.t = (int)(tdivz * z) + tadjust;
+		sv->s = (int)(sdivz * z) + sadjust;
+		sv->t = (int)(tdivz * z) + tadjust;
 
 		if ( !iswater )
 		{
-			if (s_spanletvars.s > bbextents)
-				s_spanletvars.s = bbextents;
-			else if (s_spanletvars.s < 0)
-				s_spanletvars.s = 0;
+			if (sv->s > bbextents)
+				sv->s = bbextents;
+			else if (sv->s < 0)
+				sv->s = 0;
 
-			if (s_spanletvars.t > bbextentt)
-				s_spanletvars.t = bbextentt;
-			else if (s_spanletvars.t < 0)
-				s_spanletvars.t = 0;
+			if (sv->t > bbextentt)
+				sv->t = bbextentt;
+			else if (sv->t < 0)
+				sv->t = 0;
 		}
 
 		do
 		{
 		// calculate s and t at the far end of the span
 			if (count >= AFFINE_SPANLET_SIZE )
-				s_spanletvars.spancount = AFFINE_SPANLET_SIZE;
+				sv->spancount = AFFINE_SPANLET_SIZE;
 			else
-				s_spanletvars.spancount = count;
+				sv->spancount = count;
 
-			count -= s_spanletvars.spancount;
+			count -= sv->spancount;
 
 			if (count)
 			{
@@ -806,8 +853,8 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 						tnext = AFFINE_SPANLET_SIZE;	// guard against round-off error on <0 steps
 				}
 
-				s_spanletvars.sstep = (snext - s_spanletvars.s) >> AFFINE_SPANLET_SIZE_BITS;
-				s_spanletvars.tstep = (tnext - s_spanletvars.t) >> AFFINE_SPANLET_SIZE_BITS;
+				sv->sstep = (snext - sv->s) >> AFFINE_SPANLET_SIZE_BITS;
+				sv->tstep = (tnext - sv->t) >> AFFINE_SPANLET_SIZE_BITS;
 			}
 			else
 			{
@@ -815,7 +862,7 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 			// can't step off polygon), clamp, calculate s and t steps across
 			// span by division, biasing steps low so we don't run off the
 			// texture
-				spancountminus1 = (float)(s_spanletvars.spancount - 1);
+				spancountminus1 = (float)(sv->spancount - 1);
 				sdivz += d_sdivzstepu * spancountminus1;
 				tdivz += d_tdivzstepu * spancountminus1;
 				zi += d_zistepu * spancountminus1;
@@ -838,23 +885,26 @@ void R_PolygonDrawSpans(espan_t *pspan, int iswater )
 						tnext = AFFINE_SPANLET_SIZE;	// guard against round-off error on <0 steps
 				}
 
-				if (s_spanletvars.spancount > 1)
+				if (sv->spancount > 1)
 				{
-					s_spanletvars.sstep = (snext - s_spanletvars.s) / (s_spanletvars.spancount - 1);
-					s_spanletvars.tstep = (tnext - s_spanletvars.t) / (s_spanletvars.spancount - 1);
+					sv->sstep = (snext - sv->s) / (sv->spancount - 1);
+					sv->tstep = (tnext - sv->t) / (sv->spancount - 1);
 				}
 			}
 
 			if ( iswater )
 			{
-				s_spanletvars.s = s_spanletvars.s & ((CYCLE<<16)-1);
-				s_spanletvars.t = s_spanletvars.t & ((CYCLE<<16)-1);
+				sv->s = sv->s & ((CYCLE<<16)-1);
+				sv->t = sv->t & ((CYCLE<<16)-1);
 			}
 
-			r_polydesc.drawspanlet();
+			if (sv == &s_spanletvars)
+				r_polydesc.drawspanlet();
+			else
+				s_tcspanlet (sv);
 
-			s_spanletvars.s = snext;
-			s_spanletvars.t = tnext;
+			sv->s = snext;
+			sv->t = tnext;
 
 		} while (count > 0);
 
@@ -862,6 +912,55 @@ NextSpan:
 		pspan++;
 
 	} while (pspan->count != DS_SPAN_LIST_END);
+}
+
+static espan_t	*s_band_spans;
+static int		s_band_iswater;
+
+static void R_PolygonBand( int band, void *arg )
+{
+	int				nbands = (int)(size_t)arg;
+	spanletvars_t	sv;
+
+	memset (&sv, 0, sizeof(sv));
+	R_PolygonDrawSpansSV (s_band_spans, s_band_iswater, &sv,
+		vid.height * band / nbands, vid.height * (band + 1) / nbands);
+}
+
+/*
+** Big true-colour polygons (water, glass, a sprite up close) are split into
+** bands of rows drawn by every thread; each pixel is in one span, so the
+** result is the same as drawing them in order.
+*/
+#define POLY_MT_PIXELS	8192
+
+void R_PolygonDrawSpans( espan_t *pspan, int iswater )
+{
+//PGM
+	if ( iswater & SURF_WARP)
+		r_turb_turb = sintable + ((int)(r_newrefdef.time*SPEED)&(CYCLE-1));
+	else if (iswater & SURF_FLOWING)
+		r_turb_turb = blanktable;
+//PGM
+
+	if ( r_numthreads > 1 && r_polydesc.drawspanlet == R_DrawSpanletTC )
+	{
+		espan_t	*p;
+		int		pixels = 0;
+
+		for (p = pspan ; p->count != DS_SPAN_LIST_END ; p++)
+			if (p->count > 0)
+				pixels += p->count;
+		if (pixels >= POLY_MT_PIXELS)
+		{
+			int nbands = r_numthreads * 2;
+			s_band_spans = pspan;
+			s_band_iswater = iswater;
+			R_RunJobs (R_PolygonBand, nbands, (void *)(size_t)nbands);
+			return;
+		}
+	}
+	R_PolygonDrawSpansSV (pspan, iswater, &s_spanletvars, 0, 0x7FFFFFFF);
 }
 
 /*
@@ -1082,15 +1181,17 @@ void R_ClipAndDrawPoly ( float alpha, int isturbulent, qboolean textured )
 	{
 		s_tcalpha = ( alpha > 0.33 ) ? 170 : 85;
 		if ( !textured )
-			r_polydesc.drawspanlet = R_DrawSpanletConstant_TC;
+			r_polydesc.drawspanlet = R_DrawSpanletTC, s_tcspanlet = R_DrawSpanletConstant_TC;
 		else if ( r_polydesc.pixels32 )
 		{
 			if ( alpha == 1 )
-				r_polydesc.drawspanlet = R_DrawSpanletOpaque_TC;
+				r_polydesc.drawspanlet = R_DrawSpanletTC, s_tcspanlet = R_DrawSpanletOpaque_TC;
+			else if ( isturbulent && r_polydesc.reflect )
+				r_polydesc.drawspanlet = R_DrawSpanletTC, s_tcspanlet = R_DrawSpanletTurbulentReflect_TC;
 			else if ( isturbulent )
-				r_polydesc.drawspanlet = R_DrawSpanletTurbulentBlend_TC;
+				r_polydesc.drawspanlet = R_DrawSpanletTC, s_tcspanlet = R_DrawSpanletTurbulentBlend_TC;
 			else
-				r_polydesc.drawspanlet = R_DrawSpanletBlend_TC;
+				r_polydesc.drawspanlet = R_DrawSpanletTC, s_tcspanlet = R_DrawSpanletBlend_TC;
 		}
 	}
 
@@ -1352,15 +1453,26 @@ void R_DrawAlphaSurfaces( void )
 //			R_ClipAndDrawPoly( 0.30f, ( s->texinfo->flags & SURF_WARP) != 0, true );
 
 		// PGM - pass down all the texinfo flags, not just SURF_WARP.
+		// (the original "flags & SURF_WARP|SURF_FLOWING" was always true, so
+		// every translucent surface, glass included, was drawn as a 64x64
+		// flowing texture: no emblem on base1's window, and noise on small
+		// faces where it read past their surface cache)
+		// water on the reflection plane gets the reflection (r_mirror.c), at
+		// GL's weight: fresnel times 0.33 or 0.66
+		r_polydesc.reflect = r_reflect_active && (s->flags & SURF_DRAWTURB)
+			&& R_Reflect_SurfOnPlane( s );
+		s_reflalpha = (s->texinfo->flags & SURF_TRANS66) ? 0.66f : 0.33f;
+
 		if (s->texinfo->flags & SURF_TRANS66)
-			R_ClipAndDrawPoly( 0.60f, (s->texinfo->flags & SURF_WARP|SURF_FLOWING), true );
+			R_ClipAndDrawPoly( 0.60f, (s->texinfo->flags & (SURF_WARP|SURF_FLOWING)), true );
 		else
-			R_ClipAndDrawPoly( 0.30f, (s->texinfo->flags & SURF_WARP|SURF_FLOWING), true );
+			R_ClipAndDrawPoly( 0.30f, (s->texinfo->flags & (SURF_WARP|SURF_FLOWING)), true );
 //PGM
 //=======
 
 		s = s->nextalphasurface;
 	}
+	r_polydesc.reflect = false;
 	
 	r_alpha_surfaces = NULL;
 }

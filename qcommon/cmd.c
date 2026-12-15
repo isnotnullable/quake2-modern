@@ -34,7 +34,10 @@ typedef struct cmdalias_s
 
 cmdalias_t	*cmd_alias;
 
-qboolean	cmd_wait;
+int			cmd_wait;		// frames left to wait ("wait [frames]")
+static int	cmd_wait_frame;	// the frame the count last went down in
+qboolean	cmd_waitready;	// "waitready": wait for the level to be running
+qboolean	(*Cmd_ReadyCheck) (void);
 
 #define	ALIAS_LOOP_COUNT	16
 int		alias_count;		// for detecting runaway loops
@@ -49,11 +52,31 @@ Cmd_Wait_f
 Causes execution of the remainder of the command buffer to be delayed until
 next frame.  This allows commands like:
 bind g "impulse 5 ; +attack ; wait ; -attack ; impulse 2"
+"wait N" waits N frames (for scripted test scenes).
 ============
 */
 void Cmd_Wait_f (void)
 {
-	cmd_wait = true;
+	int n = (Cmd_Argc () > 1) ? atoi (Cmd_Argv (1)) : 1;
+
+	cmd_wait = (n < 1) ? 1 : n;
+	cmd_wait_frame = com_framecount;
+}
+
+/*
+============
+Cmd_WaitReady_f
+
+"waitready": holds the rest of the command buffer until the level is loaded
+and the client is in it (for scripted test scenes: a "wait N" after "map"
+would otherwise run out while the map loads, at a speed that depends on the
+renderer).
+============
+*/
+void Cmd_WaitReady_f (void)
+{
+	if (Cmd_ReadyCheck)
+		cmd_waitready = true;
 }
 
 
@@ -200,6 +223,24 @@ void Cbuf_Execute (void)
 
 	alias_count = 0;		// don't allow infinite alias loops
 
+	// the buffer runs more than once a frame; "wait N" counts frames
+	if (cmd_wait > 0)
+	{
+		if (com_framecount != cmd_wait_frame)
+		{
+			cmd_wait_frame = com_framecount;
+			cmd_wait--;
+		}
+		if (cmd_wait > 0)
+			return;		// still waiting ("wait N")
+	}
+	if (cmd_waitready)
+	{
+		if (!Cmd_ReadyCheck ())
+			return;		// the level isn't running yet ("waitready")
+		cmd_waitready = false;
+	}
+
 	while (cmd_text.cursize)
 	{
 // find a \n or ; line break
@@ -236,11 +277,10 @@ void Cbuf_Execute (void)
 // execute the command line
 		Cmd_ExecuteString (line);
 		
-		if (cmd_wait)
+		if (cmd_wait || cmd_waitready)
 		{
 			// skip out while text still remains in buffer, leaving it
-			// for next frame
-			cmd_wait = false;
+			// for later frames
 			break;
 		}
 	}
@@ -888,5 +928,6 @@ void Cmd_Init (void)
 	Cmd_AddCommand ("echo",Cmd_Echo_f);
 	Cmd_AddCommand ("alias",Cmd_Alias_f);
 	Cmd_AddCommand ("wait", Cmd_Wait_f);
+	Cmd_AddCommand ("waitready", Cmd_WaitReady_f);
 }
 
