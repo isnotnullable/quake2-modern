@@ -25,7 +25,8 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
   ([tools/subtitles](tools/subtitles)), off by default
 * A mod installer (Modern only) that downloads a mod, checks its SHA-256
   and unpacks it into its own folder; the first ten mods' links are still
-  being filled in
+  being filled in. id's Capture the Flag game code is built with the game
+  and needs only its maps pak
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * A benchmark kit ([tools/benchmark](tools/benchmark)) that times every
   renderer and writes a results file, charted in

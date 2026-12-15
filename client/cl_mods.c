@@ -173,7 +173,10 @@ THE MOD LIST
       licence "freeware"
       needs xatrix                // an expansion's folder, optional
       depends <id>                // another mod in the list, optional
-      builtin 1                   // comes with this build (no download)
+      data pak0.pak               // a file that must already be in its folder
+                                  // (one you get elsewhere), optional
+      builtin 1                   // its game library comes with this build;
+                                  // files, if any, are its data to download
       file
       {
           url "https://..."       // tried in order
@@ -211,6 +214,7 @@ typedef struct
 	char		needs[32];
 	char		depends[32];
 	qboolean	builtin;
+	char		data[MAX_QPATH];
 	modfile_t	files[4];
 	int			numfiles;
 } moddef_t;
@@ -325,6 +329,8 @@ static void Mods_Load (void)
 				Mods_Copy (m->needs, COM_Parse (&data), sizeof(m->needs));
 			else if (!strcmp (tok, "depends"))
 				Mods_Copy (m->depends, COM_Parse (&data), sizeof(m->depends));
+			else if (!strcmp (tok, "data"))
+				Mods_Copy (m->data, COM_Parse (&data), sizeof(m->data));
 			else if (!strcmp (tok, "builtin"))
 				m->builtin = atoi (COM_Parse (&data));
 			else
@@ -371,14 +377,34 @@ static qboolean Mods_FileExists (const char *path)
 	return true;
 }
 
+// a built-in mod with nothing to download (its data, if any, is already
+// in its folder)
+static qboolean Mods_NoDownload (moddef_t *m)
+{
+	return m->builtin && !m->numfiles;
+}
+
 static qboolean Mods_Installed (moddef_t *m)
 {
 	char path[MAX_OSPATH];
 
-	if (m->builtin)
+	if (Mods_NoDownload (m))
 		Com_sprintf (path, sizeof(path), "%s/%s/%s", Cvar_VariableString ("basedir"), m->game, Sys_GameLibraryName ());
 	else
 		Com_sprintf (path, sizeof(path), "%s/%s/%s", Cvar_VariableString ("basedir"), m->game, RECORD_NAME);
+	return Mods_FileExists (path);
+}
+
+// the file a mod needs from elsewhere (data), when it names one
+static qboolean Mods_HaveData (moddef_t *m)
+{
+	char path[MAX_OSPATH];
+
+	if (!m->data[0])
+		return true;
+	if (strstr (m->data, "..") || strchr (m->data, '/') || strchr (m->data, '\\') || strchr (m->data, ':'))
+		return false;
+	Com_sprintf (path, sizeof(path), "%s/%s/%s", Cvar_VariableString ("basedir"), m->game, m->data);
 	return Mods_FileExists (path);
 }
 
@@ -636,8 +662,8 @@ static qboolean Mods_Complete (moddef_t *m)
 	FILE	*f;
 	qboolean complete = true;
 
-	if (m->builtin)
-		return Mods_Installed (m);
+	if (Mods_NoDownload (m))
+		return Mods_Installed (m) && Mods_HaveData (m);
 	Com_sprintf (path, sizeof(path), "%s/%s/%s", Cvar_VariableString ("basedir"), m->game, RECORD_NAME);
 	f = fopen (path, "r");
 	if (!f)
@@ -679,7 +705,12 @@ void CL_Mods_Describe (int i, char *out, int size)
 	}
 	if (Mods_Complete (m))
 	{
-		Com_sprintf (out, size, m->builtin ? "comes with this build" : "installed");
+		Com_sprintf (out, size, Mods_NoDownload (m) ? "comes with this build" : "installed");
+		return;
+	}
+	if (Mods_NoDownload (m) && Mods_Installed (m))
+	{
+		Com_sprintf (out, size, "needs %s in its %s folder", m->data, m->game);
 		return;
 	}
 	if (Mods_Installed (m))
@@ -718,7 +749,7 @@ static qboolean Mods_StartJob (moddef_t *m, char *err, int errsize)
 		Com_sprintf (err, errsize, "another mod is installing");
 		return false;
 	}
-	if (m->builtin)
+	if (Mods_NoDownload (m))
 	{
 		Com_sprintf (err, errsize, "%s comes with this build", m->name);
 		return false;
@@ -793,9 +824,9 @@ qboolean CL_Mods_Remove (int i, char *err, int errsize)
 	if (i < 0 || i >= num_mods)
 		return false;
 	m = &mods[i];
-	if (m->builtin || (job_running && job.mod == m))
+	if (Mods_NoDownload (m) || (job_running && job.mod == m))
 	{
-		Com_sprintf (err, errsize, m->builtin ? "it comes with this build" : "it is installing");
+		Com_sprintf (err, errsize, Mods_NoDownload (m) ? "it comes with this build" : "it is installing");
 		return false;
 	}
 	if (!Q_stricmp (Cvar_VariableString ("gamedir"), m->game))

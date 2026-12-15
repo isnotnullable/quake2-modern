@@ -9,6 +9,8 @@ mod ctf
 	game ctf
 	about "id's own team mode: take the other team's flag home"
 	licence "id's free release; its game code is GPL"
+	builtin 1		// built from ctf/ in this repository
+	data pak0.pak	// id's CTF maps and sounds; a download comes later
 }
 
 mod arena

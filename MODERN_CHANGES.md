@@ -158,11 +158,16 @@ All rendering work comes first, then the other features.
      Starts with the top 10 mods. **Modern only.**
      Engine side done in
      [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), see
-     [Mod installer](#mod-installer). Still to do: each mod's links and
-     checksums in `mods/modlist.txt` (checked on the owner's PC with
-     `tools/mods/hash_mod.py`), and the backup mirror, which waits on the
-     owner's call between public archive copies, hosting where a mod's
-     licence allows, or original sources only. Nothing is hosted by this
+     [Mod installer](#mod-installer), and Capture the Flag's game code is
+     built with the game. Backup mirrors are public archive copies (the
+     owner's call). Still to do: each mod's links, mirror and checksums in
+     `mods/modlist.txt`, checked on the owner's PC with
+     `tools/mods/hash_mod.py` (archive hosts are not reachable from the
+     cloud sessions; SourceForge is, and AQ2:TNG's 2.81 game library and
+     client pak there were checked, but Action Quake 2 also needs its 1.52
+     base files). Digital Paint: Paintball 2 is a standalone game whose
+     Windows release is an installer `.exe` only, so it may be swapped for
+     another mod. Nothing is hosted by this
      project unless a mod's licence allows it. Old self-extracting `.exe`
      installers are not run: such a mod is installed only if a plain archive
      of it exists.
@@ -1050,8 +1055,16 @@ then mods; hidden in Pure Q2) or the console. **Modern only.**
   and refuses while the mod is being played.
 * The Mods page lists every mod with its state (installed, not installed,
   needs The Reckoning or Ground Zero, not available yet); each mod's page
-  has install (or cancel, with progress), play this mod (sets `game` and
-  starts a new game), remove, and a way back to Quake 2.
+  has install (or cancel, with progress), play this mod (sets `game`, which
+  applies when you next start or join a game), remove, and a way back to
+  Quake 2.
+* A mod marked `builtin` has its game library built here; `data` names a
+  file it needs that you get elsewhere. id's Capture the Flag is the first:
+  its game code (`ctf/` in id's source) is now built into `ctf/` with the
+  game (two 3.19 build errors fixed: armour indexes and `is_quad` declared
+  both static and extern; field offsets use `offsetof` for 64-bit, as in
+  `game/`), and it is ready once id's CTF `pak0.pak` (maps, sounds, flags) is
+  in `ctf/`. Tested as a dedicated server and a client on base1 (Linux).
 * Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
   `mod_cancel`.
 * [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod, prints
@@ -1203,7 +1216,8 @@ they were re-authored in UTC with the same content.)
   cinematics, made locally by `tools/subtitles`. The mod installer: a
   Mods page and console commands that download a mod in the background over
   HTTPS, check its SHA-256 and unpack it into its own game folder; the list
-  of ten mods is in, their links and checksums are not yet.
+  of ten mods is in, their links and checksums are not yet. id's Capture
+  the Flag game code is built into `ctf/`.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
@@ -1211,7 +1225,8 @@ they were re-authored in UTC with the same content.)
   - `e394880` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
   - `63b983d` isnotnullable (Opus 5.5): Plan: mod installer design
   - `ba00d1c` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
-  - `pending` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
+  - `939724a` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
+  - `pending` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

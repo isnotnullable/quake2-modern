@@ -241,9 +241,28 @@ else()
   target_link_libraries(game_modern m)
 endif()
 
+# id's Capture the Flag (ctf/, from the 3.21 source), built into ctf/ so the
+# mod installer offers it with only its maps and sounds to download.
+file(GLOB GAME_CTF_SRC ctf/*.c)
+add_library(game_ctf MODULE ${GAME_CTF_SRC})
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set_target_properties(game_ctf PROPERTIES OUTPUT_NAME gamex86)
+else()
+  set_target_properties(game_ctf PROPERTIES OUTPUT_NAME game)
+endif()
+foreach(cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+  set_target_properties(game_ctf PROPERTIES LIBRARY_OUTPUT_DIRECTORY${cfg} ${Q2_OUT}/ctf)
+endforeach()
+if(WIN32)
+  target_sources(game_ctf PRIVATE ctf/ctf.def)
+  target_link_libraries(game_ctf winmm ${DLL_LINK})
+else()
+  target_link_libraries(game_ctf m)
+endif()
+
 if(APPLE)
   # SDL_LoadObject looks for ref_*.dylib / game.dylib
-  set_target_properties(ref_soft ref_gl ref_vk game game_modern PROPERTIES SUFFIX ".dylib")
+  set_target_properties(ref_soft ref_gl ref_vk game game_modern game_ctf PROPERTIES SUFFIX ".dylib")
 endif()
 
 # ------------------------------------------- the mod installer's mod list
