@@ -1626,6 +1626,11 @@ void CL_FixCvarCheats (void)
 		|| !cl.configstrings[CS_MAXCLIENTS][0] )
 		return;		// single player can cheat
 
+	// a demo plays back on this machine only: a multiplayer demo would
+	// otherwise reset timedemo (and the benchmark) on its first frame
+	if (cl.attractloop)
+		return;
+
 	// find all the cvars if we haven't done it yet
 	if (!numcheatvars)
 	{

@@ -32,8 +32,9 @@ README.md, this file and every other .md file for stale text.
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [New and changed cvars](#new-and-changed-cvars)
 17. [Known limitations](#known-limitations)
-18. [History](#history)
-19. [Changelog](#changelog)
+18. [Project activity](#project-activity)
+19. [History](#history)
+20. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -76,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -93,7 +94,7 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
@@ -934,6 +935,18 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
+## Project activity
+
+![Commits per hour on main, UTC](docs/commits-per-hour.svg)
+
+Every commit on `main` since the repository started, counted per hour (UTC);
+hover a bar for its count. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
+example while the owner was away) come from
+[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
+from git history with `python3 scripts/commit_rate.py`, as part of each
+changelog update, so it shows `main` as of the change that last redrew it.
+
 ## History
 
 | build | change |
@@ -983,6 +996,12 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #40 | software: translucent water and models on every thread |
 | PR #41 | software: the sky on every thread |
 | PR #43 | benchmark: each frame split into view, present and threaded work |
+| PR #44 | docs: AI-upscaled textures work in Vulkan too |
+| PR #45 | docs: stale pass; first benchmark results |
+| PR #46 | macOS build fix: prototypes for `r_main.c` functions used by `r_mirror.c` |
+| PR #47 | 16:9 console background: sides mirrored from the original's own edge, no seam |
+| PR #50 | benchmark: multiplayer demos run as timedemos |
+| PR #51 | docs: commits-per-hour chart |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -996,7 +1015,8 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's).
+the real hash (for a pull request, the merge commit's). The same change runs
+`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1016,6 +1036,20 @@ they were re-authored in UTC with the same content.)
   - `852b167` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
   - `6156d33` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
   - `pending` isnotnullable (Opus 5.5): 16:9 console: reflect over the outer 3 columns too (no line at the axis)
+  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+- **`e828e04`** · 2026-12-15 03:21 · isnotnullable (Opus 5.5) · merge of PR #50
+  Multiplayer demos, like the 32-player stress demo, play as timedemos:
+  the client's anti-cheat check no longer resets `timedemo` to 0 during
+  demo playback, so the benchmark gets a result for them.
+  - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
+  - `4a2d973` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
+  - `fd3d9e3` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
+
+- **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
+  Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
+  CSV in `docs/`), with shaded periods from `docs/commit-markers.json`;
+  redrawn with each changelog update.
+  - `5fe248a` isnotnullable (Opus 5.5): Docs: commits-per-hour chart
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
@@ -1032,7 +1066,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Merge main into docs-stale-pass; Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
