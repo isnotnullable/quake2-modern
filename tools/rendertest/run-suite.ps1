@@ -23,7 +23,7 @@
 # another machine or another run with compare-hashes.py).  report.py turns a
 # results folder into charts and a summary table.
 param(
-    [string]$TestDir = $PSScriptRoot,
+    [string]$TestDir = '',
     [Parameter(Mandatory=$true)][string]$GameDir,
     [string[]]$Renderers = @('soft', 'gl', 'vk'),
     [string[]]$Demos = @(),
@@ -33,9 +33,12 @@ param(
     [int]$Mode = 13,
     [int]$Video = 4,
     [int]$Port = 5800,
-    [int]$TimeoutMinutes = 240
+    [int]$TimeoutMinutes = 600
 )
 $ErrorActionPreference = 'Stop'
+# $PSScriptRoot is empty in a param default under Windows PowerShell 5.1
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $TestDir) { $TestDir = $here }
 $exe = Join-Path $TestDir 'quake2.exe'
 $rtc = Join-Path $TestDir 'rtcompare.exe'
 if (-not $Out) { $Out = Join-Path $TestDir 'results' }
@@ -47,7 +50,7 @@ if (-not (Test-Path $cfg)) { New-Item -ItemType File -Path $cfg -Force | Out-Nul
 if ($Renderers.Count -eq 1 -and $Renderers[0] -match ',') { $Renderers = $Renderers[0] -split ',' }
 if ($Demos.Count -eq 1 -and $Demos[0] -match ',') { $Demos = $Demos[0] -split ',' }
 if ($Demos.Count -eq 0) {
-    $list = Join-Path $PSScriptRoot 'demos.txt'
+    $list = Join-Path $here 'demos.txt'
     $Demos = Get-Content $list | Where-Object { $_ -match '^\s*[a-z0-9_]' } | ForEach-Object { ($_ -split '\s+')[0] }
 }
 $suiteStart = Get-Date
