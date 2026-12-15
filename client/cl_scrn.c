@@ -1395,6 +1395,27 @@ static void UI_DrawStretchPic (int x, int y, int w, int h, char *name)
 	re_real.DrawStretchPic (x0, y0, UI_MapX (x + w) - x0, UI_MapY (y + h) - y0, name);
 }
 
+/*
+SCR_DrawPicSqueezed
+
+Draws a pic at virtual x,y with its width scaled by xscale around column
+centre (in the pic's own pixels), placed to the real pixel so the width
+changes smoothly at any UI scale.  For the menu's turning logo.
+*/
+void SCR_DrawPicSqueezed (int x, int y, float xscale, float centre, char *name)
+{
+	int		w, h, rw, rx;
+
+	re_real.DrawGetPicSize (&w, &h, name);
+	if (w <= 0 || h <= 0)
+		return;
+	rw = (int)(w * ui_scale * xscale + 0.5f);
+	if (rw < 1)
+		rw = 1;
+	rx = (int)((x + centre) * ui_scale - centre * ui_scale * xscale + 0.5f);
+	re_real.DrawStretchPic (rx, y * ui_scale, rw, h * ui_scale, name);
+}
+
 static void UI_DrawTileClear (int x, int y, int w, int h, char *name)
 {
 	int x0 = UI_MapX (x), y0 = UI_MapY (y);
@@ -1610,7 +1631,8 @@ void SCR_UpdateScreen (void)
 			}
 			else
 			{
-				SCR_DrawCinematic();
+				if (SCR_DrawCinematic() && cl.cinematictime > 1)
+					CL_DrawCinematicSubtitles (SCR_CinematicName (), cls.realtime - cl.cinematictime);
 //				re.EndFrame();
 //				return;
 			}
@@ -1648,9 +1670,13 @@ void SCR_UpdateScreen (void)
 			if (scr_debuggraph->value || scr_timegraph->value || scr_netgraph->value)
 				SCR_DrawDebugGraph ();
 
+			CL_DrawSubtitles ();
+
 			SCR_DrawPause ();
 
 			SCR_DrawFPS ();
+
+			CL_Discord_Draw ();
 
 			SCR_DrawConsole ();
 

@@ -9,7 +9,13 @@
 #   2. RIFE (rife-ncnn-vulkan) doubles the frame rate to 28 fps
 #   3. Real-ESRGAN (realesrgan-ncnn-vulkan, realesr-animevideov3) upscales
 #      every frame 4x to 1280x960
-#   4. ffmpeg encodes Ogg Theora + Vorbis: <output>/<name>.ogv
+#   4. ffmpeg scales to the output size (Lanczos) and encodes Ogg Theora +
+#      Vorbis: <output>/<name>.ogv
+# Output size: RES=desktop (default: the screen size xrandr or xdpyinfo
+# reports, 1280x960 without a display) or RES=WxH.  The 4:3 picture fits
+# inside it (2560x1440 gives 1920x1440); STRETCH=1 fills WxH exactly.  Above
+# 1280x960 the extra detail is Lanczos, not AI.  A video already made at
+# another size is re-encoded from the frames kept in the work folder.
 # Copy the results to baseq2/video/ai/.  They are derived from id Software's
 # videos: keep them on your own machine, never commit or share them.
 #
@@ -27,6 +33,23 @@ RIFE_MODEL=${RIFE_MODEL:-rife-v4.6}
 INTERP=${INTERP:-1}          # 0 = keep 14 fps
 QUALITY=${QUALITY:-9}        # theora quality 0-10
 WORK=${WORK:-$OUT/work}
+RES=${RES:-desktop}
+STRETCH=${STRETCH:-0}
+
+if [ "$RES" = desktop ]; then
+	RES=$( (xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1x\2/p'
+		xdpyinfo 2>/dev/null | sed -n 's/.*dimensions: *\([0-9]*x[0-9]*\).*/\1/p') | head -n 1)
+	[ -n "$RES" ] || { echo "could not read the desktop size; using 1280x960"; RES=1280x960; }
+	echo "desktop: $RES"
+fi
+[[ "$RES" =~ ^([0-9]+)[xX]([0-9]+)$ ]] || { echo "RES must be desktop or WxH, e.g. 2560x1440" >&2; exit 1; }
+W=${BASH_REMATCH[1]}; H=${BASH_REMATCH[2]}
+if [ "$STRETCH" != 1 ]; then
+	if [ $((W * 3)) -ge $((H * 4)) ]; then W=$(( (H * 4 + 1) / 3 )); else H=$(( (W * 3 + 2) / 4 )); fi
+fi
+W=$((W - W % 2)); H=$((H - H % 2))   # yuv420p needs even sizes
+[ "$W" -ge 64 ] && [ "$H" -ge 48 ] || { echo "output size ${W}x$H is too small" >&2; exit 1; }
+echo "output: ${W}x$H"
 
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
@@ -35,7 +58,11 @@ fi
 mkdir -p "$OUT" "$WORK"
 
 for n in "${names[@]}"; do
-	[ -f "$OUT/$n.ogv" ] && { echo "$n: done already"; continue; }
+	if [ -f "$OUT/$n.ogv" ]; then
+		have=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$OUT/$n.ogv" 2>/dev/null || true)
+		[ "$have" = "${W}x$H" ] && { echo "$n: done already"; continue; }
+		echo "$n: is $have, re-making at ${W}x$H"
+	fi
 	w="$WORK/$n"; mkdir -p "$w/src" "$w/interp" "$w/up"
 	echo "== $n"
 	if [ ! -f "$w/audio.wav" ]; then
@@ -64,7 +91,7 @@ for n in "${names[@]}"; do
 	fi
 	pattern=%08d.png; [ "$INTERP" = 1 ] || pattern=%06d.png
 	ffmpeg -v error -y -framerate $fps -i "$w/up/$pattern" -i "$w/audio.wav" \
-		-c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -f ogg "$OUT/$n.ogv.tmp.ogv"
+		-vf "scale=$W:$H:flags=lanczos" -c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -f ogg "$OUT/$n.ogv.tmp.ogv"
 	mv "$OUT/$n.ogv.tmp.ogv" "$OUT/$n.ogv"
 	echo "$n: $OUT/$n.ogv"
 done

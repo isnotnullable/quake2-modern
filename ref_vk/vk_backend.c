@@ -2328,6 +2328,30 @@ void VKB_EndFrame( void )
 	vk.curframe = ( vk.curframe + 1 ) % VK_FRAMES_IN_FLIGHT;
 }
 
+/*
+VKB_Finish: gl_finish ("sync every frame") for Vulkan.  OpenGL's glFinish
+at the start of a view waits for the GPU to finish the frames before it,
+so the CPU doesn't run ahead and input reaches the screen sooner.  Here
+that is waiting for the other in-flight frame's fence; the frame slot's
+own bookkeeping still happens when it is next acquired.
+*/
+void VKB_Finish( void )
+{
+	int i;
+
+	for ( i = 0; i < VK_FRAMES_IN_FLIGHT; i++ )
+	{
+		vkframe_t *f = &vk.frames[i];
+
+		if ( i != vk.curframe && f->submitted )
+		{
+			Uint64 t0 = SDL_GetPerformanceCounter();
+			qvkWaitForFences( vk.device, 1, &f->fence, VK_TRUE, UINT64_MAX );
+			spd_ms[SPD_FENCE] += SPD_Ms( t0, SDL_GetPerformanceCounter() );
+		}
+	}
+}
+
 qboolean VKB_InFrame( void )
 {
 	return vk.in_frame && vk.pass_active;

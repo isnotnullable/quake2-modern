@@ -44,6 +44,10 @@ unsigned	tc_tag;
 
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
 byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
+unsigned	tc_wallpal[256];
+byte		tc_wallfb[256+4];
+static int		tc_glcurve;			// the tables are for sw_lightcurve 1
+static float	tc_glmodulate;		// and this gl_modulate
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
 int			r_aliasskinupshift;
@@ -122,7 +126,154 @@ void R_TC_InitTables (void)
 		tc_fac[k] = (int)(b * 256 + 0.5);
 	}
 
+	// walls: OpenGL uploads them through intensitytable (intensity 2,
+	// clamped) and lights every texel, fullbright colours included
+	tc_glcurve = sw_lightcurve->value != 0;
+	tc_glmodulate = gl_modulate_sw->value;
+	for (i=0 ; i<256 ; i++)
+	{
+		unsigned p = d_8to24table[i];
+		if (tc_glcurve)
+		{
+			int c0 = (p & 0xFF) * 2, c1 = ((p >> 8) & 0xFF) * 2, c2 = ((p >> 16) & 0xFF) * 2;
+			if (c0 > 255) c0 = 255;
+			if (c1 > 255) c1 = 255;
+			if (c2 > 255) c2 = 255;
+			tc_wallpal[i] = (p & 0xFF000000u) | (c2 << 16) | (c1 << 8) | c0;
+			tc_wallfb[i] = 0;
+		}
+		else
+		{
+			tc_wallpal[i] = p;
+			tc_wallfb[i] = tc_fullbright[i];
+		}
+	}
+
 	tc_tables_ok = true;
+}
+
+/*
+=================
+R_TC_BuildLightMapGL
+
+sw_lightcurve 1: the light factors OpenGL's lightmap gives (gl_light.c
+R_BuildLightMap and R_AddDynamicLights, same float maths): samples times
+gl_modulate and the style's colour, dynamic lights added, a sample whose
+brightest channel passes 255 scaled down to it, truncated to bytes.  The
+wall texel (intensity 2, tc_wallpal) is multiplied by that over 255, which
+the fill's 8.8 factor does as lm * 256 / 255.
+=================
+*/
+#define TC_GL_DLIGHT_CUTOFF	64
+
+static void R_TC_BuildLightMapGL (msurface_t *surf, int smax, int tmax, int size)
+{
+	static float	bl[3*1024];
+	int				i, c, maps, nummaps;
+
+	if (r_fullbright->value || !r_worldmodel->lightdata_rgb || !surf->samples_rgb)
+	{
+		for (i=0 ; i<size*3 ; i++)
+			bl[i] = 255;
+	}
+	else
+	{
+		const byte	*lightmap = surf->samples_rgb;
+		float		scale[3];
+
+		for (nummaps = 0 ; nummaps < MAXLIGHTMAPS && surf->styles[nummaps] != 255 ; nummaps++)
+			;
+		if (nummaps != 1)
+			memset (bl, 0, sizeof(bl[0]) * size * 3);
+		for (maps = 0 ; maps < nummaps ; maps++)
+		{
+			for (c=0 ; c<3 ; c++)
+				scale[c] = tc_glmodulate * r_newrefdef.lightstyles[surf->styles[maps]].rgb[c];
+			if (nummaps == 1)
+				for (i=0 ; i<size*3 ; i++)
+					bl[i] = lightmap[i] * scale[i % 3];
+			else
+				for (i=0 ; i<size*3 ; i++)
+					bl[i] += lightmap[i] * scale[i % 3];
+			lightmap += size*3;
+		}
+
+		if (surf->dlightframe == r_framecount)
+		{
+			int			lnum, s, t, sd, td;
+			float		fdist, frad, fminlight, fsacc, ftacc;
+			vec3_t		impact, local;
+			mtexinfo_t	*tex = surf->texinfo;
+			dlight_t	*dl;
+			float		*pfBL;
+
+			for (lnum=0 ; lnum<r_newrefdef.num_dlights ; lnum++)
+			{
+				if (!(surf->dlightbits & (1<<lnum)))
+					continue;
+				dl = &r_newrefdef.dlights[lnum];
+				frad = dl->intensity;
+				fdist = DotProduct (dl->origin, surf->plane->normal) - surf->plane->dist;
+				frad -= fabs(fdist);
+				fminlight = TC_GL_DLIGHT_CUTOFF;
+				if (frad < fminlight)
+					continue;
+				fminlight = frad - fminlight;
+				for (i=0 ; i<3 ; i++)
+					impact[i] = dl->origin[i] - surf->plane->normal[i]*fdist;
+				local[0] = DotProduct (impact, tex->vecs[0]) + tex->vecs[0][3] - surf->texturemins[0];
+				local[1] = DotProduct (impact, tex->vecs[1]) + tex->vecs[1][3] - surf->texturemins[1];
+
+				pfBL = bl;
+				for (t = 0, ftacc = 0 ; t<tmax ; t++, ftacc += 16)
+				{
+					td = local[1] - ftacc;
+					if (td < 0)
+						td = -td;
+					for (s=0, fsacc = 0 ; s<smax ; s++, fsacc += 16, pfBL += 3)
+					{
+						if (pfBL >= bl + 3*1024)
+							break;
+						sd = (int)(local[0] - fsacc);
+						if (sd < 0)
+							sd = -sd;
+						if (sd > td)
+							fdist = sd + (td>>1);
+						else
+							fdist = td + (sd>>1);
+						if (fdist < fminlight)
+						{
+							pfBL[0] += (frad - fdist) * dl->color[0];
+							pfBL[1] += (frad - fdist) * dl->color[1];
+							pfBL[2] += (frad - fdist) * dl->color[2];
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (i=0 ; i<size ; i++)
+	{
+		int r = (int)bl[i*3+0], g = (int)bl[i*3+1], b = (int)bl[i*3+2], max;
+
+		if (r < 0) r = 0;
+		if (g < 0) g = 0;
+		if (b < 0) b = 0;
+		max = r > g ? r : g;
+		if (b > max)
+			max = b;
+		if (max > 255)
+		{
+			float t = 255.0F / max;
+			r = r*t;
+			g = g*t;
+			b = b*t;
+		}
+		tc_bl[0][i] = (r * 256 + 127) / 255;
+		tc_bl[1][i] = (g * 256 + 127) / 255;
+		tc_bl[2][i] = (b * 256 + 127) / 255;
+	}
 }
 
 /*
@@ -150,9 +301,16 @@ void R_TC_BuildLightMap (void)
 	// its own brightness, so what's behind it shows through the same way
 	if (surf->texinfo->flags & (SURF_TRANS33|SURF_TRANS66))
 	{
+		// (OpenGL: the intensity-2 texture times 1/intensity)
 		for (c=0 ; c<3 ; c++)
 			for (i=0 ; i<size ; i++)
-				tc_bl[c][i] = 256;
+				tc_bl[c][i] = tc_glcurve ? 128 : 256;
+		return;
+	}
+
+	if (tc_glcurve)
+	{
+		R_TC_BuildLightMapGL (surf, smax, tmax, size);
 		return;
 	}
 
@@ -424,7 +582,14 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 			unsigned	p = urow ? urow[sx] : tc_pal[srow[sx >> sh]];
 			int			r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
 
-			if (!tc_fullbright[srow[sx >> sh]])
+			if (tc_glcurve)
+			{
+				// OpenGL's intensity 2, on the upscaled texture too
+				r = r * 2 > 255 ? 255 : r * 2;
+				g = g * 2 > 255 ? 255 : g * 2;
+				b = b * 2 > 255 ? 255 : b * 2;
+			}
+			if (!tc_wallfb[srow[sx >> sh]])
 			{
 				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
 				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
@@ -495,10 +660,10 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 		{
 			int			lx = x >> bshift, fx = x & (bs-1);
 			int			tex = srow[sx];
-			unsigned	p = d_8to24table[tex];
+			unsigned	p = tc_wallpal[tex];
 			int			r = p & 0xFF, g = (p >> 8) & 0xFF, b = (p >> 16) & 0xFF;
 
-			if (!tc_fullbright[tex])
+			if (!tc_wallfb[tex])
 			{
 				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
 				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
@@ -698,6 +863,14 @@ void R_TC_BeginFrame (void)
 	int want = (sw_texfilter->value == 1) && sw_tc_supported;
 	int wantup = want && r_upscaled->value;
 
+	// sw_lightcurve or gl_modulate changed: new wall tables, relight every surface
+	if (tc_tables_ok && ((sw_lightcurve->value != 0) != tc_glcurve || gl_modulate_sw->value != tc_glmodulate))
+	{
+		tc_tables_ok = false;
+		if (sc_base)
+			D_FlushCaches ();
+	}
+
 	r_tc_present = false;
 	tc2d_x0 = tc2d_y0 = 0;
 	tc2d_x1 = tc2d_y1 = 0;
@@ -713,6 +886,10 @@ void R_TC_BeginFrame (void)
 			sc_base = NULL;
 		}
 		R_InitCaches ();
+		// turned on during a map (the video menu): load this map's
+		// upscaled textures now instead of at the next map
+		if (wantup)
+			R_TC_PreloadUpscaled ();
 	}
 }
 

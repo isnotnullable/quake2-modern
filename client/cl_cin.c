@@ -957,12 +957,24 @@ SCR_PlayCinematic
 
 ==================
 */
+static char cin_basename[MAX_QPATH];	// for subtitles
+
+const char *SCR_CinematicName (void)
+{
+	return cin_basename;
+}
+
 void SCR_PlayCinematic (char *arg)
 {
 	int		width, height;
 	byte	*palette;
 	char	name[MAX_OSPATH], *dot;
 	int		old_khz;
+
+	strncpy (cin_basename, arg, sizeof(cin_basename) - 1);
+	cin_basename[sizeof(cin_basename) - 1] = 0;
+	if ((dot = strchr (cin_basename, '.')) != NULL)
+		*dot = 0;
 
 	// make sure CD isn't playing music
 	CDAudio_Stop();
