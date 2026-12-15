@@ -643,6 +643,13 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
   (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
   ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+* Particles are round discs like OpenGL's. OpenGL draws them as smooth
+  `GL_POINTS` when the driver has point parameters (every current one), and
+  Vulkan has no smooth points, so it draws a quad facing the viewer with a
+  disc texture at the same size (`gl_particle_size`, `gl_particle_att_*`,
+  min and max, scaled with the view height). Before this, Vulkan used id's
+  fallback 8x8 dot on a triangle, which looked like small square blobs
+  ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)).
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
   work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
   through the same `gl_image.c`, and the options are on the same video menu
@@ -665,8 +672,11 @@ and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
   and with it off nothing is drawn differently from before: the water keeps
   id's warped texture and translucency.
 * One plane a frame. Before the world is drawn, the visible water surfaces
-  that face up and lie below the eye are weighed by their rough size on
-  screen, and the level that matters most is chosen
+  that face up and lie below the eye, with water just below the middle of
+  the surface (a corner can sit inside the bank,
+  [PR #32](https://github.com/isnotnullable/quake2-modern/pull/32)), are
+  weighed by their rough size on screen, and the level that matters most is
+  chosen
   (`R_Reflect_ChoosePlane`). Only water on that level reflects; other water
   looks as it always has.
 * The scene is drawn a second time from the eye mirrored through that plane,
@@ -954,6 +964,22 @@ they were re-authored in UTC with the same content.)
   scenes. Same pictures.
   - `ae5f415` isnotnullable (Opus 5.5): Software: draw the sky on every thread
 
+- **`9182967`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Changelog: PR #32 and #35 merge hashes filled in.
+- **`590b1b4`** · 2026-12-15 01:18 · isnotnullable (Opus 5.5) · merge of PR #35
+  Vulkan particles are round discs at OpenGL's point size, instead of id's
+  8x8 dot on a triangle, which looked like square blobs.
+  - `df7177f` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
+  - `4555696` isnotnullable (Opus 5.5): Merge main into vk-round-particles
+  - `15a2744` isnotnullable (Opus 5.5): Merge main into vk-round-particles
+- **`01abfbb`** · 2026-12-15 01:17 · isnotnullable (Opus 5.5) · merge of PR #32
+  Water reflections (OpenGL and Vulkan): the water check looks below the
+  middle of a surface instead of its first corner, which can sit inside
+  the pool's bank and hide the reflection on some maps.
+  - `849bcd8` isnotnullable (Opus 5.5): Water reflections: test for water below the middle of the surface
+  - `e7d9da5` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
+  - `9ab1c82` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
+  - `bfb57a8` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
 - **`f5ebead`** · 2026-12-15 01:13 · isnotnullable (Opus 5.5) · merge of PR #40
   Software renderer: translucent models (explosions, smoke) and translucent
   or large textured polygons (water, glass, close sprites) are drawn by

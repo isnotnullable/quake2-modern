@@ -37,6 +37,9 @@ glstate_t  gl_state;
 
 image_t		*r_notexture;		// use for bad textures
 image_t		*r_particletexture;	// little dot for particles
+#ifdef REF_VK
+image_t		*r_particledisc;	// round particles (Vulkan has no smooth points)
+#endif
 
 entity_t	*currententity;
 model_t		*currentmodel;
@@ -479,8 +482,81 @@ void GL_DrawParticles( int num_particles, const particle_t particles[], const un
 R_DrawParticles
 ===============
 */
+#ifdef REF_VK
+/*
+** Vulkan has no smooth GL_POINTS, so OpenGL's point path is drawn as quads
+** facing the viewer with a disc texture, at the size OpenGL gives a point:
+** gl_particle_size * sqrt (1 / (a + b*d + c*d*d)) pixels, d the distance from
+** the eye, clamped to gl_particle_min_size .. gl_particle_max_size, all
+** scaled with the view height like the GL path.
+*/
+static void VK_DrawParticleDiscs (void)
+{
+	const particle_t *p;
+	int			i;
+	byte		color[4];
+	float		res, size, minsize, maxsize, att, d, depth, perpixel, h;
+	vec3_t		dir, up, right;
+	float		a = gl_particle_att_a->value, b = gl_particle_att_b->value, c = gl_particle_att_c->value;
+
+	res = vid.height / 480.0f;
+	if (res < 1)
+		res = 1;
+	minsize = gl_particle_min_size->value * res;
+	maxsize = gl_particle_max_size->value * res;
+	// world units per pixel at a depth of 1
+	perpixel = 2 * tan (r_newrefdef.fov_x * M_PI / 360.0) / r_newrefdef.width;
+
+	GL_Bind (r_particledisc->texnum);
+	qglDepthMask (GL_FALSE);
+	qglEnable (GL_BLEND);
+	GL_TexEnv (GL_MODULATE);
+	qglBegin (GL_QUADS);
+	for (i = 0, p = r_newrefdef.particles; i < r_newrefdef.num_particles; i++, p++)
+	{
+		VectorSubtract (p->origin, r_origin, dir);
+		depth = DotProduct (dir, vpn);
+		if (depth < 4)
+			continue;				// behind the near plane, as GL clips the point
+		d = VectorLength (dir);
+		att = a + b*d + c*d*d;
+		size = gl_particle_size->value * res * (att > 0 ? sqrt (1 / att) : 1);
+		if (size < minsize) size = minsize;
+		if (size > maxsize) size = maxsize;
+		h = size * 0.5f * depth * perpixel;
+		VectorScale (vup, h, up);
+		VectorScale (vright, h, right);
+
+		*(int *)color = d_8to24table[p->color];
+		color[3] = p->alpha*255;
+		qglColor4ubv (color);
+
+		qglTexCoord2f (0, 0);
+		qglVertex3f (p->origin[0] - right[0] + up[0], p->origin[1] - right[1] + up[1], p->origin[2] - right[2] + up[2]);
+		qglTexCoord2f (1, 0);
+		qglVertex3f (p->origin[0] + right[0] + up[0], p->origin[1] + right[1] + up[1], p->origin[2] + right[2] + up[2]);
+		qglTexCoord2f (1, 1);
+		qglVertex3f (p->origin[0] + right[0] - up[0], p->origin[1] + right[1] - up[1], p->origin[2] + right[2] - up[2]);
+		qglTexCoord2f (0, 1);
+		qglVertex3f (p->origin[0] - right[0] - up[0], p->origin[1] - right[1] - up[1], p->origin[2] - right[2] - up[2]);
+	}
+	qglEnd ();
+	qglDisable (GL_BLEND);
+	qglColor4f (1, 1, 1, 1);
+	qglDepthMask (1);
+	GL_TexEnv (GL_REPLACE);
+}
+#endif
+
 void R_DrawParticles (void)
 {
+#ifdef REF_VK
+	if ( gl_ext_pointparameters->value )
+	{
+		VK_DrawParticleDiscs ();
+		return;
+	}
+#endif
 	if ( gl_ext_pointparameters->value && qglPointParameterfEXT )
 	{
 		int i;
