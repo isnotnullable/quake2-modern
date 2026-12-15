@@ -156,6 +156,14 @@ static void UpscaledStatus( void *self )
 		Menu_DrawStatusBar( "AI: made locally with tools/upscale-textures" );
 }
 
+static void UpscaledPicsStatus( void *self )
+{
+	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
+		Menu_DrawStatusBar( "software: needs the true colour look" );
+	else
+		Menu_DrawStatusBar( "AI: made locally with tools/upscale-textures" );
+}
+
 /*
 ** the mode list has one extra entry at the end for the custom mode (-1)
 */
@@ -294,6 +302,7 @@ static void Video_Layout( void )
 		AddRow( &s_stipple_box, &y );
 		AddRow( &s_reflect_box, &y );
 		AddRow( &s_upscaled_box, &y );	// true colour only, like the reflections
+		AddRow( &s_upscaled_pics_box, &y );
 	}
 	else
 	{
@@ -540,6 +549,8 @@ void VID_MenuInit( void )
 
 	InitSpin( &s_upscaled_pics_box, "menu and HUD art", upscaled_names,
 		"AI: made locally with tools/upscale-textures" );
+	s_upscaled_pics_box.generic.statusbarfunc = UpscaledPicsStatus;
+	s_upscaled_pics_box.generic.callback = NeedsTrueColourFunc;
 	s_upscaled_pics_box.curvalue = r_upscaled_pics->value ? 1 : 0;
 
 	InitSpin( &s_reflect_box, "water reflections", offon_names, NULL );
