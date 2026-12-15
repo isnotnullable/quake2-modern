@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #67](https://github.com/isnotnullable/quake2-modern/pull/67): Software renderer: AI-upscaled menu, HUD and console art
+None right now.
 
 ## Plan
 
@@ -1228,7 +1228,8 @@ they were re-authored in UTC with the same content.)
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
   in true colour, shrunk files area-averaged so thin font strokes stay whole.
   - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
-  - `pending` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `06cbbb1` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #67 ready to merge
 
 - **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
   Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
