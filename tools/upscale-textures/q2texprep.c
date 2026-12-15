@@ -368,8 +368,8 @@ upscaling alone misspells or smears their text (the quit screen's credits
 came out "Quako", "Doslgn"), breaks the HUD digits and the console font,
 and invents detail on a few icons; checked one by one at 4x on the owner's
 PC.  These still get the AI background, but every high-contrast pixel of
-the original (text, digits, outlines) is drawn with the text-safe Scale4x
-instead (see HybridPic).  A trailing '*' matches any ending.
+the original (text, digits, outlines) is drawn from the original itself,
+smoothly scaled (Smooth4x), instead (see HybridPic).  A trailing '*' matches any ending.
 */
 static const char *text_pics[] =
 {
@@ -846,39 +846,95 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 
 /* ------------------------------------------------- text-safe hybrid */
 
-// Scale2x (EPX): doubles a picture keeping every original pixel's colour
-// exactly, rounding off diagonal stair steps.  RGBA compared as a whole.
-static byte *Scale2x (const byte *in, int w, int h)
+/*
+Smooth4x: Lanczos-3 at 4x, on premultiplied alpha (transparent pixels'
+colour never bleeds in), clamped at the edges.  Used for text and outlines
+in menu and HUD pics.  It used to be Scale4x (EPX twice), which kept every
+glyph exact but drew the font's pixel stair steps 4x as big; the owner found
+that looked bad next to the smooth AI plates and in the console.  This is
+the original drawn sharp and smooth, with the same letters.
+*/
+#ifndef M_PI
+#define M_PI	3.14159265358979323846
+#endif
+
+static double Lanczos3 (double x)
 {
-	const unsigned	*src = (const unsigned *)in;
-	unsigned		*out = malloc (w*2 * h*2 * 4);
-	int				x, y;
-
-	for (y = 0 ; y < h ; y++)
-		for (x = 0 ; x < w ; x++)
-		{
-			unsigned	p = src[y*w + x];
-			unsigned	A = src[(y > 0 ? y-1 : y)*w + x];
-			unsigned	B = src[y*w + (x < w-1 ? x+1 : x)];
-			unsigned	C = src[y*w + (x > 0 ? x-1 : x)];
-			unsigned	D = src[(y < h-1 ? y+1 : y)*w + x];
-			unsigned	*o = out + (y*2)*(w*2) + x*2;
-
-			o[0] = (C == A && C != D && A != B) ? A : p;
-			o[1] = (A == B && A != C && B != D) ? B : p;
-			o[w*2] = (D == C && D != B && C != A) ? C : p;
-			o[w*2+1] = (B == D && B != A && D != C) ? D : p;
-		}
-	return (byte *)out;
+	if (x < 0) x = -x;
+	if (x < 1e-8) return 1;
+	if (x >= 3) return 0;
+	return 3 * sin (M_PI * x) * sin (M_PI * x / 3) / (M_PI * M_PI * x * x);
 }
 
-static byte *Scale4x (const byte *in, int w, int h)
+static byte *Smooth4x (const byte *in, int w, int h)
 {
-	byte	*x2 = Scale2x (in, w, h);
-	byte	*x4 = Scale2x (x2, w*2, h*2);
+	int		W = w*4, H = h*4, x, y, i, c;
+	double	wt[4][6];
+	double	*tmp = malloc (sizeof(double) * W * h * 4);	// premultiplied, horizontal pass
+	byte	*out = malloc (W * H * 4);
 
-	free (x2);
-	return x4;
+	// the 4 phases share their 6 taps' weights
+	for (i = 0 ; i < 4 ; i++)
+	{
+		double	f = (i + 0.5) / 4 - 0.5, sum = 0;
+		int		k;
+
+		f -= floor (f);
+		for (k = 0 ; k < 6 ; k++)
+			sum += wt[i][k] = Lanczos3 (k - 2 - f);
+		for (k = 0 ; k < 6 ; k++)
+			wt[i][k] /= sum;
+	}
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			int		ph = x & 3, base = (int)floor ((x + 0.5) / 4 - 0.5) - 2, k;
+			double	acc[4] = {0, 0, 0, 0};
+
+			for (k = 0 ; k < 6 ; k++)
+			{
+				int			sx = base + k;
+				const byte	*p;
+				double		a;
+
+				sx = sx < 0 ? 0 : sx >= w ? w - 1 : sx;
+				p = in + (y*w + sx)*4;
+				a = p[3] / 255.0;
+				for (c = 0 ; c < 3 ; c++)
+					acc[c] += wt[ph][k] * p[c] * a;
+				acc[3] += wt[ph][k] * p[3];
+			}
+			memcpy (tmp + (y*W + x)*4, acc, sizeof(acc));
+		}
+	for (y = 0 ; y < H ; y++)
+	{
+		int		ph = y & 3, base = (int)floor ((y + 0.5) / 4 - 0.5) - 2;
+
+		for (x = 0 ; x < W ; x++)
+		{
+			double	acc[4] = {0, 0, 0, 0}, a;
+			int		k;
+
+			for (k = 0 ; k < 6 ; k++)
+			{
+				int	sy = base + k;
+
+				sy = sy < 0 ? 0 : sy >= h ? h - 1 : sy;
+				for (c = 0 ; c < 4 ; c++)
+					acc[c] += wt[ph][k] * tmp[(sy*W + x)*4 + c];
+			}
+			a = acc[3] < 0 ? 0 : acc[3] > 255 ? 255 : acc[3];
+			for (c = 0 ; c < 3 ; c++)
+			{
+				// un-premultiply; where alpha is ~0 the colour doesn't show
+				double v = a > 0.5 ? acc[c] * 255.0 / a : 0;
+				out[(y*W + x)*4 + c] = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+			}
+			out[(y*W + x)*4 + 3] = (byte)(a + 0.5);
+		}
+	}
+	free (tmp);
+	return out;
 }
 
 static int Luma (const byte *p)
@@ -896,14 +952,14 @@ static int Luma (const byte *p)
 Menu and HUD pics: the AI upscale (final, w*4 x h*4 RGBA) keeps its
 painted background, but where it no longer matches the original -- its
 4x4 block averages differ from the original pixel -- and, in text pics,
-on every high-contrast pixel of the original, the text-safe Scale4x of
-the original is used, blended over a pixel.  The result's glyphs are the
-original's exactly.  Alpha always comes from Scale4x, which rounds the
-cut-out's stair steps.  Returns the share of pixels taken from Scale4x.
+on every high-contrast pixel of the original, the original smoothly
+scaled (Smooth4x) is used, blended over a pixel.  The result's glyphs are
+the original's.  Alpha always comes from Smooth4x, which smooths the
+cut-out's stair steps.  Returns the share of pixels taken from Smooth4x.
 */
 static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
 {
-	byte	*s4 = Scale4x (orig, w, h);
+	byte	*s4 = Smooth4x (orig, w, h);
 	byte	*mask = calloc (w * h, 1), *grown = calloc (w * h, 1);
 	int		W = w*SCALE, H = h*SCALE, x, y, c, n = 0;
 
@@ -946,7 +1002,7 @@ static double HybridPic (byte *final, const byte *orig, int w, int h, int textpi
 	Small or dim lettering (the help screen's "U.S. MARINE", the far end of
 	"SECRETS") has steps under HYBRID_EDGE, and the AI garbles it while
 	keeping its average colour.  In text pics, any 7x7 window dense with
-	fainter steps is treated as text: the whole of it is drawn with Scale4x.
+	fainter steps is treated as text: the whole of it is drawn with Smooth4x.
 	*/
 	if (textpic)
 	{

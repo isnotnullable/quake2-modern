@@ -71,6 +71,7 @@ typedef struct image_s
 	unsigned	*pixels32;				// true-colour copy of mip 0 (model skins, sw_texfilter 1)
 	unsigned	*up32;					// r_upscaled: AI-upscaled copy at 2x mip 0, 0xAARRGGBB
 	int			uptried;				// looked for it already (it may not exist)
+	int			upshift;				// up32 is (width << upshift) wide: 1, or 2 for skins
 } image_t;
 
 
@@ -574,6 +575,7 @@ unsigned *R_TC_SkinPixels (struct image_s *image);
 unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
 void R_TC_PreloadUpscaled (void);	// end of registration: load them all now
 extern unsigned	*r_aliasskinup;		// r_aliasskin32's upscaled copy, or NULL
+extern int		r_aliasskinupshift;	// its scale: 1 << shift texels per skin texel
 extern cvar_t	*r_upscaled;
 #define TC_UP_MAXBYTES	(1 << 20)	// biggest upscaled surface cache plane
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
