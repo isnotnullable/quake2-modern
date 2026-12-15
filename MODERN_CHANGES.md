@@ -833,8 +833,10 @@ they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
   Test scenes time the same in every renderer: `waitready` holds a script
-  until the map is running, and `wait N` counts real frames.
+  until the map is running, and `wait N` counts real frames. Plan: a
+  profiling round against OpenGL comes before the intrinsics pass.
   - `f6dc9da` isnotnullable (Opus 5.5): Test scenes: waitready, and wait N counts real frames
+  - `be0db18` isnotnullable (Opus 5.5): Docs: plan a profiling round against OpenGL before the intrinsics pass
 
 - **`dad1d0b`** · 2026-12-14 · isnotnullable (Opus 5.5) · merge of PR #27
   Renderer parity found with new scripted test scenes (`tools/scenes`):
