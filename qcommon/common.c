@@ -1566,6 +1566,8 @@ void Qcommon_Init (int argc, char **argv)
 Qcommon_Frame
 =================
 */
+int		com_framecount;
+
 void Qcommon_Frame (int msec)
 {
 	char	*s;
@@ -1573,6 +1575,8 @@ void Qcommon_Frame (int msec)
 
 	if (setjmp (abortframe) )
 		return;			// an ERR_DROP was thrown
+
+	com_framecount++;
 
 	if ( log_stats->modified )
 	{

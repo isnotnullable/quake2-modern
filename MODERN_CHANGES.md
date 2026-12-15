@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
 - AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
-- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
+- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
@@ -108,13 +108,20 @@ All rendering work comes first, then the other features.
    (done, [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
    one shared description in `ref_shared/r_reflect.h` (the water plane chosen
-   each frame, the mirrored view and its clip plane), with OpenGL and software
-   by the renderer work and Vulkan matching it; `r_reflect` stays off until
-   all three match.
-3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
+   each frame, the mirrored view and its clip plane). OpenGL and Vulkan are
+   built together (a first OpenGL version is on the `water-reflections`
+   branch), and the software renderer matches them; `r_reflect` stays off
+   until all three match.
+3. **Profiling round on the feature-complete renderers**, with OpenGL as the
+   baseline: run the busy multiplayer stress-test demo in each renderer,
+   record every frame's time, and index each frame's fps to OpenGL's on the
+   same frame (software/OpenGL and Vulkan/OpenGL per frame, with a chart).
+   OpenGL and Vulkan get no further optimization; the numbers guide the
+   software renderer's next step.
+4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, NEON on ARM Macs), keeping the plain C path as the
    reference.
-4. **Multiplayer**
+5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
@@ -146,8 +153,8 @@ All rendering work comes first, then the other features.
        it in that player's colour.
      - On stock or third-party servers, which don't relay colours, rail
        trails fall back to your own local `cl_railcolor` setting.
-5. **Controller support**, with no aim assist beyond what the original game had.
-6. **First-run setup** (find the game data, pick display and controls). Its
+6. **Controller support**, with no aim assist beyond what the original game had.
+7. **First-run setup** (find the game data, pick display and controls). Its
    first question is the **Pure Q2 / Modern** choice below.
    - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
      menus. **Pure Q2** turns off every optional modern feature (true colour
@@ -173,7 +180,7 @@ All rendering work comes first, then the other features.
        Pure and a Modern save in Modern.
      - Client-only visual and comfort options stay cvars that work with
        either DLL; only gameplay changes may live in the Modern DLL.
-7. **Quality of life**
+8. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
    - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
@@ -181,7 +188,7 @@ All rendering work comes first, then the other features.
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch. Lives in the Modern game DLL.
-8. **macOS build**, tested in CI only.
+9. **macOS build**, tested in CI only.
 
 ### Backlog (not soon)
 
@@ -784,7 +791,7 @@ All are saved to `config.cfg` unless noted.
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
@@ -847,10 +854,18 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
+  Test scenes time the same in every renderer: `waitready` holds a script
+  until the map is running, and `wait N` counts real frames. Plan: a
+  profiling round against OpenGL comes before the intrinsics pass.
+  - `f6dc9da` isnotnullable (Opus 5.5): Test scenes: waitready, and wait N counts real frames
+  - `be0db18` isnotnullable (Opus 5.5): Docs: plan a profiling round against OpenGL before the intrinsics pass
+
+- **`ad8a2b2`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Plan: Pure and Modern game DLLs, so gameplay extras can be switched on
   the next map without touching id's game code; scope rule updated to
   match. Changelog: PR #27 hash and sub-commits, times on entries.
+
 - **`dad1d0b`** · 2026-12-14 23:53 · isnotnullable (Opus 5.5) · merge of PR #27
   Renderer parity found with new scripted test scenes (`tools/scenes`):
   translucent surfaces in the software renderer use their own texture
