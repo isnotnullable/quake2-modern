@@ -17,7 +17,7 @@ README.md, this file and every other .md file for stale text.
 
 1. [Scope rule](#scope-rule)
 2. [Status](#status): [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
-3. [Plan](#plan): [planned, in order](#planned-in-this-order), [backlog](#backlog-not-soon)
+3. [Plan](#plan): [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration-plan-awaiting-approval), [backlog](#backlog-not-soon)
 4. [Building](#building)
 5. [Base version: 3.21](#base-version-321)
 6. [Platforms and 64-bit](#platforms-and-64-bit)
@@ -100,7 +100,12 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+| PR | What | Status |
+|---|---|---|
+| [#48](https://github.com/isnotnullable/quake2-modern/pull/48) | Plan: Discord integration (Rich Presence, Ask to Join, join from Discord) instead of Steam friends | Docs only; waiting for the owner's approval of the plan |
+| [#47](https://github.com/isnotnullable/quake2-modern/pull/47) | 16:9 console background: painted sides matched to the original (colour, seam, grain, stripe) | Waiting for a run on the owner's PC |
+| [#42](https://github.com/isnotnullable/quake2-modern/pull/42) | Render tests: deterministic demo screenshots (`test_shots`) and stress-test demos | Draft |
+| [#39](https://github.com/isnotnullable/quake2-modern/pull/39) | Docs audit against `main` | Its changes went into [PR #45](https://github.com/isnotnullable/quake2-modern/pull/45); can be closed |
 
 ## Plan
 
@@ -151,7 +156,11 @@ All rendering work comes first, then the other features.
      Starts with the top 10 mods. **Modern only.**
    - Join friends through invite links.
    - Server browser.
-   - Discord Rich Presence without the proprietary SDK.
+   - Discord Rich Presence, Ask to Join and join from Discord, without any
+     proprietary SDK: the engine speaks Discord's local IPC protocol itself.
+     **Modern only**, opt-in. Detailed plan in
+     [Discord integration](#discord-integration-plan-awaiting-approval)
+     below; not started until the owner approves it.
    - Bots (optional, nice to have). Prefer existing Quake 2 bots (for
      example ACE bot, Eraser, Gladiator, 3rd Zigock) over writing new ones,
      offered as optional downloads through the mod installer. Check each
@@ -210,6 +219,137 @@ All rendering work comes first, then the other features.
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch. Lives in the Modern game DLL.
 9. **macOS build**, tested in CI only.
+
+### Discord integration (plan, awaiting approval)
+
+Part of plan item 5 (multiplayer). **Nothing here is built until the owner
+approves this plan.** It is the replacement for Steam friends: the engine is
+GPLv2 and can't link Steamworks, and, as checked below, it can't link
+Discord's SDKs either, so it talks to the Discord app the same way those SDKs
+do, over Discord's documented local IPC protocol, in code written for this
+project.
+
+**What players get**
+
+- **Rich Presence** on their Discord profile: what they're doing (main menu,
+  single player, co-op or deathmatch), the map's title and file name
+  (`Outer Base (base1)`), skill in single player, players in the server
+  against its maximum, and time played on this map. Text only: no map
+  screenshots or other art from id's game data is uploaded to Discord.
+- **Join from Discord**: in a multiplayer game, friends see a Join button on
+  the player's profile and in chat. Clicking it starts the game if it isn't
+  running (Windows and Linux) and connects to the same server.
+- **Ask to Join**: someone who isn't allowed to join directly sends a
+  request; the player in the game sees it on screen and answers with the
+  `discord_accept` / `discord_decline` commands (bindable, with keys named
+  on screen); it times out after 30 seconds.
+- **Invites**: sent from Discord's own app (the "+" button in a chat, "Invite
+  to join"), which works once Rich Presence carries a party and a join
+  secret. There is **no in-game friends list**: reading a user's friends
+  needs Discord's OAuth relationship scope, which Discord grants only to
+  approved apps, or the proprietary Social SDK. This is the one real gap
+  against Steam friends.
+
+**Licence check (December 2026, from Discord's current docs and terms)**
+
+| Option | Licence | Usable here |
+|---|---|---|
+| Discord Social SDK (current) | Proprietary. The [Social SDK Terms](https://support-dev.discord.com/hc/en-us/articles/30225844245271-Discord-Social-SDK-Terms) grant only a revocable licence to ship it "as integrated" in your app, forbid copying, modifying or redistributing it, and assign derivative works to Discord | **No.** Linking it into the GPLv2 engine would ship a GPL work whose parts can't be released under the GPL; the GPL's system-library exception doesn't cover it |
+| Discord Game SDK (legacy) | Proprietary binary; Discord has moved it to [legacy status, no longer maintained](https://support-dev.discord.com/hc/en-us/articles/30125671534359-Migrating-from-the-Legacy-Game-SDK-to-the-Discord-Social-SDK) | **No**, same reason, and unmaintained |
+| [discord-rpc](https://github.com/discord/discord-rpc) | MIT (GPL-compatible), deprecated by Discord in favour of the Game SDK | Legally yes, but it's C++ with a bundled JSON library and unmaintained; not worth the dependency |
+| Our own IPC client, written from [Discord's RPC documentation](https://docs.discord.com/developers/topics/rpc) | GPLv2, this repository | **Yes. The plan.** About 600 lines of C, no third-party code, nothing proprietary linked or shipped |
+
+Talking to the Discord app over its local socket is a protocol, not a
+library, so nothing of Discord's ends up in the binary. The one Discord
+agreement involved is the owner accepting Discord's Developer Terms when
+registering the application (below); that binds the app's owner, not the GPL
+code, and forks can register their own.
+
+**How it works**
+
+- **Transport.** Windows: the named pipe `\\?\pipe\discord-ipc-0` to `-9`.
+  Linux and macOS: the Unix socket `discord-ipc-0` to `-9` in
+  `$XDG_RUNTIME_DIR`, `$TMPDIR`, `$TMP`, `$TEMP` or `/tmp`, plus the Flatpak
+  and Snap paths (`app/com.discordapp.Discord/`, `snap.discord/`) on Linux.
+  Each message is an 8-byte header (opcode and length, little-endian 32-bit)
+  and a JSON body; opcodes are handshake, frame, close, ping and pong.
+- **Handshake.** `{"v":1,"client_id":"<application id>"}`; Discord answers
+  `READY`. Then `SUBSCRIBE` to `ACTIVITY_JOIN`, `ACTIVITY_JOIN_REQUEST`, and
+  `SET_ACTIVITY` whenever the presence changes.
+- **Authorization.** Discord's RPC page says every command needs an OAuth
+  `AUTHORIZE`/`AUTHENTICATE` step and that RPC is limited to approved apps.
+  In practice the Discord app has always accepted `SET_ACTIVITY`, the
+  activity subscriptions and the join replies from an unauthenticated IPC
+  connection: that is what discord-rpc did, and open-source games still build on it
+  (for example a [co-op port's presence and Ask to Join](https://github.com/reaffirmed/goldeneye-coop/pull/6),
+  October 2026, so far tested only against a mock). This is undocumented and the biggest risk; step 0 below
+  checks it against the real Discord app before anything else is written. If
+  Discord ever closes it, the feature turns itself off and the game is
+  unaffected. No OAuth flow, tokens or user data are ever requested.
+- **Join secret.** `q2m1:<host>:<port>`: the server's public address only,
+  never a password. A password-protected server asks for the password as it
+  does today. Party id is a hash of the address, so everyone on the same
+  server shows up in the same party; party size comes from the
+  `CS_PLAYERSKINS` configstrings and the maximum from `CS_MAXCLIENTS`.
+- **Which address.** For a remote server, the address the client connected
+  to. For a listen server (the player hosting), there is no reliable way to
+  know the public address, so Join is offered only when
+  `cl_discord_address` is set (for example to the forwarded `ip:port`) or
+  when the server's address is already public; a LAN-only address
+  (`192.168.x`, `10.x`, `172.16-31.x`, loopback) is never advertised.
+  Single player and demos never carry a join secret.
+- **Launching from Discord.** When Join is enabled, the game registers the
+  `discord-<application id>` URL scheme for the current user, pointing at its
+  own executable: `HKCU\Software\Classes` on Windows, a
+  `x-scheme-handler` `.desktop` entry on Linux. Turning Join off removes it.
+  macOS isn't registered (the game isn't an app bundle), so there Join only
+  works while the game is running. On a cold start Discord delivers the
+  `ACTIVITY_JOIN` event once the game connects, and the game runs
+  `connect <host>:<port>`.
+- **Fails silently.** No Discord running, a refused handshake or a closed
+  pipe all just turn the feature dormant: no console messages except with
+  `developer 1`, no dialogs, no delays. The game retries the connection with
+  a backoff (15 s, doubling to 2 min). All I/O is non-blocking and polled
+  once a frame on the main thread; presence updates are rate-limited to one
+  every 15 s, and sent only when something changed.
+- **Where the code goes.** `client/cl_discord.c` (presence, join, the small
+  JSON writer and reader it needs) and the socket or pipe in the platform
+  layer (`sdl/`). Client only: no server, game DLL or network protocol
+  change, so it works on any server, stock or modded, and stock clients are
+  unaffected. The dedicated server doesn't build it.
+
+**Settings (Modern only)**
+
+| cvar | default | meaning |
+|---|---|---|
+| `cl_discord` | 0 | 0 off, 1 Rich Presence only, 2 Rich Presence and Join / Ask to Join |
+| `cl_discord_appid` | the project's application id | for forks or testing |
+| `cl_discord_address` | "" | public `ip:port` to advertise when hosting |
+
+Off by default and always off in **Pure Q2**. The **Modern** preset turns on
+Rich Presence (`cl_discord 1`) but not Join, since Join shares the server's
+address with whoever clicks it. Both live in the settings menus once those
+exist. Discord shows Rich Presence publicly on the profile, which the menu
+option says.
+
+**Steps, each its own pull request**
+
+0. **Check the protocol against the real Discord app**, on the owner's PC.
+   The owner registers a Discord application in the Developer Portal
+   (free). Its name should make clear it's this project and not an official
+   id or Bethesda product, for example "Quake II (quake2-modern)", with no
+   id or Bethesda logos. A small test command confirms: presence shows; the
+   Join button appears for a second account; `ACTIVITY_JOIN` and
+   `ACTIVITY_JOIN_REQUEST` arrive; accepting and declining work, all without
+   OAuth. If any of that fails, this plan comes back for a decision before
+   step 1.
+1. **Rich Presence** (`cl_discord 1`), with a scripted mock of the Discord
+   side in `tools/` so CI can test the handshake, the messages and the
+   silent failure without Discord.
+2. **Join and Ask to Join** (`cl_discord 2`): join secret, party, the
+   on-screen request with accept and decline, URL-scheme registration.
+3. **Tie-ins** with the rest of item 5: the same `q2m1:` address format as
+   the planned invite links, and Join from the server browser's entries.
 
 ### Backlog (not soon)
 
@@ -1004,7 +1144,16 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
+- **`pending`** · merge time when merged · isnotnullable (Opus 5.5) · merge of PR #48
+  Plan only, no code: Discord integration (Rich Presence, Join and Ask to
+  Join from Discord, invites from Discord's app) as the GPL-safe stand-in
+  for Steam friends, through an IPC client written here instead of
+  Discord's proprietary SDKs, Modern only and opt-in. Stale pass: open
+  pull requests listed (#39, #42, #47, #48), PR #46 and PR #45 changelog
+  hashes filled in.
+  - `pending` isnotnullable (Opus 5.5): Plan: Discord integration instead of Steam friends
+
+- **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
   are now declared in `r_local.h`. Changelog: PR #45 hash and a missing
@@ -1020,7 +1169,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds
