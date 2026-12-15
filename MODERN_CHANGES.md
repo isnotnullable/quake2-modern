@@ -114,7 +114,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
-- PR_NEW: cinematics upscaler settings window and previews (shared with the texture tool); to merge after a run on the owner's PC
+- [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): cinematics upscaler settings window and previews (shared with the texture tool); to merge after a run on the owner's PC
 
 ## Plan
 
