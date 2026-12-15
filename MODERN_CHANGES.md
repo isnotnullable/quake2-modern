@@ -92,7 +92,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| AI-upscaled textures in the software renderer | open pull request | Walls near the camera and model skins at 2x in true colour; checked in the cloud (pixel-identical off) and on the owner's PC |
+| AI-upscaled textures in the software renderer | [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58) | Walls near the camera and model skins at 2x in true colour; checked in the cloud (pixel-identical off) and on the owner's PC |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #58](https://github.com/isnotnullable/quake2-modern/pull/58): software renderer: AI-upscaled walls and skins at 2x
 
 ## Plan
 
@@ -850,10 +850,11 @@ re-created after `vid_restart`.
 ## AI-upscaled textures
 
 Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default:
+by default; the software renderer has the first:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
-  skins, sprites.
+  skins, sprites. In the software renderer, with the texture filter (true
+  colour) on: walls near the camera and model skins at 2x (see below).
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
   anything the AI changed, are drawn from the original with the pixel-exact
@@ -1123,7 +1124,16 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #47
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #58
+  Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
+  in true colour, loaded with the map; pixel-identical with the option off.
+  - `3a3f386` isnotnullable (Opus 5.5): Software renderer: AI-upscaled walls and skins at 2x in true colour
+  - `23715f3` isnotnullable (Opus 5.5): Software upscaled: fix animated textures, keep the off path as fast as before
+  - `5ded51b` isnotnullable (Opus 5.5): Software upscaled: load the textures with the map, not on first sight
+  - `219b8fd` isnotnullable (Opus 5.5): Software upscaled: keep the SIMD paths to 1x planes and skins
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #58
+
+- **`8532e6c`** · 2026-12-15 14:26 · isnotnullable (Opus 5.5) · merge of PR #47
   16:9 console background: the sides are now the original's outer band
   mirrored, with no seam (the AI-painted sides stayed streaky after colour
   and grain matching; `--ai-sides` keeps them, matched to the original's
