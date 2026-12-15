@@ -1341,6 +1341,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
+  Known limitations: the 64-bit Windows build has run on real hardware
+  (bridged mods matched native frame for frame); the bridged-mod limits are
+  stated exactly.
+  - `ef55e11` isnotnullable (Opus 5.5): Docs: known limitations for the 64-bit build and bridged mods
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #70
+
 - **`c5e22b8`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #69
   Documentation pass: the README is a short overview (what it is, highlights,
   how to get and play it), the specifics move to a new detailed guide,
