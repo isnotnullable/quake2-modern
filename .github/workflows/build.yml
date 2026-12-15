@@ -1,7 +1,8 @@
 # Builds Quake 2 for Windows on every pull request and every push to main,
 # and for macOS on pushes to main (and on demand). The zips under each run's
 # Artifacts are ready to drop next to a baseq2 folder that holds the game's
-# pak files (not included).
+# pak files (not included).  The Discord tests (tools/discord-mock) run on
+# every pull request and push too.
 name: build
 
 on:
@@ -76,6 +77,17 @@ jobs:
         with:
           name: quake2-windows-x86-mingw
           path: build/release/
+
+  discord-tests:
+    name: Discord tests (mock Discord, Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+
+      # client/discord_rpc.c unit tests, then client/cl_discord.c and
+      # sdl/discord_ipc.c against tools/discord-mock/mock_discord.py
+      - name: Run
+        run: CC="cc -fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=0 tools/discord-mock/run.sh
 
   macos:
     name: macOS (universal, untested)

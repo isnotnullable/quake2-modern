@@ -16,6 +16,9 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
   unchanged movement physics, and one vsync setting for both renderers
 * Classic, HD remaster or AI-upscaled cinematics
 * Optional AI-upscaled textures (OpenGL and Vulkan), off by default
+* Optional Discord Rich Presence, Join and Ask to Join, off by default,
+  without any Discord SDK (not yet checked against the real Discord app;
+  tests in [tools/discord-mock](tools/discord-mock))
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * A benchmark kit ([tools/benchmark](tools/benchmark)) that times every

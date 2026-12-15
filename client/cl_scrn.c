@@ -1652,6 +1652,8 @@ void SCR_UpdateScreen (void)
 
 			SCR_DrawFPS ();
 
+			CL_Discord_Draw ();
+
 			SCR_DrawConsole ();
 
 			M_Draw ();

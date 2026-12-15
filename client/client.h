@@ -501,6 +501,14 @@ float CL_KeyState (kbutton_t *key);
 char *Key_KeynumToString (int keynum);
 
 //
+// cl_discord.c (Discord Rich Presence and Join; Modern only, off by default)
+//
+void CL_Discord_Init (void);
+void CL_Discord_Frame (void);
+void CL_Discord_Draw (void);
+void CL_Discord_Shutdown (void);
+
+//
 // cl_demo.c
 //
 void CL_WriteDemoMessage (void);

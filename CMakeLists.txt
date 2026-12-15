@@ -121,13 +121,14 @@ add_executable(quake2 WIN32
   client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
   client/console.c client/keys.c client/menu.c client/qmenu.c
   client/snd_dma.c client/snd_mem.c client/snd_mix.c client/x86.c
-  client/vid_menu.c
+  client/vid_menu.c client/cl_discord.c client/discord_rpc.c
   qcommon/cmd.c qcommon/cmodel.c qcommon/common.c qcommon/crc.c
   qcommon/cvar.c qcommon/files.c qcommon/md4.c qcommon/net_chan.c
   qcommon/pmove.c
   server/sv_ccmds.c server/sv_ents.c server/sv_game.c server/sv_init.c
   server/sv_main.c server/sv_send.c server/sv_user.c server/sv_world.c
   sdl/sys_sdl.c sdl/vid_sdl.c sdl/in_sdl.c sdl/snd_sdl.c sdl/cd_null.c
+  sdl/discord_ipc.c
   ${PLATFORM_SH} ${PLATFORM_NET}
   game/m_flash.c ${SHARED})
 if(WIN32)
