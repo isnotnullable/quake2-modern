@@ -31,10 +31,11 @@ README.md, this file and every other .md file for stale text.
 14. [Sound](#sound)
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [Settings menus](#settings-menus)
-17. [New and changed cvars](#new-and-changed-cvars)
-18. [Known limitations](#known-limitations)
-19. [History](#history)
-20. [Changelog](#changelog)
+17. [Modern game](#modern-game)
+18. [New and changed cvars](#new-and-changed-cvars)
+19. [Known limitations](#known-limitations)
+20. [History](#history)
+21. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -95,15 +96,16 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus). Next: first-run setup asks the Pure Q2 / Modern question |
+| Full settings menus, Modern game, objective compass | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: per-player rail colours, then first-run setup asks the Pure Q2 / Modern question |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): full
-  settings menus with the Pure Q2 / Modern preset (see
-  [Settings menus](#settings-menus)).
+  settings menus with the Pure Q2 / Modern preset, the Modern game and its
+  objective compass (see [Settings menus](#settings-menus) and
+  [Modern game](#modern-game)).
 
 ## Plan
 
@@ -202,8 +204,8 @@ All rendering work comes first, then the other features.
        change takes effect when a game is next started or loaded (the
        `game` cvar is latched; a level change inside a game keeps the game
        code). In multiplayer the server's choice applies, as with any mod.
-       The menu row is there now and appears once a `modern/` game folder
-       with its game library exists.
+       Built as `game_modern` into `modern/` (see [Modern game](#modern-game));
+       the menu row appears once that folder holds its game library.
      - Save games belong to their game directory, so a Pure save loads in
        Pure and a Modern save in Modern.
      - Client-only visual and comfort options stay cvars that work with
@@ -214,7 +216,8 @@ All rendering work comes first, then the other features.
    - Subtitles: transcribe what is said, nothing more. **Modern only.**
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
-     available in deathmatch. Lives in the Modern game DLL.
+     available in deathmatch. Lives in the Modern game DLL. Points at the
+     nearest exit to a level not yet visited (see [Modern game](#modern-game)).
 9. **macOS build**, tested in CI only.
 
 ### Backlog (not soon)
@@ -263,7 +266,7 @@ tree but are not maintained.
 
 Everything lands in `build/release/`, laid out like an install. Copy the files
 next to the `baseq2` folder of your own copy of the game (the game library goes
-into `baseq2/`). On Windows, `SDL3.dll` is copied next to `quake2.exe`.
+into `baseq2/`, the Modern game's into `modern/`). On Windows, `SDL3.dll` is copied next to `quake2.exe`.
 
 Notes:
 
@@ -897,7 +900,7 @@ the cursor.
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
 | Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections; OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
-| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, objective compass (only when the Modern game is installed) |
 
 Every page except Video applies a change at once. The Video page applies
 everything when you leave it with Esc ("cancel" drops the changes, "undo
@@ -922,14 +925,43 @@ frame rate, menu size, Hor+) are not part of it.
 | `r_upscaled_pics` | 0 | 1 (AI menu and HUD art, where made) |
 | `cin_mode` | 0 (classic) | 1 (HD remaster; classic where it isn't installed) |
 | `r_reflect` | 0 | left as it is (it costs speed) |
+| `cl_compass` | 0 | left as it is (off unless chosen) |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
-The Modern game code is a game folder named `modern` next to `baseq2`; it
-doesn't exist yet (see [Pure and Modern game DLLs](#planned-in-this-order)).
+The Modern game code is a game folder named `modern` next to `baseq2` (see
+[Modern game](#modern-game)).
 The preset never switches away from a third-party mod. A change of game code
 applies when a game is next started or loaded. `preset pure` and
 `preset modern` do the same from the console. Gameplay extras that the plan
 marks **Modern only** join this table as they are built.
+
+## Modern game
+
+Gameplay extras never go into id's game code: they live in a second game
+library, the **Modern** game, in its own game folder `modern/` next to
+`baseq2/`, loaded through the `game` cvar like a mod (Options > game code,
+or the Modern preset). Its saves go to `modern/save/`.
+
+* It is id's 3.21 game code (`game/`) compiled a second time with
+  `Q2_MODERN` defined, plus `game_modern/`. `game/` calls the extras from
+  three places, each inside `#ifdef Q2_MODERN` (`InitGame`,
+  `SpawnEntities`, `G_SetStats`), and the Modern-only fields of
+  `game_locals_t` are inside one too. The Pure game (`baseq2/`) compiles
+  to the same machine code as before: checked object file by object file.
+* With every extra off it plays like Pure. It sets the server cvar
+  `modern 1`, so a server browser can tell it apart.
+
+### Objective compass (`cl_compass 1`)
+
+Off by default; single player and co-op only, never in deathmatch. Quake 2's
+objectives are help-computer text with no position on the map, so the
+compass points at the nearest exit that leads to a level this game hasn't
+been to yet: a line at the top of the HUD ("exit: ahead, left", "exit:
+behind", "exit: here"). An exit is every trigger that fires a
+`target_changelevel` (or the changelevel's own spot when a button or relay
+fires it). Levels visited are kept for the whole game and in its saves; when
+every exit leads somewhere already visited the line goes away. It is a
+per-player setting (in userinfo), so each co-op player chooses.
 
 ## New and changed cvars
 
@@ -954,6 +986,7 @@ All are saved to `config.cfg` unless noted.
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
+| `cl_compass` | 0 | Modern game: objective compass (userinfo) |
 | `cin_hdpath` | "" | folder of the remaster's `.ogv` files (overrides the Steam search) |
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
@@ -1064,9 +1097,12 @@ they were re-authored in UTC with the same content.)
   menu is one page for all three renderers with vsync, frame rate limit,
   water reflections and the three software texture looks; id's 3Dfx and
   PowerVR entries are gone. `preset pure|modern` in the console. Fixes a
-  stale pointer when a latched cvar (`game`) was set twice.
+  stale pointer when a latched cvar (`game`) was set twice. The Modern game
+  (`modern/`, id's game code plus extras under `Q2_MODERN`) with the
+  objective compass, pointing at the nearest exit to an unvisited level.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
+  - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
+  - `pending` isnotnullable (Opus 5.5): Modern game library and the objective compass
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

@@ -1480,6 +1480,7 @@ static menuframework_s	s_ui_menu;
 static menulist_s		s_ui_scale_box;
 static menulist_s		s_ui_horplus_box;
 static menulist_s		s_ui_fps_box;
+static menulist_s		s_ui_compass_box;
 
 static void UIScaleFunc( void *unused )
 {
@@ -1495,6 +1496,11 @@ static void HorPlusFunc( void *unused )
 static void ShowFPSFunc( void *unused )
 {
 	Cvar_SetValue( "scr_showfps", s_ui_fps_box.curvalue );
+}
+
+static void CompassFunc( void *unused )
+{
+	Cvar_SetValue( "cl_compass", s_ui_compass_box.curvalue );
 }
 
 static void Interface_MenuInit( void )
@@ -1520,6 +1526,15 @@ static void Interface_MenuInit( void )
 	Menu_AddItem( &s_ui_menu, &s_ui_scale_box );
 	Menu_AddItem( &s_ui_menu, &s_ui_horplus_box );
 	Menu_AddItem( &s_ui_menu, &s_ui_fps_box );
+
+	// the Modern game draws it; offered once that game is installed
+	if ( CL_ModernGameInstalled() )
+	{
+		M_InitSpin( &s_ui_compass_box, "objective compass", 30, offon_names, CompassFunc,
+			"Modern game: points to the next unvisited exit" );
+		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
+	}
 }
 
 static void Interface_MenuDraw( void )
@@ -1674,7 +1689,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
 	y += 10;
 	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
-		"menu and HUD size, widescreen view, fps counter" );
+		"menu and HUD size, widescreen view, fps counter, compass" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
 

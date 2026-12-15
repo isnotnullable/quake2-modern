@@ -219,9 +219,30 @@ else()
   target_link_libraries(game m)
 endif()
 
+# The Modern game: id's game code again plus the Modern-only extras, built
+# with Q2_MODERN into its own game folder (modern/), loaded like a mod. The
+# Pure game above stays id's code exactly.
+file(GLOB GAME_MODERN_SRC game_modern/*.c)
+add_library(game_modern MODULE ${GAME_SRC} ${GAME_MODERN_SRC})
+target_compile_definitions(game_modern PRIVATE Q2_MODERN)
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set_target_properties(game_modern PROPERTIES OUTPUT_NAME gamex86)
+else()
+  set_target_properties(game_modern PROPERTIES OUTPUT_NAME game)
+endif()
+foreach(cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+  set_target_properties(game_modern PROPERTIES LIBRARY_OUTPUT_DIRECTORY${cfg} ${Q2_OUT}/modern)
+endforeach()
+if(WIN32)
+  target_sources(game_modern PRIVATE game/game.def)
+  target_link_libraries(game_modern winmm ${DLL_LINK})
+else()
+  target_link_libraries(game_modern m)
+endif()
+
 if(APPLE)
   # SDL_LoadObject looks for ref_*.dylib / game.dylib
-  set_target_properties(ref_soft ref_gl ref_vk game PROPERTIES SUFFIX ".dylib")
+  set_target_properties(ref_soft ref_gl ref_vk game game_modern PROPERTIES SUFFIX ".dylib")
 endif()
 
 # ---------------------------------------------- SDL3 next to the executable

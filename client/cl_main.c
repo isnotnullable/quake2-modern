@@ -1503,6 +1503,8 @@ void CL_InitLocal (void)
 	Cmd_AddCommand ("userinfo", CL_Userinfo_f);
 	Cmd_AddCommand ("snd_restart", CL_Snd_Restart_f);
 	CL_Preset_Init ();
+	// Modern game only: the objective compass (read by game_modern from userinfo)
+	Cvar_Get ("cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE);
 
 	Cmd_AddCommand ("changing", CL_Changing_f);
 	Cmd_AddCommand ("disconnect", CL_Disconnect_f);
