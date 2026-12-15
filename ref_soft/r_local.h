@@ -69,6 +69,11 @@ typedef struct image_s
 	int             registration_sequence;  // 0 = free
 	byte		*pixels[4];				// mip levels
 	unsigned	*pixels32;				// true-colour copy of mip 0 (model skins, sw_texfilter 1)
+	unsigned	*up32;					// r_upscaled: AI-upscaled copy at 2x mip 0, 0xAARRGGBB
+	int			uptried;				// looked for it already (it may not exist)
+	int			upshift;				// up32 is (width << upshift) wide: 1, or 2 for skins
+	unsigned	*uppic;					// r_upscaled_pics: a pic's AI-upscaled copy, 0xAARRGGBB
+	int			uppicw, uppich, uppictried;
 } image_t;
 
 
@@ -381,6 +386,7 @@ typedef struct surfcache_s
 	float                           mipscale;
 	image_t							*image;
 	int								tcoffset;		// 32-bit plane offset in data, 0 = none
+	int								tcshift;		// 32-bit plane is (width << tcshift) wide: 1 = upscaled
 	int								batch;			// referenced by pending span jobs of this batch
 	byte                            data[4];        // width*height elements
 } surfcache_t;
@@ -523,6 +529,7 @@ typedef struct
 	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
 	int			vmin, vmax;			// rows the spans cover (queued jobs)
 	qboolean	noz, zonly;			// queued sky: texture and depth as two jobs
+	int			tcshift;			// SPAN_TC: the 32-bit plane has 1 << tcshift texels per 8-bit one
 } spanparams_t;
 extern unsigned *r_turb_pbase32;
 extern qboolean r_turb_reflect;	// that water is on the reflection plane (r_mirror.c)
@@ -555,6 +562,7 @@ extern int		r_aliastint[3];
 extern int		r_alias_tcalpha;	// true-colour translucent model alpha, 0-256
 		// true-colour model light hue, 256 = white
 extern int		r_tc_cachemode;
+extern int		r_tc_upmode;		// r_upscaled latched: nearby surface caches get a 2x plane
 extern qboolean	r_tc_frame;
 void R_TC_DrawSurface (struct surfcache_s *cache);
 void R_TC_ViewDone (void);
@@ -564,8 +572,16 @@ extern qboolean	r_tc_present;
 extern unsigned	tc_tag;
 extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
-extern byte		tc_fullbright[256];
+extern byte		tc_fullbright[256+4];
 unsigned *R_TC_SkinPixels (struct image_s *image);
+unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
+void R_TC_PreloadUpscaled (void);	// end of registration: load them all now
+extern unsigned	*r_aliasskinup;		// r_aliasskin32's upscaled copy, or NULL
+extern int		r_aliasskinupshift;	// its scale: 1 << shift texels per skin texel
+extern cvar_t	*r_upscaled;
+#define TC_UP_MAXBYTES	(1 << 20)	// biggest upscaled surface cache plane
+extern int		tc2d_x0, tc2d_y0, tc2d_x1, tc2d_y1;	// the frame's upscaled 2D pixels (r_upscaled_pics)
+qboolean R_TC_Begin2D (void);
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
 // the colour currently shown at a pixel (true colour if valid, else palette)
@@ -689,6 +705,35 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32);
 extern struct surfcache_s *sc_base;
 void R_InitCaches (void);
 extern cvar_t *sw_texfilter;
+
+/* r_simd.c: SIMD versions of the hottest loops, the same pixels as the C */
+typedef void (*tc_bilerp_fn_t) (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
+	fixed16_t s, fixed16_t t, fixed16_t sstep, fixed16_t tstep, int n,
+	byte *pdest, byte *pindex8, unsigned *pdest32, unsigned tag);
+extern cvar_t	*sw_simd;
+extern int		r_simd_level, r_simd_cpu;
+extern tc_bilerp_fn_t	tc_bilerp_run;
+typedef void (*tc_compose_fn_t) (unsigned *d, const byte *s8, const byte *i8, const unsigned *tc, int w,
+	unsigned tag, const unsigned *gr, const unsigned *gg, const unsigned *gb, const unsigned *pal8);
+typedef void (*tc_pal_fn_t) (unsigned *d, const byte *s8, int w, const unsigned *pal);
+extern tc_compose_fn_t	tc_compose_row;
+typedef void (*tc_fillrow_fn_t) (unsigned *dest, const byte *srow, int smax, int sx, int w, int bshift,
+	const int *rowr, const int *rowg, const int *rowb);
+extern tc_fillrow_fn_t	tc_fill_row;
+typedef struct
+{
+	const byte		*colormap, *skin8;
+	const unsigned	*skin32;
+	int				skinwidth, skinlast;
+	int				zistepx, lstepx, ststepxwhole, sstepxfrac, tstepxfrac;
+	int				tint[3];
+	byte			*viewbuffer;
+} tc_aliasrun_t;
+typedef void (*tc_aliasrun_fn_t) (const tc_aliasrun_t *a, int count, byte *pdest, short *pz,
+	const byte *ptex, int sfrac, int tfrac, int light, int zi);
+extern tc_aliasrun_fn_t	tc_alias_run;
+extern tc_pal_fn_t		tc_pal_row;
+void R_SimdInit (void);
 void D_DrawZSpans (espan_t *pspans);
 void Turbulent8 (espan_t *pspan);
 void NonTurbulent8 (espan_t *pspan);	//PGM

@@ -265,7 +265,7 @@ void R_AliasPreparePoints (void)
 
 	// put work vertexes on stack, cache aligned
 	pfinalverts = (finalvert_t *)
-			(((long)&finalverts[0] + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
+			(((size_t)&finalverts[0] + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
 
 	aliasbatchedtransformdata.num_points = s_pmdl->num_xyz;
 	aliasbatchedtransformdata.last_verts = r_lastframe->verts;
@@ -867,6 +867,9 @@ static qboolean R_AliasSetupSkin (void)
 
 	r_affinetridesc.pskin = pskindesc->pixels[0];
 	r_aliasskin32 = r_tc_frame ? R_TC_SkinPixels (pskindesc) : NULL;
+	// r_upscaled: the AI-upscaled skin at 2x (opaque true-colour spans)
+	r_aliasskinup = (r_aliasskin32 && r_tc_upmode) ? R_TC_UpscaledPixels (pskindesc) : NULL;
+	r_aliasskinupshift = r_aliasskinup ? pskindesc->upshift : 0;
 	r_affinetridesc.skinwidth = pskindesc->width;
 	r_affinetridesc.skinheight = pskindesc->height;
 

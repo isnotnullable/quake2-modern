@@ -11,7 +11,9 @@ This is the project's one living document: the scope rule, what's done, in
 progress and planned, every change on `main` by topic, and a per-commit
 changelog. Every pull request updates it in the same change, and checks
 README.md, this file and every other .md file for stale text.
-[README.md](README.md) covers what this is, game data and the licence.
+[README.md](README.md) is the short overview (what this is, how to get it, the
+licence), and [docs/DETAILS.md](docs/DETAILS.md) the detailed guide to building,
+every feature's settings and the tools; both link here for the full story.
 
 ## Contents
 
@@ -20,7 +22,7 @@ README.md, this file and every other .md file for stale text.
 3. [Plan](#plan): [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
 4. [Building](#building)
 5. [Base version: 3.21](#base-version-321)
-6. [Platforms and 64-bit](#platforms-and-64-bit)
+6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
 8. [High-resolution UI](#high-resolution-ui)
 9. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
@@ -32,8 +34,9 @@ README.md, this file and every other .md file for stale text.
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [New and changed cvars](#new-and-changed-cvars)
 17. [Known limitations](#known-limitations)
-18. [History](#history)
-19. [Changelog](#changelog)
+18. [Project activity](#project-activity)
+19. [History](#history)
+20. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -76,7 +79,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -84,29 +87,29 @@ Ground rules for everything below:
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in [docs/DETAILS.md](docs/DETAILS.md#water-reflections) (first in the README, [PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
+- 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
-| AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus | not started | Next |
-| Discord Rich Presence, Join and Ask to Join | [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48) | Built and tested against a mock of the Discord app (65 checks in CI). Next: the owner registers the Discord application and checks it against the real app with a second account ([step 0](#discord-integration)) |
+| AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Full settings menus, Pure Q2 / Modern preset | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Open |
+| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48). Next: the owner registers the Discord application, then checks presence, Join and Ask to Join with a second account; its id then becomes `cl_discord_appid`'s default |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-| PR | What | Status |
-|---|---|---|
-| [#48](https://github.com/isnotnullable/quake2-modern/pull/48) | Discord integration instead of Steam friends: the plan, and Rich Presence, Join and Ask to Join over Discord's local IPC (no Discord SDK), off by default | Plan approved; built and passing the mock tests; waiting for a check against the real Discord app |
-| [#47](https://github.com/isnotnullable/quake2-modern/pull/47) | 16:9 console background: painted sides matched to the original (colour, seam, grain, stripe) | Waiting for a run on the owner's PC |
-| [#42](https://github.com/isnotnullable/quake2-modern/pull/42) | Render tests: deterministic demo screenshots (`test_shots`) and stress-test demos | Draft |
-| [#39](https://github.com/isnotnullable/quake2-modern/pull/39) | Docs audit against `main` | Its changes went into [PR #45](https://github.com/isnotnullable/quake2-modern/pull/45); can be closed |
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles
+- [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
+- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
+- [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
 
 ## Plan
 
@@ -151,6 +154,54 @@ All rendering work comes first, then the other features.
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
    reference.
+   - The true-colour world span drawer, the largest single cost of a
+     software frame, has SSE2 and AVX2 versions that give the C loop's
+     pixels bit for bit
+     ([PR #53](https://github.com/isnotnullable/quake2-modern/pull/53)).
+     `sw_simd -1` (default) times each version at start-up and uses the
+     fastest, so a CPU with slow AVX2 gathers (Zen 1 and Zen+) or none
+     (Bulldozer) takes whichever is quicker there. In the cloud (Xeon,
+     4 threads, 2560x1440, demo1) AVX2 cut the render time from 17.5 to
+     12.9 ms a frame; SSE2 was no faster than C on that 64-bit build.
+     The frame compose (true colour through the gamma tables) has an
+     AVX2 version too, used with the AVX2 span drawer, and so has the
+     surface-cache fill (each texel's colour times the lightmap) and
+     opaque true-colour model skins
+     ([PR #54](https://github.com/isnotnullable/quake2-modern/pull/54)).
+   - On the 2990WX (Zen+, 32 threads, 2560x1440) the start-up timing
+     picks SSE2 (C 313, SSE2 203, AVX2 238 us: Zen+ gathers are slow).
+     With PRs #52 and #53, software went from 80.5 to 89.3 fps on demo1
+     and from 75.3 to 82.7 on the 32-player stress demo (`sw_simd 0`
+     against the default), up from 73 fps on demo1 before PR #52. The
+     full benchmark of that build
+     ([PR #55](https://github.com/isnotnullable/quake2-modern/pull/55)):
+     software 89.4 fps on demo1 and 83.8 on the stress demo, OpenGL 952
+     and 703, Vulkan 1,041 and 725. OpenGL on this PC lands at about 950
+     or about 1,600 fps on demo1 from one run to the next with the same
+     build and settings (NUMA placement or clocks), so its two results in
+     the table differ by that, not by a change.
+   - Thread wake-ups: the threaded work took 6.4 ms of the 9.3 ms render
+     on the 2990WX, spread over about 12 batches a frame.
+     [PR #56](https://github.com/isnotnullable/quake2-modern/pull/56)
+     tried letting render threads spin between batches instead of
+     sleeping (`sw_threadspin`). On the 2990WX (3 runs each) spinning
+     did not help: 0, 50 and 300 us gave 89.6, 89.8 and 88.4 fps on
+     demo1 and 94.6, 93.1 and 90.5 on the stress demo, so the default is
+     0 (sleep at once). What did help is the rest of that change: the
+     main thread now spins for a batch's end instead of sleeping on a
+     semaphore, and the shared counters sit on cache lines of their own,
+     which took the stress demo from 83.8 to 94.6 fps (demo1 unchanged).
+     A first version, which spun with locked reads on a line shared with
+     the job counter, cost 20%.
+   - SSE4.1 versions of the surface-cache fill and model skins (four
+     pixels a step, plain loads instead of gathers) for CPUs whose timing
+     picks SSE2: Zen 1, Zen+ and Bulldozer
+     ([PR #57](https://github.com/isnotnullable/quake2-modern/pull/57)).
+     On the 2990WX (3 runs each, on a build that still had the slow
+     spinning, so compare within the row): C, SSE2 + SSE4.1 and AVX2 gave
+     64.2, 72.0 and 70.0 fps on demo1 and 67.6, 74.9 and 74.8 on the
+     stress demo. The default picks SSE2 + SSE4.1 there. Next: the main
+     thread's serial work (edge scan) and the frame compose.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -381,7 +432,9 @@ option says.
   - The generative model's own licence and training data are checked too.
   - Off in "Pure Q2", and the classic and current AI videos stay selectable.
 
-- **64-bit Windows build with a 32-bit mod compatibility layer.** Run legacy
+- **64-bit Windows build with a 32-bit mod compatibility layer.** (First
+  version done in PR #65 and checked on the owner's PC; what's left is
+  shipping 64-bit Windows release builds.) Run legacy
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
   API calls are thunked across the 32/64-bit boundary.
@@ -390,6 +443,8 @@ option says.
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
   - Until this lands, the Windows build stays 32-bit so every existing mod works.
+  - First version: [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), merged; see
+    [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
 ## Building
 
@@ -406,7 +461,14 @@ tree but are not maintained.
           -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
     cmake --build build
 
+    # 64-bit Windows from Linux (experimental): runs 32-bit gamex86.dll mods
+    # through bridge32, fetched at the pinned commit (or -DBRIDGE32_DIR=<checkout>)
+    cmake -S . -B build64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
+          -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
+    cmake --build build64
+
     # macOS (brew install sdl3) or Linux with SDL3 installed
+    # (add -DQ2_BRIDGE32=ON to run 32-bit gamex86.dll mods through bridge32)
     cmake -S . -B build && cmake --build build
 
 Everything lands in `build/release/`, laid out like an install. Copy the files
@@ -420,7 +482,8 @@ Notes:
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
-* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
+* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
+  32-bit, and an experimental 64-bit MinGW build with bridge32)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
   The built files are under each run's Artifacts. A newer push cancels the
@@ -478,7 +541,10 @@ tree but are no longer built.
 | `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
-* **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
+* **Windows** release builds stay 32-bit and keep `gamex86.dll`, so existing mods
+  still load. A 64-bit Windows build (MinGW in CI, experimental) loads a 64-bit
+  `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32 (next
+  section).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
   `offsetof` instead of pointer-to-int casts in the save-game field tables and
   the server's entity links, a 32-bit MD4 word, a fixed vertex stride in the
@@ -489,6 +555,88 @@ tree but are no longer built.
   virtual display with both renderers (Mesa), including a map, transparent
   surfaces, a cinematic and sound. macOS builds in CI but has not been run on
   real hardware.
+
+### 32-bit mods in a 64-bit engine (bridge32)
+
+[bridge32](https://github.com/isnotnullable/bridge32) is a separate MIT-licensed
+library that loads a 32-bit x86 Windows DLL into a 64-bit process and runs its
+code (an x86-32 JIT on x86-64 hosts, an interpreter elsewhere), with a built-in
+kernel32 and C runtime. `server/sv_bridge32.c` is the Quake 2 side: it gives
+the guest DLL a 32-bit `game_import_t` and gives the server a normal
+`game_export_t`.
+
+* **When it's used:** 64-bit builds with bridge32 compiled in (on by default
+  for 64-bit Windows, `-DQ2_BRIDGE32=ON` on 64-bit Linux and macOS) load the
+  native `game.dll`/`game.so` first and fall back to `gamex86.dll`;
+  `sv_bridge32 1` uses `gamex86.dll` even when a native game is there.
+* **Edicts:** the game's edicts stay in guest memory in the 32-bit layout. The
+  server works on a host-layout mirror of the part it knows about (entity state,
+  the client's player state, bounds, solidity, links), written to the guest
+  before each game call and read back after it, and read back mid-call for each
+  edict a trace or area search touches, so collision always sees the game's
+  latest values. Pointer fields (client, owner) are translated, and the
+  server's area links stay in the mirror.
+* **Everything else:** cvars handed to the game are guest copies kept in step
+  before each call; `TagMalloc`/`FreeTags` use the guest heap; `trace_t`
+  surfaces point at a guest copy of the map's surfaces; `Pmove` runs in the
+  engine and calls back into the game's own trace; `gi.error` ends the game
+  call and then drops the server as usual; save games go to the same files,
+  through the guest's C runtime, confined to `basedir`.
+* **rand():** a native `gamex86.dll` shares the C runtime's `rand()` state with
+  the engine, which stirs it every server frame, so the bridged game's `rand`
+  and `srand` call the engine's own C runtime too. Without that the two drew
+  different numbers and parted ways within a few frames.
+* **Clip brushes:** id pointed brush sides with no texture (clip brushes) at
+  `map_surfaces[-1]`, so a trace that hit one gave the game whatever memory
+  lay before the array as its surface (here, contents bits that read as
+  surface flags). They now get the empty `nullsurface`, natively too. This was
+  the last difference between native and bridged runs.
+* **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
+  bad configstring index and the like) jumps out of the emulator without
+  unwinding it; bridge32 runs a guest single-threaded, so a mod that starts its
+  own threads isn't supported.
+
+`gamebench <frames> [file [dumpfrom]]` (any build, dedicated server) measures the game
+code: it puts a scripted player in client slot 1 (no network), gives it god
+mode, runs, turns, jumps and fires on a fixed script so monsters wake and
+fight, and times each frame's `ClientThink` + `RunFrame`. After every frame it
+checksums every edict in use, so the same DLL must give the same checksums
+natively and bridged; from frame `dumpfrom` on, the file also gets every
+edict, to find where two runs part ways. A `-` ends a `+` command on the
+command line, so keep dashes out of the file name. For example:
+
+    quake2 +set dedicated 1 +set coop 1 +set sv_bridge32 1 +map base1 +gamebench 1000 bench.txt +quit
+
+(A dedicated server now runs the rest of the command line after `+map`; it used
+to wait for a client that never came. On Windows it also no longer stops with
+"Error getting # of console events" when a script starts it with stdin
+redirected or closed: it just reads no console input then.)
+
+Results, 1,000 scripted frames per map:
+
+* **Same world, frame for frame.** On the owner's Threadripper 2990WX, the
+  installed `gamex86.dll` in the 32-bit build and the same file bridged in the
+  64-bit build give identical checksums every frame on base1, base2 and jail1
+  (base1 used to part ways at frame 118, where the player lands on a clip
+  brush; see "Clip brushes" above). They also match frame for frame in a cloud
+  container between the 64-bit native `game.so` and the 32-bit SSE2
+  `gamex86.dll` bridged. bridge32's JIT and interpreter always
+  agree. An x87 build of the same sources differs for a while (80-bit
+  intermediates), as it would natively.
+* **Speed.** Game code per 100 ms server frame, median of each run (the PC
+  ran each three times; they agree within a few percent):
+
+| map | native 32-bit | bridged (JIT) | ratio |
+|---|---:|---:|---:|
+| base1 | 63 µs | 166 µs | 2.6x |
+| base2 | 88 µs | 244 µs | 2.8x |
+| jail1 | 82 µs | 257 µs | 3.1x |
+| base1, bridge32's interpreter (`BRIDGE32_JIT=0`) | | 666 µs | 10.6x |
+
+  That is 0.2 to 0.3% of a server frame, so single player and small servers
+  don't notice it; a 32-player server with bots would want the native 64-bit
+  `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
+  64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
 
 ## Display
 
@@ -611,7 +759,39 @@ Full-game numbers (timedemo, by build and CPU setup) are in
 
 ### Software renderer performance
 
-![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+![Software renderer fps / 100 by CPU cores and threads, three looks](docs/bench/sw-thread-scaling.svg)
+
+Thread scaling on the Threadripper 2990WX (Zen+, 32 cores / 64 threads, GTX
+1080 Ti), timedemo demo1 at 2560 × 1440, 64-bit build r308 (`main` plus the
+64-bit fixes and `sw_threads` up to 64 from
+[PR #63](https://github.com/isnotnullable/quake2-modern/pull/63); the renderer
+is otherwise unchanged and its default, `sw_threads 0`, still stops at 32
+threads), 2 runs a cell. Each setup is a process affinity mask over whole cores
+(with or without their SMT sibling) and as many render threads as logical
+CPUs, main thread included, unpinned. The scale is fps / 100 like the other
+benchmark charts: 1.00 = 100 fps. Raw numbers:
+[docs/bench/sw-thread-scaling.csv](docs/bench/sw-thread-scaling.csv).
+
+| Setup | 8-bit | true colour | true colour + AI textures | 32-bit build: 8-bit / true colour / AI |
+|---|---|---|---|---|
+| 8c8t | 136.6 | 69.9 | 52.1 | 141.1 / 74.0 / 49.7 |
+| 8c16t | 146.6 | 75.5 | 56.3 | 155.2 / 81.3 / 57.6 |
+| 16c16t | 131.8 | 79.7 | 65.2 | 144.9 / 82.7 / 61.5 |
+| 16c32t | 138.2 | 87.2 | 69.3 | 152.2 / 93.3 / 68.1 |
+| 32c32t | 140.2 | 90.8 | 77.4 | (a 32-bit process can use at most 32 logical CPUs) |
+| 32c64t | 133.2 | 93.2 | 76.0 | |
+
+- The 8-bit renderer peaks at one die with SMT (8c16t); spreading over more
+  dies doesn't help it, as its serial part and the present dominate.
+- True colour keeps scaling to all 32 cores and 64 threads (70 to 93 fps).
+- The AI-upscaled textures cost about a quarter of true colour's speed and
+  scale best: 52 to 77 fps from 8 to 32 cores, flat from 32 to 64 threads.
+- The 64-bit build picks AVX2 (start-up timing: C 280, SSE2 250, AVX2 230 us)
+  where the 32-bit one picks SSE2 + SSE4.1, and is 4 to 10% slower in 8-bit
+  and true colour; it is faster with the AI textures from 16 cores up.
+
+Earlier builds (32-bit, sw_threads auto, filter on and off), from the history
+chart this one replaces ([docs/fps-history.svg](docs/fps-history.svg)):
 
 All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
 
@@ -644,12 +824,32 @@ rebuilds this part from all of them. See
 <!-- bench:begin -->
 ![timedemo fps by machine](docs/bench/fps-by-machine.svg)
 
-| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
-|---|---|---|---|---|---|---|---|---|
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x |
+| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL | Vulkan / OpenGL |
+|---|---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x | 1.09x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x | 1.03x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x | 0.59x |
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
+Each chart below is one benchmark run (one machine, one demo, one build), newest build first. Every renderer, OpenGL included, is drawn on the same fixed scale: fps on each frame divided by 100, so 1.00 = 100 fps and 1.09 = 109 fps, higher is faster. Noise in one renderer's fps doesn't move the others' lines.
+
+**demo1, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 9.52 (952 fps); Vulkan 10.41 (1041 fps); software 0.89 (89 fps).
+
+![demo1, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+
+**stress, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 7.03 (703 fps); Vulkan 7.25 (725 fps); software 0.84 (84 fps).
+
+![stress, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+
+**demo1, build r232 0de4c6d, 2026-12-15 (older build):** OpenGL 16.21 (1621 fps); Vulkan 9.60 (960 fps); software 0.73 (73 fps).
+
+![demo1, build r232 0de4c6d: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
+
+On the 2990WX, OpenGL itself lands at about 950 or about 1,600 fps on demo1
+from one run to the next with the same build and settings: 1,621 in the
+older run, 952 in the newest. Vulkan's own fps is about the same in both
+(960 and 1,041), so the table's Vulkan / OpenGL column (0.59x against
+1.09x) moves with OpenGL's noise; the charts' fixed scale doesn't.
 
 #### By core count (v18)
 
@@ -731,25 +931,34 @@ single-threaded before) and 69 fps with the filter on. On 8 cores it gets about
 
 | cvar | default | meaning |
 |---|---|---|
-| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N |
+| `sw_threads` | 0 | render threads: 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | where the threads run (Windows 10+): 0 auto (every CPU of the fastest class, so Intel E-cores are left out), 1 unpinned, 2 one L3 group (CCX/CCD), 3 one NUMA node, 4 physical cores pinned, 5 all logical CPUs pinned |
 | `sw_maincore` | -1 | the main thread's core (Windows 10+): -1 auto (fastest core, render threads kept off it), -2 not pinned, N = logical CPU N |
+| `sw_threadspin` | 0 | microseconds a render thread keeps spinning for the next batch of work before it sleeps; 0 = sleep at once, fastest on the 2990WX (not saved) |
 
 The chosen layout is printed to the console (`cpu topology:`,
 `software renderer:`, `main thread:`).
 
 What runs in parallel, each thread taking bands of screen rows: world
-surface spans and z, surface cache texel fills, opaque models (replayed per
-triangle in the original order, so the z-buffer sees the same writes),
-true-colour particles (they don't write z, so each band draws its rows of
-every dot in order), and the present. Still serial: edge sorting, triangle
-setup, 8-bit particles, translucent surfaces, the 2D interface (whose scaled
+surface spans and z, the sky, translucent surfaces, surface cache texel
+fills, opaque model triangle setup and drawing (replayed per triangle in
+the original order, so the z-buffer sees the same writes), true-colour
+particles (they don't write z, so each band draws its rows of every dot in
+order), and the present. Still serial: edge sorting, 8-bit particles, the
+2D interface (whose scaled
 blits copy repeated rows instead of redrawing them). The topology comes from GetSystemCpuSetInformation
 (cores, L3 group, NUMA node, efficiency and scheduling class) and the L3 sizes
 from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 -1` times the top-ranked physical cores once (about 0.1 s) and pins the main
 thread (game, client, sound and its share of drawing) to the fastest; on the
 2990WX that gained about 4%.
+
+A frame hands the threads about a dozen batches of work with short serial
+gaps between them. The main thread spins for a batch to finish rather
+than sleeping, and wakes only the render threads that are asleep, each on
+its own semaphore; the counters every thread touches sit on cache lines of
+their own. Render threads can also spin for `sw_threadspin` microseconds
+before sleeping, but on the 2990WX that was no faster, so it is off.
 
 ### Profiler (sw_profile)
 
@@ -939,20 +1148,30 @@ re-created after `vid_restart`.
 
 ## AI-upscaled textures
 
-Two options in the video menu for OpenGL and Vulkan, both off ("original")
-by default:
+Two options in the video menu, both off ("original") by default. OpenGL and
+Vulkan have both; the software renderer has both in true colour
+(`sw_texfilter 1`):
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
-  skins, sprites.
+  skins, sprites. In the software renderer, with the texture filter (true
+  colour) on: walls near the camera at 2x and model skins at 4x (see below).
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
-  anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  anything the AI changed, are drawn from the original itself, smoothly
+  scaled (Lanczos), so letters are never misspelt or smeared and have no
+  pixel stair steps. Small or dim lettering
   is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
-  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
-  1.5 inpainting) around the original, so it isn't stretched; with the option
-  off the original stretched background is kept.
+  (`pics/conback_wide.png`) whose sides continue the original's own edge,
+  mirrored, so it isn't stretched and has no seam; with the option off the
+  original stretched background is kept.
+
+Wall textures and model skins with lettering (signs, exit and level-end
+boards, labelled panels, stencilled crates, doors and train cars, the rocket
+and bomb markings; `text_textures` in `q2texprep.c`, found by looking at every
+wall and skin of the game) get the same treatment as the menu text: the AI
+surface stays, but their letters come from the smoothly scaled original, and
+they get no added grain.
 
 When an option is on, each texture of that kind is replaced by
 `<mod>/upscaled/<original path>.png` if it exists (e.g.
@@ -982,8 +1201,65 @@ coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
 restarts the renderer. Vulkan builds the OpenGL renderer's image code
 (`gl_image.c`) and so gets the same options. The loader
-(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared so the software
-renderer can use the same files; it doesn't yet.
+(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared with the software
+renderer, which uses the same files in true colour (`sw_texfilter 1`): a wall's
+nearest mip gets a surface-cache plane at twice the texel resolution (colour
+from the upscaled texture area-averaged to 2x, light interpolated at the finer
+step, fullbright texels still decided by the 8-bit texel underneath), unless
+that plane would pass 1 MB; farther mips, water, translucent surfaces, sprites
+and skies stay original. Model skins are sampled from a copy at the upscaled
+resolution (4x; a view weapon fills much of the screen) in the opaque
+and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
+and everything with `r_upscaled 0` draw exactly as before. The surface cache
+is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
+it on or off rebuilds the cache, with no renderer restart. An animated texture
+keeps its 2x block between frames; a frame without an upscaled copy fills it
+from its 8-bit texels. The map's walls and skins are loaded and scaled
+when the map loads (about 1.2 s more on base1), not on first sight, which
+had tripled the 99th-percentile frame time. The 2x planes and skins are
+drawn by the C code; the SSE2/AVX2/SSE4.1 paths (PRs #53-#57) still do
+everything else, and with the option off nothing changes. Cost, `timedemo
+demo1` at 2560x1440 on a 4-thread cloud machine (Xvfb, stand-in textures,
+AVX2): about 50 fps off, the same as `main` and the same picture, and about
+30 on; the 2x path has no SIMD version yet. On the owner's 2990WX, before
+the SIMD pass and before loading moved to map load: 75 fps off, 58 on.
+
+Menu and HUD art in the software renderer (`r_upscaled_pics 1`, true colour
+only, [PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)): every
+scaled pic (menu, HUD, the console font and background) is drawn from its
+upscaled file into the true-colour plane. A 4x file shrunk to the screen (the
+8-pixel font at 3x on 1440p) is area-averaged, so no texel row is skipped and
+thin strokes stay whole; a magnified one is bilinear. Both are weighted by
+alpha and blended over what is under them. The 8-bit index stays the plain
+blit's, and composing gives these pixels gamma only, so the HUD gets no damage
+or powerup tint, as in 8-bit. The 16:9 console background
+(`conback_wide.png`) isn't used yet: the software renderer stretches the
+original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
+unchanged (`timedemo demo1` identical to `main`).
+
+### Examples
+
+Screenshots from the owner's PC: OpenGL at 2560x1440, the original
+textures on the left and **world graphics** plus **menu and HUD art** set to
+"AI upscaled" on the right. These are screenshots only; the upscaled
+textures themselves are never committed (they are made from id's game files
+on each player's own machine). Each row is a 640x360 detail at 1:1, and the
+links open the full screenshots.
+
+| Scene | Original · AI upscaled (detail at 1:1) | Full screenshots |
+|---|---|---|
+| base1 window panel | ![glass](docs/ai-texture-examples/glass-detail.jpg) | [original](docs/ai-texture-examples/glass-original.jpg) · [AI](docs/ai-texture-examples/glass-ai.jpg) |
+| Railgun (view weapon skin) | ![railgun](docs/ai-texture-examples/railgun-detail.jpg) | [original](docs/ai-texture-examples/railgun-original.jpg) · [AI](docs/ai-texture-examples/railgun-ai.jpg) |
+| base2 rock and wall | ![water](docs/ai-texture-examples/water-detail.jpg) | [original](docs/ai-texture-examples/water-original.jpg) · [AI](docs/ai-texture-examples/water-ai.jpg) |
+| Rocket launcher (view weapon skin) | ![rocket](docs/ai-texture-examples/rocket-detail.jpg) | [original](docs/ai-texture-examples/rocket-original.jpg) · [AI](docs/ai-texture-examples/rocket-ai.jpg) |
+| Main menu (text from the original, smoothly scaled) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
+
+What to look for: the rock and the weapon skins get crisp cracks, scratches
+and the restored grit instead of blurred texels; the window emblem's edges
+are sharp; the menu lettering keeps the original's letters while the
+metal plates behind them are repainted. (These shots are from before the
+lettering switched from Scale4x to smooth scaling, so their letters still
+show pixel steps.)
 
 ## Sound
 
@@ -1047,10 +1323,12 @@ All are saved to `config.cfg` unless noted.
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
 | `scr_showfps` | 0 | frame rate counter |
+| `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
+| `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
+| `sw_threadspin` | 0 | software: microseconds render threads spin between batches before sleeping; 0 = sleep at once |
 | `sw_profile_auto` | 0 | software: N-second profile when a map starts (not saved) |
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
@@ -1061,8 +1339,8 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
-| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
-| `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls at 2x, model skins at 4x |
+| `r_upscaled_pics` | 0 | 1 = AI-upscaled menu, HUD and console pics (software: with `sw_texfilter 1`) |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
 | `vk_validation` | 0 | Vulkan: Khronos validation layer, needs the Vulkan SDK (not saved) |
@@ -1075,16 +1353,26 @@ All are saved to `config.cfg` unless noted.
 | `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
+| `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
 | `cl_discord_appid` | "" | Discord application id; empty turns the Discord code off |
 | `cl_discord_address` | "" | Discord: public `ip[:port]` to offer for Join when hosting |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
 
 ## Known limitations
 
-* Windows builds are 32-bit only (for mod compatibility).
+* Windows release builds are still 32-bit. The 64-bit Windows build runs on
+  real hardware (the owner's 2990WX ran the software renderer's thread sweep
+  with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
+  for frame, PR #65), but it is built only with MinGW and isn't shipped as a
+  release yet.
+* Bridged 32-bit mods: an engine error raised in the middle of a game call
+  (a bad configstring index and the like; `gi.error` itself is handled) leaves
+  the emulator without unwinding it. Mods that start their own threads aren't
+  supported, because bridge32 runs a guest single-threaded.
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
 * macOS is built in CI but untested on real hardware.
@@ -1093,6 +1381,29 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
   approves, or through its proprietary SDK); invites are sent from
   Discord's own app. On macOS, Join works only while the game is running.
   Not yet checked against the real Discord app.
+
+## Project activity
+
+![Commits per hour on main, UTC](docs/commits-per-hour.svg)
+
+A one-off, single-day view: the first full day of work on `main`, from the
+start of the repository (2026-12-14 17:17 UTC) to the end of the owner's day
+(2026-12-15 05:00 UTC), counted per hour (UTC); hover a bar for its count.
+The shaded stretch is the start of the owner's night, a test of what gets
+done while they're asleep. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv), the shaded period in
+[docs/commit-markers.json](docs/commit-markers.json). It's a fixed snapshot,
+not redrawn with new commits; `python3 scripts/commit_rate.py 2b298d0 --until
+2026-12-15T04:59:59Z` reproduces it (`2b298d0` is `main` at the end of that
+day, so commits from branches merged later don't count).
+
+Over the whole night (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
+`main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
+drawing, surface-cache fill and model skins in the software renderer, model
+triangle setup on every thread, faster thread hand-off between job batches,
+multiplayer demos as timedemos, and benchmark results from the 2990WX with the
+stress demo. The last of them merged at 06:03 UTC, after the chart's day ends;
+nothing more landed until the owner was back.
 
 ## History
 
@@ -1143,6 +1454,27 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #40 | software: translucent water and models on every thread |
 | PR #41 | software: the sky on every thread |
 | PR #43 | benchmark: each frame split into view, present and threaded work |
+| PR #44 | docs: AI-upscaled textures work in Vulkan too |
+| PR #45 | docs: stale pass; first benchmark results |
+| PR #46 | macOS build fix: prototypes for `r_main.c` functions used by `r_mirror.c` |
+| PR #47 | 16:9 console background: sides mirrored from the original's own edge, no seam |
+| PR #50 | benchmark: multiplayer demos run as timedemos |
+| PR #51 | docs: commits-per-hour chart |
+| PR #52 | software: model triangle setup on every thread |
+| PR #53 | software: SSE2 and AVX2 span drawer, AVX2 frame compose |
+| PR #54 | software: AVX2 surface-cache fill and model skins |
+| PR #55 | benchmark: 2990WX results with the stress demo |
+| PR #56 | software: faster thread hand-off between job batches |
+| PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
+| PR #58 | software: AI-upscaled walls and skins at 2x |
+| PR #59 | docs: AI-upscaled texture examples (screenshots) |
+| PR #60 | benchmark charts: clear titles, captions and order |
+| PR #61 | AI menu art: smooth lettering; software: 4x model skins |
+| PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
+| PR #65 | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
+| PR #67 | software: AI menu, HUD and console art in true colour |
+| PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1165,16 +1497,203 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · merge time when merged · isnotnullable (Opus 5.5) · merge of PR #48
+- **`pending`** · merge time · isnotnullable (Opus 5.5) · merge of PR #48
   Discord integration as the GPL-safe stand-in for Steam friends: the plan
   (Discord's Social SDK and Game SDK are proprietary, so the engine speaks
   Discord's local IPC protocol itself), then Rich Presence, Join and Ask to
   Join behind `cl_discord`, off by default, with a mock of the Discord app
-  and 65 checks run in CI. Stale pass: open pull requests listed (#39, #42,
-  #47, #48), PR #46 and PR #45 changelog hashes filled in.
+  and 65 checks run in CI. Not yet checked against the real Discord app.
   - `4484747` isnotnullable (Opus 5.5): Plan: Discord integration instead of Steam friends
-  - `pending` isnotnullable (Opus 5.5): Discord: Rich Presence, Join and Ask to Join over local IPC
+  - `9d72b73` isnotnullable (Opus 5.5): Discord: Rich Presence, Join and Ask to Join over local IPC
+  - `pending` isnotnullable (Opus 5.5): Merge main into the Discord branch; Docs: PR #48 merged
 
+- **`92616b7`** · 2026-12-15 20:12 · isnotnullable (Opus 5.5) · merge of PR #70
+  Known limitations: the 64-bit Windows build has run on real hardware
+  (bridged mods matched native frame for frame); the bridged-mod limits are
+  stated exactly.
+  - `ef55e11` isnotnullable (Opus 5.5): Docs: known limitations for the 64-bit build and bridged mods
+  - `014fb1d` isnotnullable (Opus 5.5): Changelog: PR #70
+
+- **`c5e22b8`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #69
+  Documentation pass: the README is a short overview (what it is, highlights,
+  how to get and play it), the specifics move to a new detailed guide,
+  `docs/DETAILS.md`; stale text fixed (open pull requests, settings menus
+  status, the software renderer's AI menu art in the texture tool's README,
+  changelog hashes for PRs #65 and #67).
+  - `ffdf0e8` isnotnullable (Opus 5.5): Docs: short README, detailed guide in docs/DETAILS.md; stale pass
+
+- **`ebdfa8b`** · 2026-12-15 18:13 · isnotnullable (Opus 5.5) · merge of PR #65
+  32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
+  dedicated servers run the command line after `+map` and start without a
+  console on stdin; clip brushes no longer hand the game a surface read from
+  before `map_surfaces`; experimental 64-bit Windows build in CI.
+  - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
+  - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
+  - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
+  - `63b4979` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
+  - `be29bc0` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
+  - `0f7dd24` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
+  - `e46ae39` isnotnullable (Opus 5.5): Docs: bridge32 matches native on all three maps on the 2990WX
+
+- **`163d445`** · 2026-12-15 17:58 · isnotnullable (Opus 5.5) · merge of PR #67
+  Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
+  in true colour, shrunk files area-averaged so thin font strokes stay whole.
+  - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
+  - `06cbbb1` isnotnullable (Opus 5.5): Docs: software AI menu and HUD art
+  - `db59aaa` isnotnullable (Opus 5.5): Changelog: PR #67 ready to merge
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+  Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
+  true colour, true colour + AI textures) replaces the first chart of the
+  performance section. For it: a 64-bit Windows build works (id's pointer
+  casts to long cut addresses above 4 GB; the profiler builds), and
+  `sw_threads N` goes up to 64 (the default still stops at 32).
+  - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
+  - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
+  - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
+
+- **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+  AI walls and skins with lettering (signs, panels, crates, rocket and bomb
+  markings) take their letters from the smoothly scaled original, no grain.
+  - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
+  - `23e8f0c` isnotnullable (Opus 5.5): Changelog: PR #62
+
+- **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
+  AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;
+  software renderer: model skins at the upscaled files' 4x.
+  - `95798a4` isnotnullable (Opus 5.5): AI menu and HUD art: smooth lettering instead of Scale4x
+  - `3f30c11` isnotnullable (Opus 5.5): Software upscaled: model skins at the files' own 4x
+  - `04ad280` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `ebc2050` isnotnullable (Opus 5.5): Changelog: PR #61
+
+- **`75057ef`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
+  Docs: changelog fixes: a stray duplicate sub-commit line under PR #60
+  removed.
+- **`f53bb7c`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a clean single-day view, cut at the end of the
+  owner's day (2026-12-15 05:00 UTC), before the next day's commits.
+- **`ef0ec9f`** · 2026-12-15 16:45 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a fixed snapshot ending at the last overnight
+  commit (2026-12-15 06:03 UTC), no longer redrawn with new commits; empty
+  hours after it dropped.
+- **`e600674`** · 2026-12-15 16:11 · isnotnullable (Opus 5.5) · merge of PR #60
+  Benchmark charts that can't be misread: the per-frame charts draw every
+  renderer, OpenGL included, on one fixed scale (fps / 100, so 1.09 = 109
+  fps), so noise in OpenGL's fps no longer moves the other lines. Each
+  title names its demo, build and date; a caption above each chart gives
+  the numbers; newest build first; the table gains a Vulkan / OpenGL
+  column, with a note on OpenGL's run-to-run spread on the 2990WX.
+  - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
+  - `b2e54db` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
+
+- **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
+  Docs: AI-upscaled texture examples, five original-against-AI screenshot
+  pairs with 1:1 details (screenshots only, no textures).
+  - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)
+  - `68c58b8` isnotnullable (Opus 5.5): Changelog: PR #59
+
+- **`66d2261`** · 2026-12-15 14:36 · isnotnullable (Opus 5.5) · merge of PR #58
+  Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
+  in true colour, loaded with the map; pixel-identical with the option off.
+  - `3a3f386` isnotnullable (Opus 5.5): Software renderer: AI-upscaled walls and skins at 2x in true colour
+  - `23715f3` isnotnullable (Opus 5.5): Software upscaled: fix animated textures, keep the off path as fast as before
+  - `5ded51b` isnotnullable (Opus 5.5): Software upscaled: load the textures with the map, not on first sight
+  - `219b8fd` isnotnullable (Opus 5.5): Software upscaled: keep the SIMD paths to 1x planes and skins
+  - `b1bbe18` isnotnullable (Opus 5.5): Changelog: PR #58
+
+- **`8532e6c`** · 2026-12-15 14:26 · isnotnullable (Opus 5.5) · merge of PR #47
+  16:9 console background: the sides are now the original's outer band
+  mirrored, with no seam (the AI-painted sides stayed streaky after colour
+  and grain matching; `--ai-sides` keeps them, matched to the original's
+  colour, seam brightness and grain, without the stripe in their outer rows).
+  - `e2f652a` isnotnullable (Opus 5.5): 16:9 console: match the painted sides to the original
+  - `547c7c6` isnotnullable (Opus 5.5): Changelog: PR #47
+  - `4005454` isnotnullable (Opus 5.5): 16:9 console: gentler colour match (block stats, gain 0.67–1.5)
+  - `852b167` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
+  - `6156d33` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
+  - `9b48727` isnotnullable (Opus 5.5): 16:9 console: reflect over the outer 3 columns too (no line at the axis)
+  - `7f5a901` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `3e2d2e4` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7 (PRs #52-#57)
+
+- **`eb69348`** · 2026-12-15 14:24 · isnotnullable (Opus 5.5)
+  Docs: the activity chart shades the night of Dec 15 (03:04 to 13:55 UTC)
+  as "Owner asleep", with a note on what landed overnight; the chart now
+  extends to the end of a shaded period.
+
+- **`85a461a`** · 2026-12-15 06:03 · isnotnullable (Opus 5.5) · merge of PR #57
+  Software renderer: SSE4.1 surface-cache fill and model skins, used
+  where the start-up timing picks SSE2 (Zen 1, Zen+, Bulldozer); the same
+  pixels as C. About 11% on the 2990WX.
+  - `10409a3` isnotnullable (Opus 5.5): ref_soft: SSE4.1 surface-cache fill and model skins
+  - `63c2d79` isnotnullable (Opus 5.5): ref_soft: console names the SSE4.1 level
+  - `86bb6aa` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
+  - `15393ce` isnotnullable (Opus 5.5): Docs: PR #57 merged
+
+- **`0d9dd1d`** · 2026-12-15 06:01 · isnotnullable (Opus 5.5) · merge of PR #56
+  Software render threads' batch hand-off: the main thread spins for a
+  batch to finish, wakes only sleeping threads, each on its own semaphore,
+  and the shared counters have cache lines of their own. Stress demo 83.8
+  to 94.6 fps on the 2990WX. Worker spinning (`sw_threadspin`) is there
+  but off: no faster on that PC. Pixels unchanged. The benchmark JSON
+  records sw_simd, sw_threadspin and sw_threadaffinity.
+  - `c27ae5d` isnotnullable (Opus 5.5): ref_soft: render threads spin between job batches (sw_threadspin)
+  - `abe92f2` isnotnullable (Opus 5.5): Docs: sw_threadspin; PR #55 merged
+  - `03757ce` isnotnullable (Opus 5.5): ref_soft: spin on plain loads, counters on their own cache lines
+  - `51891d1` isnotnullable (Opus 5.5): ref_soft: sw_threadspin off by default; 2990WX results
+
+- **`f0a808f`** · 2026-12-15 05:24 · isnotnullable (Opus 5.5) · merge of PR #55
+  2990WX benchmark results for build 5418ac2, with the 32-player stress
+  demo: software 89.4 fps (demo1) and 83.8 (stress). OpenGL's run-to-run
+  variance on that PC noted. The fps chart's rows lead with demo and build.
+  - `3f6c1f0` isnotnullable (Opus 5.5): Benchmark: 2990WX results with the stress demo (build 5418ac2)
+  - `966c375` isnotnullable (Opus 5.5): Docs: PR #55 merged
+
+- **`2b298d0`** · 2026-12-15 04:23 · isnotnullable (Opus 5.5) · merge of PR #54
+  Software renderer SIMD pass, part 2: the true-colour surface-cache fill
+  and opaque model skins in AVX2, bit-identical to C. First 2990WX timings
+  of the SIMD pass in the plan.
+  - `13506e3` isnotnullable (Opus 5.5): ref_soft: AVX2 surface-cache fill
+  - `cc28233` isnotnullable (Opus 5.5): Docs: PR #54 in the changelog
+  - `455443a` isnotnullable (Opus 5.5): ref_soft: AVX2 model skins
+  - `e349d68` isnotnullable (Opus 5.5): Docs: PR #54 merged; first 2990WX SIMD timings
+
+- **`5418ac2`** · 2026-12-15 04:03 · isnotnullable (Opus 5.5) · merge of PR #53
+  Software renderer SIMD pass, first part: the true-colour world span
+  drawer in SSE2 and AVX2 and the frame compose in AVX2, bit-identical to
+  C; `sw_simd` picks the fastest at start-up by timing each (or forces C,
+  SSE2 or AVX2).
+  - `fbcda4a` isnotnullable (Opus 5.5): ref_soft: SSE2 and AVX2 true-colour span drawer (sw_simd)
+  - `a091829` isnotnullable (Opus 5.5): Docs: PR #53 in the changelog
+  - `6ab3de7` isnotnullable (Opus 5.5): ref_soft: AVX2 frame compose
+  - `a9dcab5` isnotnullable (Opus 5.5): Docs: PR #53 merged
+
+- **`c2d68a4`** · 2026-12-15 03:37 · isnotnullable (Opus 5.5) · merge of PR #52
+  Software renderer: every model triangle's setup (edge table, gradients,
+  left-edge walk) runs on all render threads instead of the main thread,
+  about 30% of the main thread's own work on the 32-player stress demo;
+  pixel-identical output. Benchmark: `bench_shots` saves screenshots at
+  chosen timedemo frames for image checks between builds.
+  - `01da73c` isnotnullable (Opus 5.5): ref_soft: set up model triangles on every thread
+  - `36b18df` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
+  - `3ba1762` isnotnullable (Opus 5.5): Merge branch 'main' into soft-alias-setup-mt
+  - `ea00d81` isnotnullable (Opus 5.5): Docs: PR #50 hash
+  - `2f37d43` isnotnullable (Opus 5.5): Docs: PR #52 merged
+
+- **`e828e04`** · 2026-12-15 03:21 · isnotnullable (Opus 5.5) · merge of PR #50
+  Multiplayer demos, like the 32-player stress demo, play as timedemos:
+  the client's anti-cheat check no longer resets `timedemo` to 0 during
+  demo playback, so the benchmark gets a result for them.
+  - `6725fd2` isnotnullable (Opus 5.5): Benchmark: multiplayer demos run as timedemos
+  - `4a2d973` isnotnullable (Opus 5.5): Docs: PR #50 in the changelog
+  - `fd3d9e3` isnotnullable (Opus 5.5): Merge main into bench-mp-demos; Docs: PR #50 merged
+
+- **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
+  Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
+  CSV in `docs/`), with shaded periods from `docs/commit-markers.json`;
+  redrawn with each changelog update.
+  - `5fe248a` isnotnullable (Opus 5.5): Docs: commits-per-hour chart
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
@@ -1191,7 +1710,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `abfe760` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Merge main into docs-stale-pass; Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds

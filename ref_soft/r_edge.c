@@ -640,7 +640,7 @@ void R_ScanEdges (void)
 	surf_t	*s;
 
 	basespan_p = (espan_t *)
-			((long)(basespans + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
+			((size_t)(basespans + CACHE_SIZE - 1) & ~(CACHE_SIZE - 1));
 	max_span_p = &basespan_p[MAXSPANS - r_refdef.vrect.width];
 
 	span_p = basespan_p;
@@ -1147,7 +1147,10 @@ void D_SolidSurf (surf_t *s)
 		p.cache = pcurrentcache;
 		p.spans = s->spans;
 		if (r_tc_frame && pcurrentcache->tcoffset)
+		{
 			p.mode = SPAN_TC;
+			p.tcshift = pcurrentcache->tcshift;
+		}
 		else if (sw_texfilter->value == 2)
 			p.mode = SPAN_DITHER;
 		else

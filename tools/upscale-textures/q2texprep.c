@@ -14,9 +14,11 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       conback in the middle of a 1024x576 (16:9) canvas and writes the mask
       of the two side strips for an AI inpainting model to fill.
 
-  q2texprep wide-finish <filled.png> <conback.png> <out.png>
-      Scales the filled canvas to 16:9 at the conback's height and puts the
-      full-resolution conback back in the middle, blended at the seams.
+  q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]
+      Puts the full-resolution conback in the middle of a 16:9 image at its
+      height and fills the sides with its own outer band, mirrored.  With
+      --ai-sides, keeps the filled canvas's painted sides instead, matched
+      to the original and blended at the seams.
 
   q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]
       Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,
@@ -366,8 +368,8 @@ upscaling alone misspells or smears their text (the quit screen's credits
 came out "Quako", "Doslgn"), breaks the HUD digits and the console font,
 and invents detail on a few icons; checked one by one at 4x on the owner's
 PC.  These still get the AI background, but every high-contrast pixel of
-the original (text, digits, outlines) is drawn with the text-safe Scale4x
-instead (see HybridPic).  A trailing '*' matches any ending.
+the original (text, digits, outlines) is drawn from the original itself,
+smoothly scaled (Smooth4x), instead (see HybridPic).  A trailing '*' matches any ending.
 */
 static const char *text_pics[] =
 {
@@ -406,6 +408,45 @@ static int TextPic (const char *name)
 	return 0;
 }
 /*
+Wall textures and model skins with lettering or numbers: signs, exit and
+level-end boards, alarm, grate and computer panels with labels, stencilled
+crates, doors and train cars, the number tiles, and the rocket and bomb
+markings.  Found by looking at every wall and skin of the game.  Like
+text_pics they keep the AI's surface, but their text and other
+high-contrast pixels come from the smoothly scaled original, and they get
+no grain, which would speckle the letters.  '*' matches any run of
+characters (directories too).  Names have no extension.
+*/
+static const char *text_textures[] =
+{
+	// signs and exits
+	"textures/*/exit1", "textures/e1u1/kcsign4", "textures/e1u1/basemap",
+	"textures/e1u1/endsign*", "textures/e1u2/endsign1_*",
+	"textures/e1u3/jsign*", "textures/e1u3/exitsin*", "textures/e1u3/sign3_*", "textures/e1u3/location",
+	"textures/e2u2/sign1_*", "textures/e3u3/labsign*", "textures/e3u2/lsign1_*", "textures/e3u3/sign1",
+	"textures/e3u3/sign2", "textures/test/num_*",
+	// panels with labels
+	"textures/*/alarm?", "textures/*/+?cgrate1_*", "textures/*/+?cgrate2_*", "textures/*/+?cgrate3_*",
+	"textures/*/comp3_*", "textures/*/comp5_*", "textures/*/+?comp10_*", "textures/*/rcomp1_4",
+	"textures/*/mont1_*", "textures/*/mont3_*",
+	// stencilled boxes, doors, cars
+	"textures/*/box1_5", "textures/*/box3_*", "textures/*/box4_2", "textures/*/wbox3_*",
+	"textures/*/crate1_*", "textures/*/crate2_*",
+	"textures/*/jaildr2_*", "textures/*/mindr1_1", "textures/*/hvy_dr3_2", "textures/*/hvy_dr4_1",
+	"textures/*/subdr?_*", "textures/*/fusedr2", "textures/*/elev_dr1", "textures/*/doorfc1_3",
+	"textures/*/doorfc1_4", "textures/*/pdor1_2",
+	"textures/*/train1_1", "textures/*/train1_8", "textures/*/tram02_2", "textures/*/tram02_3",
+	"textures/*/station1", "textures/*/station5", "textures/*/metal11_3", "textures/*/metal11_4",
+	"textures/*/bmetal11_*",
+	// signatures, graffiti, posters
+	"textures/*/timpod2", "textures/*/timpod9", "textures/*/ggrat5_*", "textures/*/ggrat6_2",
+	"textures/*/powr21_2", "textures/*/window6_1", "textures/e3u1/doom", "textures/e2u3/ourpic7_1",
+	// weapon markings
+	"models/objects/rocket/skin", "models/objects/bomb/skin",
+	NULL
+};
+
+/*
 Images where the AI's version reads worse than the original even with the
 fixes below, from a side-by-side review of the owner's set: HUD icons where
 it invents content (armor and key icons, the commander's head), the space
@@ -436,11 +477,11 @@ static int Glob (const char *p, const char *s)
 	}
 	if (!*p)
 		return !*s;
-	return *p == *s && Glob (p + 1, s + 1);
+	return *s && (*p == '?' || *p == *s) && Glob (p + 1, s + 1);
 }
 
-// "env/space1ft.tga" -> true if it is in keep_original
-static int KeepOriginal (const char *name)
+// true if name, without its extension, matches a pattern in list
+static int InList (const char **list, const char *name)
 {
 	char		base[256];
 	const char	*dot = strrchr (name, '.');
@@ -450,10 +491,22 @@ static int KeepOriginal (const char *name)
 		return 0;
 	memcpy (base, name, len);
 	base[len] = 0;
-	for (i = 0 ; keep_original[i] ; i++)
-		if (Glob (keep_original[i], base))
+	for (i = 0 ; list[i] ; i++)
+		if (Glob (list[i], base))
 			return 1;
 	return 0;
+}
+
+// "env/space1ft.tga" -> true if it is in keep_original
+static int KeepOriginal (const char *name)
+{
+	return InList (keep_original, name);
+}
+
+// "textures/e1u1/exit1.wal" -> true if it is in text_textures
+static int TextTexture (const char *name)
+{
+	return InList (text_textures, name);
 }
 
 static const char *kindnames[] = { "wall", "skin", "sprite", "sky", "pic" };
@@ -844,39 +897,95 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 
 /* ------------------------------------------------- text-safe hybrid */
 
-// Scale2x (EPX): doubles a picture keeping every original pixel's colour
-// exactly, rounding off diagonal stair steps.  RGBA compared as a whole.
-static byte *Scale2x (const byte *in, int w, int h)
+/*
+Smooth4x: Lanczos-3 at 4x, on premultiplied alpha (transparent pixels'
+colour never bleeds in), clamped at the edges.  Used for text and outlines
+in menu and HUD pics.  It used to be Scale4x (EPX twice), which kept every
+glyph exact but drew the font's pixel stair steps 4x as big; the owner found
+that looked bad next to the smooth AI plates and in the console.  This is
+the original drawn sharp and smooth, with the same letters.
+*/
+#ifndef M_PI
+#define M_PI	3.14159265358979323846
+#endif
+
+static double Lanczos3 (double x)
 {
-	const unsigned	*src = (const unsigned *)in;
-	unsigned		*out = malloc (w*2 * h*2 * 4);
-	int				x, y;
-
-	for (y = 0 ; y < h ; y++)
-		for (x = 0 ; x < w ; x++)
-		{
-			unsigned	p = src[y*w + x];
-			unsigned	A = src[(y > 0 ? y-1 : y)*w + x];
-			unsigned	B = src[y*w + (x < w-1 ? x+1 : x)];
-			unsigned	C = src[y*w + (x > 0 ? x-1 : x)];
-			unsigned	D = src[(y < h-1 ? y+1 : y)*w + x];
-			unsigned	*o = out + (y*2)*(w*2) + x*2;
-
-			o[0] = (C == A && C != D && A != B) ? A : p;
-			o[1] = (A == B && A != C && B != D) ? B : p;
-			o[w*2] = (D == C && D != B && C != A) ? C : p;
-			o[w*2+1] = (B == D && B != A && D != C) ? D : p;
-		}
-	return (byte *)out;
+	if (x < 0) x = -x;
+	if (x < 1e-8) return 1;
+	if (x >= 3) return 0;
+	return 3 * sin (M_PI * x) * sin (M_PI * x / 3) / (M_PI * M_PI * x * x);
 }
 
-static byte *Scale4x (const byte *in, int w, int h)
+static byte *Smooth4x (const byte *in, int w, int h)
 {
-	byte	*x2 = Scale2x (in, w, h);
-	byte	*x4 = Scale2x (x2, w*2, h*2);
+	int		W = w*4, H = h*4, x, y, i, c;
+	double	wt[4][6];
+	double	*tmp = malloc (sizeof(double) * W * h * 4);	// premultiplied, horizontal pass
+	byte	*out = malloc (W * H * 4);
 
-	free (x2);
-	return x4;
+	// the 4 phases share their 6 taps' weights
+	for (i = 0 ; i < 4 ; i++)
+	{
+		double	f = (i + 0.5) / 4 - 0.5, sum = 0;
+		int		k;
+
+		f -= floor (f);
+		for (k = 0 ; k < 6 ; k++)
+			sum += wt[i][k] = Lanczos3 (k - 2 - f);
+		for (k = 0 ; k < 6 ; k++)
+			wt[i][k] /= sum;
+	}
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			int		ph = x & 3, base = (int)floor ((x + 0.5) / 4 - 0.5) - 2, k;
+			double	acc[4] = {0, 0, 0, 0};
+
+			for (k = 0 ; k < 6 ; k++)
+			{
+				int			sx = base + k;
+				const byte	*p;
+				double		a;
+
+				sx = sx < 0 ? 0 : sx >= w ? w - 1 : sx;
+				p = in + (y*w + sx)*4;
+				a = p[3] / 255.0;
+				for (c = 0 ; c < 3 ; c++)
+					acc[c] += wt[ph][k] * p[c] * a;
+				acc[3] += wt[ph][k] * p[3];
+			}
+			memcpy (tmp + (y*W + x)*4, acc, sizeof(acc));
+		}
+	for (y = 0 ; y < H ; y++)
+	{
+		int		ph = y & 3, base = (int)floor ((y + 0.5) / 4 - 0.5) - 2;
+
+		for (x = 0 ; x < W ; x++)
+		{
+			double	acc[4] = {0, 0, 0, 0}, a;
+			int		k;
+
+			for (k = 0 ; k < 6 ; k++)
+			{
+				int	sy = base + k;
+
+				sy = sy < 0 ? 0 : sy >= h ? h - 1 : sy;
+				for (c = 0 ; c < 4 ; c++)
+					acc[c] += wt[ph][k] * tmp[(sy*W + x)*4 + c];
+			}
+			a = acc[3] < 0 ? 0 : acc[3] > 255 ? 255 : acc[3];
+			for (c = 0 ; c < 3 ; c++)
+			{
+				// un-premultiply; where alpha is ~0 the colour doesn't show
+				double v = a > 0.5 ? acc[c] * 255.0 / a : 0;
+				out[(y*W + x)*4 + c] = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+			}
+			out[(y*W + x)*4 + 3] = (byte)(a + 0.5);
+		}
+	}
+	free (tmp);
+	return out;
 }
 
 static int Luma (const byte *p)
@@ -894,14 +1003,14 @@ static int Luma (const byte *p)
 Menu and HUD pics: the AI upscale (final, w*4 x h*4 RGBA) keeps its
 painted background, but where it no longer matches the original -- its
 4x4 block averages differ from the original pixel -- and, in text pics,
-on every high-contrast pixel of the original, the text-safe Scale4x of
-the original is used, blended over a pixel.  The result's glyphs are the
-original's exactly.  Alpha always comes from Scale4x, which rounds the
-cut-out's stair steps.  Returns the share of pixels taken from Scale4x.
+on every high-contrast pixel of the original, the original smoothly
+scaled (Smooth4x) is used, blended over a pixel.  The result's glyphs are
+the original's.  Alpha always comes from Smooth4x, which smooths the
+cut-out's stair steps.  Returns the share of pixels taken from Smooth4x.
 */
 static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
 {
-	byte	*s4 = Scale4x (orig, w, h);
+	byte	*s4 = Smooth4x (orig, w, h);
 	byte	*mask = calloc (w * h, 1), *grown = calloc (w * h, 1);
 	int		W = w*SCALE, H = h*SCALE, x, y, c, n = 0;
 
@@ -944,7 +1053,7 @@ static double HybridPic (byte *final, const byte *orig, int w, int h, int textpi
 	Small or dim lettering (the help screen's "U.S. MARINE", the far end of
 	"SECRETS") has steps under HYBRID_EDGE, and the AI garbles it while
 	keeping its average colour.  In text pics, any 7x7 window dense with
-	fainter steps is treated as text: the whole of it is drawn with Scale4x.
+	fainter steps is treated as text: the whole of it is drawn with Smooth4x.
 	*/
 	if (textpic)
 	{
@@ -1359,7 +1468,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 	}
 	while (fgets (line, sizeof(line), manifest))
 	{
-		int		uw, uh, comp, k, x, y, ow, oh;
+		int		uw, uh, comp, k, x, y, ow, oh, texttex;
 		double	gain[3];
 		byte	*up, *orig, *final;
 		entry_t	*e;
@@ -1445,13 +1554,15 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
 
-		if (k == K_PIC)
+		texttex = (k == K_WALL || k == K_SKIN) && TextTexture (name);
+		if (k == K_PIC || texttex)
 		{
-			int		textpic = TextPic (name);
+			int		textpic = texttex || TextPic (name);
 			double	share = HybridPic (final, orig, w, h, textpic);
 
 			if (textpic || share > 0.02)
-				printf ("%s: %.0f%% text-safe%s\n", name, share * 100, textpic ? " (text pic)" : "");
+				printf ("%s: %.0f%% text-safe%s\n", name, share * 100,
+					texttex ? " (text texture)" : textpic ? " (text pic)" : "");
 		}
 
 		OutputPath (path, sizeof(path), outdir, name);
@@ -1478,7 +1589,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				}
 			}
 		}
-		if (grain && (k == K_WALL || k == K_SKIN))
+		if (grain && (k == K_WALL || k == K_SKIN) && !texttex)
 		{
 			byte	*used = NULL;
 
@@ -1624,6 +1735,267 @@ static int WidePrep (const char *conback, const char *canvaspath, const char *ma
 	return 0;
 }
 
+/*
+With --ai-sides, the painted strips are kept and matched.  They don't quite
+match the original: Stable Diffusion's
+colours drift (the owner's sides came out redder, or with another seed
+almost black), there is a step in brightness at the 4:3 edge, the sides are
+smoother than the grainy original, and the first and last rows can carry a
+stripe.  For each side, at full resolution:
+
+* colour: each channel's mean and spread (of 8x8 block means, so shading
+  and not grain) over the strip are matched to the original's outer band of
+  the same width (gain kept within 0.67-1.5);
+* seam: the remaining step at the edge, per row (averaged over 8 rows and
+  8 columns each side), is added back and fades out over WIDE_SEAM_FADE
+  pixels, so the strip meets the original exactly and the change is spread
+  wide instead of being a hard line;
+* grain: white noise, tinted like the surface, brings the strip's fine
+  detail (luma minus its 3x3 mean) up to the whole original's;
+* the outer 3 rows top and bottom repeat the 4th, which removes the stripe.
+*/
+
+#define WIDE_SEAM_FADE	160
+
+static void WideMatchSide (byte *wide, int ow, int h, const byte *pic, int w, int left, int right)
+{
+	int		x, y, c, i, x0 = right ? left + w : 0, sw = left;
+	int		bx0 = right ? w - sw : 0;		// band of the original next to this side
+	double	sm[3] = {0}, ss[3] = {0}, bm[3] = {0}, bs[3] = {0}, n, gn[3];
+	float	*step = malloc (h * 3 * sizeof(float)), *sm2 = malloc (h * 3 * sizeof(float));
+	unsigned seed = right ? 0x9e3779b9u : 0x7f4a7c15u;
+	double	shf = 0, bhf = 0;
+
+	if (bx0 < 0)
+		bx0 = 0;
+	/*
+	colour statistics over 8x8 block means, so the spread compares shading
+	and not grain (the strip is smoother: matching its per-pixel spread
+	tripled its contrast and its streaks)
+	*/
+	n = 0;
+	for (y = 0 ; y + 8 <= h ; y += 8)
+		for (x = 0 ; x + 8 <= sw ; x += 8)
+		{
+			for (c = 0 ; c < 3 ; c++)
+			{
+				double	a = 0, b = 0;
+				int		j;
+
+				for (j = 0 ; j < 8 ; j++)
+					for (i = 0 ; i < 8 ; i++)
+					{
+						a += wide[((y+j)*ow + x0 + x + i)*4 + c];
+						b += pic[((y+j)*w + bx0 + (x + i < w ? x + i : w-1))*4 + c];
+					}
+				a /= 64; b /= 64;
+				sm[c] += a; ss[c] += a*a; bm[c] += b; bs[c] += b*b;
+			}
+			n++;
+		}
+	for (c = 0 ; c < 3 ; c++)
+	{
+		double	g;
+
+		sm[c] /= n; bm[c] /= n;
+		// a spread under 2 levels is flat: no gain from noise
+		ss[c] = sqrt (fmax (ss[c] / n - sm[c]*sm[c], 4.0));
+		bs[c] = sqrt (fmax (bs[c] / n - bm[c]*bm[c], 4.0));
+		g = bs[c] / ss[c];
+		g = g < 0.67 ? 0.67 : g > 1.5 ? 1.5 : g;
+		gn[c] = g;
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < sw ; x++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4 + c;
+				double	v = (d[0] - sm[c]) * g + bm[c];
+				*d = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+			}
+	}
+
+	// seam step per row: original's edge columns minus the strip's
+	for (y = 0 ; y < h ; y++)
+		for (c = 0 ; c < 3 ; c++)
+		{
+			double	o = 0, g = 0;
+
+			for (i = 0 ; i < 8 ; i++)
+			{
+				o += pic[(y*w + (right ? w - 1 - i : i))*4 + c];
+				g += wide[(y*ow + (right ? x0 + i : x0 + sw - 1 - i))*4 + c];
+			}
+			step[y*3 + c] = (float)((o - g) / 8);
+		}
+	for (y = 0 ; y < h ; y++)
+		for (c = 0 ; c < 3 ; c++)
+		{
+			float	t = 0;
+			int		k = 0;
+
+			for (i = -8 ; i <= 8 ; i++)
+				if (y + i >= 0 && y + i < h)
+				{
+					t += step[(y+i)*3 + c];
+					k++;
+				}
+			sm2[y*3 + c] = t / k;
+		}
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < sw ; x++)
+		{
+			int		dist = right ? x : sw - 1 - x;	// from the seam
+			float	f = dist >= WIDE_SEAM_FADE ? 0 : 0.5f + 0.5f * cosf (3.14159265f * dist / WIDE_SEAM_FADE);
+
+			for (c = 0 ; c < 3 ; c++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4 + c;
+				float	v = d[0] + sm2[y*3 + c] * f;
+				*d = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5f);
+			}
+		}
+
+	// grain: fine detail (luma minus its 3x3 mean) of the strip vs the
+	// whole original, which the eye compares it with
+	{
+		double	ns = 0, nb = 0;
+		int		j;
+
+		for (y = 1 ; y < h - 1 ; y++)
+			for (x = 1 ; x < sw - 1 ; x++)
+			{
+				double	a = 0;
+
+				for (j = -1 ; j <= 1 ; j++)
+					for (i = -1 ; i <= 1 ; i++)
+						a += LumaF (wide + ((y+j)*ow + x0 + x + i)*4);
+				a = LumaF (wide + (y*ow + x0 + x)*4) - a / 9;
+				shf += a*a;
+				ns++;
+			}
+		for (y = 1 ; y < h - 1 ; y++)
+			for (x = 1 ; x < w - 1 ; x++)
+			{
+				double	b = 0;
+
+				for (j = -1 ; j <= 1 ; j++)
+					for (i = -1 ; i <= 1 ; i++)
+						b += LumaF (pic + ((y+j)*w + x + i)*4);
+				b = LumaF (pic + (y*w + x)*4) - b / 9;
+				bhf += b*b;
+				nb++;
+			}
+		shf = sqrt (shf / ns);
+		bhf = sqrt (bhf / nb);
+	}
+	if (bhf > shf)
+	{
+		// the 3x3 mean residual of white noise is sqrt(8/9) of its std;
+		// aim the residual at the band's
+		double	amp = sqrt (bhf*bhf - shf*shf) / 0.943;
+
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < sw ; x++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4;
+				float	v = 0, l = LumaF (d);
+
+				for (i = 0 ; i < 3 ; i++)
+				{
+					seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+					v += (seed & 0xffff) / 65535.0f - 0.5f;
+				}
+				v *= 2.0f * (float)amp;		// a sum of 3 uniforms has std 0.5
+				for (c = 0 ; c < 3 ; c++)
+				{
+					float	o = d[c] + v * (d[c] + 4) / (l + 4);
+					d[c] = o < 0 ? 0 : o > 255 ? 255 : (byte)(o + 0.5f);
+				}
+			}
+	}
+
+	// outer rows
+	for (x = 0 ; x < sw ; x++)
+		for (y = 0 ; y < 3 ; y++)
+		{
+			memcpy (wide + (y*ow + x0 + x)*4, wide + (3*ow + x0 + x)*4, 4);
+			memcpy (wide + ((h-1-y)*ow + x0 + x)*4, wide + ((h-4)*ow + x0 + x)*4, 4);
+		}
+	printf ("%s side: gain %.2f %.2f %.2f, mean shift %+.0f %+.0f %+.0f, grain %.1f -> %.1f\n",
+		right ? "right" : "left", gn[0], gn[1], gn[2],
+		bm[0]-sm[0], bm[1]-sm[1], bm[2]-sm[2], shf, bhf);
+	free (step);
+	free (sm2);
+}
+
+/*
+Mirrored sides (the default): the console background's outer bands are
+plain stone, and Stable Diffusion paints them as smeared horizontal streaks
+that no colour or grain matching hides (the owner's PC run after PR #47).
+So each side is the original's own outer band, reflected about its edge:
+same grain, same colour, and no seam at all.  The original's outermost
+columns can be a darker or brighter rim (the 4:3 art's border, or the
+upscaler's edge artefacts); at least 3 columns, and any that differ from
+the band behind them by over 5%, are reflected over as well, so the rim
+doesn't show as a line.
+*/
+#define WIDE_RIM_MIN	3
+
+static int WideDarkRim (const byte *pic, int w, int h, int right)
+{
+	double	col[64], m = 0;
+	int		x, y, k = 0;
+
+	for (x = 0 ; x < 64 && x < w ; x++)
+	{
+		int	sx = right ? w - 1 - x : x;
+
+		col[x] = 0;
+		for (y = 0 ; y < h ; y++)
+		{
+			const byte *p = pic + (y*w + sx)*4;
+			col[x] += 0.299*p[0] + 0.587*p[1] + 0.114*p[2];
+		}
+		col[x] /= h;
+		if (x >= 16)
+			m += col[x];
+	}
+	m /= 48;
+	// the upscaler leaves its own artefacts in the outermost columns (the
+	// owner's PC run showed a thin bright dashed line at the mirror axis),
+	// so at least WIDE_RIM_MIN columns are always reflected over
+	k = WIDE_RIM_MIN;
+	for (x = 0 ; x < 16 ; x++)
+		if (fabs (col[x] - m) > 0.05 * m)
+			k = x + 1 > k ? x + 1 : k;
+	return k;
+}
+
+static void WideMirrorSides (byte *wide, int ow, int h, const byte *pic, int w, int left, int report)
+{
+	int		kl = WideDarkRim (pic, w, h, 0), kr = WideDarkRim (pic, w, h, 1);
+	int		x, y;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < ow ; x++)
+		{
+			int	rel = x - left, src;
+
+			if (rel < kl)
+				src = 2*kl - rel;				// left: reflect about column kl
+			else if (rel > w - 1 - kr)
+				src = 2*(w - 1 - kr) - rel;		// right: about column w-1-kr
+			else
+				continue;
+			if (src < 0) src = 0;
+			if (src > w - 1) src = w - 1;
+			memcpy (wide + (y*ow + x)*4, pic + (y*w + src)*4, 4);
+		}
+	if (report)
+		printf ("mirrored sides: rim %i px left, %i px right\n", kl, kr);
+}
+
+static int wide_ai_sides;	// --ai-sides: keep the painted strips (matched)
+
 static int WideFinish (const char *filledpath, const char *conback, const char *outpath)
 {
 	int		fw, fh, w, h, comp, x, y, c, ow, left;
@@ -1636,22 +2008,29 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 		fprintf (stderr, "can't load %s or %s\n", filledpath, conback);
 		return 1;
 	}
-	if (fw * 9 != fh * 16)
+	if (abs (fw * 9 - fh * 16) > fh * 16 / 100)
 		fprintf (stderr, "warning: %s is %ix%i, not 16:9\n", filledpath, fw, fh);
 	ow = (h * 16 / 9 + 3) & ~3;	// 16:9 at the conback's height, a multiple of 4
 	left = (ow - w) / 2;
 	wide = Resize (filled, fw, fh, ow, h);
+	if (left > 8 && wide_ai_sides)
+	{
+		WideMatchSide (wide, ow, h, pic, w, left, 0);
+		WideMatchSide (wide, ow, h, pic, w, left, 1);
+	}
 	for (y = 0 ; y < h ; y++)
 		for (x = 0 ; x < w ; x++)
 		{
 			// the original, fading into the generated strips at its edges
 			int		edge = x < w - 1 - x ? x : w - 1 - x;
-			double	a = edge >= WIDE_FEATHER ? 1.0 : (double)edge / WIDE_FEATHER;
+			double	a = edge >= WIDE_FEATHER || !wide_ai_sides ? 1.0 : (double)edge / WIDE_FEATHER;
 			byte	*s = pic + (y*w + x)*4, *d = wide + (y*ow + left + x)*4;
 
 			for (c = 0 ; c < 3 ; c++)
 				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
 		}
+	if (left > 8 && !wide_ai_sides)
+		WideMirrorSides (wide, ow, h, pic, w, left, 1);	// no feather needed: it continues the original
 	for (x = 0 ; x < ow * h ; x++)
 		wide[x*4 + 3] = 255;
 	MakeDirs (outpath);
@@ -1681,12 +2060,15 @@ int main (int argc, char **argv)
 	}
 	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
 		return WidePrep (argv[2], argv[3], argv[4]);
-	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
+	if ((argc == 5 || argc == 6) && !strcmp (argv[1], "wide-finish"))
+	{
+		wide_ai_sides = argc == 6 && !strcmp (argv[5], "--ai-sides");
 		return WideFinish (argv[2], argv[3], argv[4]);
+	}
 	fprintf (stderr,
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
 		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]\n"
 		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
-		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
+		"       q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]\n");
 	return 1;
 }

@@ -26,13 +26,16 @@
 */
 
 #include "r_local.h"
+#include "../ref_shared/r_upscaled.h"
 
 int			sw_tc_supported;
 int			r_aliastint[3] = {256, 256, 256};
 int			r_alias_tcalpha = 170;	// set by the presenter when it can compose
 int			r_tc_cachemode;		// surface caches carry a 32-bit plane
+int			r_tc_upmode;		// and r_upscaled: nearby ones at 2x (latched with it)
 qboolean	r_tc_frame;			// the world of this frame is drawn in true colour
 qboolean	r_tc_present;		// compose at present time
+int			tc2d_x0, tc2d_y0, tc2d_x1, tc2d_y1;	// r_upscaled_pics: where this frame's 2D pixels are (x1 <= x0: none)
 
 unsigned	*tc_buffer;
 byte		*tc_index8;		// the 8-bit value written beside each 32-bit pixel
@@ -40,8 +43,10 @@ static int		tc_size;
 unsigned	tc_tag;
 
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
-byte		tc_fullbright[256];
+byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
+unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
+int			r_aliasskinupshift;
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
 qboolean	r_turb_reflect;		// that water is on the reflection plane (r_mirror.c)
@@ -282,6 +287,161 @@ void R_TC_DrawSurface (surfcache_t *cache)
 
 /*
 =================
+R_TC_UpscaledPixels
+
+r_upscaled: the image's AI-upscaled replacement (upscaled/<name>.png),
+area-averaged to twice the size of mip 0 (walls: the surface cache's 2x
+planes), or kept at up to 4x for model skins (sampled directly, and a view
+weapon fills much of the screen), as 0xAARRGGBB like pixels32;
+image->upshift says which.
+Loaded once, on first use (main thread only); NULL when there is none.
+=================
+*/
+unsigned *R_TC_UpscaledPixels (image_t *image)
+{
+	byte		*pic;
+	int			pw, ph, w2, h2, x, y, sh = 1;
+
+	if (image->up32 || image->uptried)
+		return image->up32;
+	image->uptried = 1;
+	if (!image->pixels[0] || image->width < 1 || image->height < 1)
+		return NULL;
+
+	pic = Upscaled_Load (image->name, &pw, &ph);
+	if (!pic)
+		return NULL;
+	if (image->type == it_skin && pw >= image->width * 4)
+		sh = 2;
+	w2 = image->width << sh;
+	h2 = image->height << sh;
+	// a replacement smaller than 2x, or of another shape, is not worth it
+	if (pw < w2 || ph < h2 || pw * image->height != ph * image->width)
+	{
+		Upscaled_Free (pic);
+		return NULL;
+	}
+	image->up32 = malloc (w2 * h2 * 4);
+	image->upshift = sh;
+	if (image->up32)
+	{
+		for (y=0 ; y<h2 ; y++)
+		{
+			int y0 = y * ph / h2, y1 = (y + 1) * ph / h2;
+			for (x=0 ; x<w2 ; x++)
+			{
+				int			x0 = x * pw / w2, x1 = (x + 1) * pw / w2, i, j, n;
+				unsigned	sum[4] = {0, 0, 0, 0};
+
+				for (j=y0 ; j<y1 ; j++)
+					for (i=x0 ; i<x1 ; i++)
+					{
+						const byte *q = pic + (j*pw + i)*4;
+						sum[0] += q[0]; sum[1] += q[1]; sum[2] += q[2]; sum[3] += q[3];
+					}
+				n = (x1 - x0) * (y1 - y0);
+				image->up32[y*w2 + x] = ((sum[3] + n/2) / n << 24) | ((sum[0] + n/2) / n << 16)
+					| ((sum[1] + n/2) / n << 8) | ((sum[2] + n/2) / n);
+			}
+		}
+	}
+	Upscaled_Free (pic);
+	return image->up32;
+}
+
+/*
+=================
+R_TC_PreloadUpscaled
+
+At the end of map loading: load the upscaled copies of the map's walls and
+the registered skins now, so the first look at each doesn't hitch (the PC
+benchmark's p99 frame time tripled when they loaded during play).
+=================
+*/
+void R_TC_PreloadUpscaled (void)
+{
+	extern image_t	r_images[];
+	extern int		numr_images;
+	extern int		registration_sequence;
+	image_t			*image;
+	int				i, n = 0;
+
+	if (!r_upscaled->value || sw_texfilter->value != 1)
+		return;
+	for (i=0, image=r_images ; i<numr_images ; i++, image++)
+		if (image->registration_sequence == registration_sequence
+			&& (image->type == it_wall || image->type == it_skin)
+			&& R_TC_UpscaledPixels (image))
+			n++;
+	ri.Con_Printf (PRINT_DEVELOPER, "%i upscaled textures loaded\n", n);
+}
+
+/*
+=================
+R_TC_FillSurfaceUp
+
+R_TC_FillSurface for a 2x plane (cache->tcshift 1, mip 0 only): colour
+from the upscaled image, light interpolated at the finer step, and
+fullbright decided by the 8-bit texel underneath.  An animated texture
+keeps its 2x block from frame to frame; a frame without an upscaled copy
+fills it from its 8-bit texels.
+=================
+*/
+static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
+	int soff, int toff, const int *bl, int chanstride, int lw)
+{
+	const int	sh = cache->tcshift;
+	const int	bshift = 4 + sh, bs = 1 << bshift;		// light: 16 texels at mip 0
+	const int	smax = mt->width, tmax = mt->height;
+	const int	smax2 = smax << sh, tmax2 = tmax << sh;
+	const int	w2 = w << sh, h2 = h << sh;
+	const unsigned *up = mt->up32;
+	unsigned	*dest = (unsigned *)(cache->data + cache->tcoffset);
+	int			rowl[3][64+2];
+	int			x, y, c;
+
+	for (y=0 ; y<h2 ; y++)
+	{
+		int			ly = y >> bshift, fy = y & (bs-1);
+		int			ty = (toff << sh) + y;
+		const byte	*srow = mt->pixels[0] + (((ty >> sh)) % tmax) * smax;
+		const unsigned *urow = up ? up + (ty % tmax2) * smax2 : NULL;
+		int			ncols = (w >> 4) + 1;
+		int			sx = (soff << sh) % smax2;
+
+		if (ncols > 64+2)
+			ncols = 64+2;
+		for (c=0 ; c<3 ; c++)
+		{
+			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
+			for (x=0 ; x<ncols ; x++)
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+		}
+
+		for (x=0 ; x<w2 ; x++)
+		{
+			int			lx = x >> bshift, fx = x & (bs-1);
+			unsigned	p = urow ? urow[sx] : tc_pal[srow[sx >> sh]];
+			int			r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+
+			if (!tc_fullbright[srow[sx >> sh]])
+			{
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
+				r = (r * lr) >> 8;	if (r > 255) r = 255;
+				g = (g * lg) >> 8;	if (g > 255) g = 255;
+				b = (b * lb) >> 8;	if (b > 255) b = 255;
+			}
+			dest[y*w2 + x] = (r << 16) | (g << 8) | b;
+			if (++sx >= smax2)
+				sx = 0;
+		}
+	}
+}
+
+/*
+=================
 R_TC_FillSurface
 
 Thread-safe: everything comes in through the arguments.  bl holds the
@@ -302,6 +462,12 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 	soff = ((surf->texturemins[0] >> mip) + (smax << 16)) % smax;
 	toff = ((surf->texturemins[1] >> mip) + (tmax << 16)) % tmax;
 
+	if (cache->tcshift)
+	{
+		R_TC_FillSurfaceUp (cache, mt, w, h, soff, toff, bl, chanstride, lw);
+		return;
+	}
+
 	for (y=0 ; y<h ; y++)
 	{
 		int		ly = y >> bshift, fy = y & (bs-1);
@@ -316,6 +482,13 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
 				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+		}
+
+		if (tc_fill_row && smax >= 8 && ncols == (w >> bshift) + 1)
+		{
+			// AVX2 (r_simd.c): the same pixels as the loop below
+			tc_fill_row (dest + y*w, srow, smax, soff, w, bshift, rowl[0], rowl[1], rowl[2]);
+			continue;
 		}
 
 		for (x=0, sx=soff ; x<w ; x++)
@@ -348,7 +521,16 @@ D_DrawSpans16_TC
 D_DrawSpans16 plus a bilinear 32-bit pixel into tc_buffer.
 =================
 */
-void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
+#if defined(__GNUC__)
+#define TC_INLINE static inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define TC_INLINE static __forceinline
+#else
+#define TC_INLINE static inline
+#endif
+
+// sh is a constant in each caller, so the 8-bit-sized path is unchanged
+TC_INLINE void D_DrawSpans16_TC_Sh (espan_t *pspan, const spanparams_t *p, int v0, int v1, const int sh)
 {
 	surfcache_t		*cache = p->cache;
 	int				count, spancount;
@@ -360,7 +542,10 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	float			sdivz16stepu, tdivz16stepu, zi16stepu;
 	const int		cw = p->cachewidth;
 	const int		maxs = p->bbextents, maxt = p->bbextentt;
-	const int		maxx = p->bbextents >> 16, maxy = p->bbextentt >> 16;
+	// the 32-bit plane may have 1 << sh texels per 8-bit one (r_upscaled)
+	const int		cw32 = cw << sh;
+	const int		maxx = (((p->bbextents >> 16) + 1) << sh) - 1;
+	const int		maxy = (((p->bbextentt >> 16) + 1) << sh) - 1;
 	const int		sadj = p->sadjust, tadj = p->tadjust;
 	const unsigned	tag = tc_tag << 24;
 	byte			*viewbuffer = (byte *)d_viewbuffer;
@@ -442,6 +627,19 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 				}
 			}
 
+			if (tc_bilerp_run && !sh)	// the SIMD runs read a 1x plane
+			{
+				// SSE2 / AVX2 (r_simd.c): the same pixels as the loop below
+				tc_bilerp_run (pbase, pbase32, cw, maxx, maxy, s, t, sstep, tstep,
+					spancount, pdest, pindex8, pdest32, tag);
+				pdest += spancount;
+				pindex8 += spancount;
+				pdest32 += spancount;
+				s = snext;
+				t = tnext;
+				continue;
+			}
+
 			do
 			{
 				int			ss, tt, x0, y0, x1, y1, fx, fy;
@@ -450,16 +648,16 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 				*pdest++ = *pindex8++ = pbase[(s >> 16) + (t >> 16) * cw];
 
 				// bilinear: texel centres sit at +0.5
-				ss = s - 0x8000;	if (ss < 0) ss = 0;
-				tt = t - 0x8000;	if (tt < 0) tt = 0;
+				ss = (s << sh) - 0x8000;	if (ss < 0) ss = 0;
+				tt = (t << sh) - 0x8000;	if (tt < 0) tt = 0;
 				x0 = ss >> 16;		y0 = tt >> 16;
 				fx = (ss >> 8) & 0xFF;
 				fy = (tt >> 8) & 0xFF;
 				x1 = x0 < maxx ? x0 + 1 : x0;
 				y1 = y0 < maxy ? y0 + 1 : y0;
 
-				c00 = pbase32[y0*cw + x0];	c01 = pbase32[y0*cw + x1];
-				c10 = pbase32[y1*cw + x0];	c11 = pbase32[y1*cw + x1];
+				c00 = pbase32[y0*cw32 + x0];	c01 = pbase32[y0*cw32 + x1];
+				c10 = pbase32[y1*cw32 + x0];	c11 = pbase32[y1*cw32 + x1];
 
 				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
 				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
@@ -482,6 +680,14 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 	} while ((pspan = pspan->pnext) != NULL);
 }
 
+void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
+{
+	if (p->tcshift && !p->cacheblock32)
+		D_DrawSpans16_TC_Sh (pspan, p, v0, v1, 1);
+	else
+		D_DrawSpans16_TC_Sh (pspan, p, v0, v1, 0);
+}
+
 /*
 =================
 R_TC_BeginFrame / R_TC_SetupFrame / R_TC_WorldDone / R_TC_EndFrame
@@ -490,12 +696,16 @@ R_TC_BeginFrame / R_TC_SetupFrame / R_TC_WorldDone / R_TC_EndFrame
 void R_TC_BeginFrame (void)
 {
 	int want = (sw_texfilter->value == 1) && sw_tc_supported;
+	int wantup = want && r_upscaled->value;
 
 	r_tc_present = false;
+	tc2d_x0 = tc2d_y0 = 0;
+	tc2d_x1 = tc2d_y1 = 0;
 
-	if (want != r_tc_cachemode)
+	if (want != r_tc_cachemode || wantup != r_tc_upmode)
 	{
 		r_tc_cachemode = want;
+		r_tc_upmode = wantup;
 		if (sc_base)
 		{
 			D_FlushCaches ();
@@ -539,11 +749,55 @@ void R_TC_SetupFrame (void)
 		}
 	}
 
-	if (++tc_tag > 255)
+	// tags 1-127 are the 3D view's; tag | 0x80 marks the frame's upscaled
+	// 2D pixels (r_upscaled_pics), which the full-screen blend skips
+	if (++tc_tag > 127)
 	{
 		tc_tag = 1;
 		memset (tc_buffer, 0, size * 4);
 	}
+}
+
+/*
+=================
+R_TC_Begin2D
+
+Before an upscaled pic (r_upscaled_pics) is drawn into the true-colour
+plane: a frame with no true-colour view gets the plane set up for it.
+False when there is no true colour (8-bit look, or no plane).
+=================
+*/
+qboolean R_TC_Begin2D (void)
+{
+	int size = vid.width * vid.height;
+
+	if (!r_tc_cachemode || vid.rowbytes != vid.width)
+		return false;
+	if (r_tc_present)
+		return true;
+	if (!tc_tables_ok)
+		R_TC_InitTables ();
+	if (size != tc_size)
+	{
+		free (tc_buffer);
+		free (tc_index8);
+		tc_buffer = calloc (size, 4);
+		tc_index8 = malloc (size);
+		tc_size = size;
+		tc_tag = 0;
+		if (!tc_buffer || !tc_index8)
+		{
+			tc_size = 0;
+			return false;
+		}
+	}
+	if (++tc_tag > 127)
+	{
+		tc_tag = 1;
+		memset (tc_buffer, 0, size * 4);
+	}
+	r_tc_present = true;
+	return true;
 }
 
 void R_TC_WorldDone (void)
@@ -608,6 +862,7 @@ typedef struct
 	qboolean		tc;
 	unsigned		gr[256], gg[256], gb[256];
 	unsigned		pal8[256];		// for the 8-bit pixels of a true-colour frame
+	unsigned		g2r[256], g2g[256], g2b[256];	// the 2D pixels' (r_upscaled_pics): gamma, no blend
 } compose_t;
 
 static void TC_ComposeBand (int band, void *arg)
@@ -627,6 +882,11 @@ static void TC_ComposeBand (int band, void *arg)
 
 		if (!c->tc)
 		{
+			if (tc_pal_row)
+			{
+				tc_pal_row (d, s8, w, pal);
+				continue;
+			}
 			for (x=0 ; x<w ; x++)
 				d[x] = pal[s8[x]];
 			continue;
@@ -636,13 +896,30 @@ static void TC_ComposeBand (int band, void *arg)
 			const byte		*i8 = tc_index8 + y*w;
 			const unsigned	*tc = tc_buffer + y*w;
 
-			for (x=0 ; x<w ; x++)
+			if (tc_compose_row)	// AVX2 (r_simd.c): the same pixels as the loop below
+				tc_compose_row (d, s8, i8, tc, w, tag, c->gr, c->gg, c->gb, c->pal8);
+
+			if (!tc_compose_row)
+				for (x=0 ; x<w ; x++)
+				{
+					unsigned v = tc[x];
+					if ((v >> 24) == tag && s8[x] == i8[x])
+						d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
+					else
+						d[x] = c->pal8[s8[x]];
+				}
+
+			// the upscaled 2D pixels (r_upscaled_pics), drawn after the view:
+			// the rows above took them for 8-bit ones
+			if (y >= tc2d_y0 && y < tc2d_y1)
 			{
-				unsigned v = tc[x];
-				if ((v >> 24) == tag && s8[x] == i8[x])
-					d[x] = c->gr[(v >> 16) & 0xFF] | c->gg[(v >> 8) & 0xFF] | c->gb[v & 0xFF];
-				else
-					d[x] = c->pal8[s8[x]];
+				const unsigned tag2 = tag | 0x80;
+				for (x=tc2d_x0 ; x<tc2d_x1 ; x++)
+				{
+					unsigned v = tc[x];
+					if ((v >> 24) == tag2 && s8[x] == i8[x])
+						d[x] = c->g2r[(v >> 16) & 0xFF] | c->g2g[(v >> 8) & 0xFF] | c->g2b[v & 0xFF];
+				}
 			}
 		}
 	}
@@ -706,6 +983,9 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32)
 			c.gr[x] = v[0] << 16;
 			c.gg[x] = v[1] << 8;
 			c.gb[x] = v[2];
+			c.g2r[x] = sw_state.gammatable[x] << 16;
+			c.g2g[x] = sw_state.gammatable[x] << 8;
+			c.g2b[x] = sw_state.gammatable[x];
 		}
 	}
 
@@ -843,5 +1123,6 @@ void D_DrawSpans16_TC (espan_t *pspan, surfcache_t *cache)
 	spanparams_t p;
 	D_SpanParamsFromGlobals (&p);
 	p.cache = cache;
+	p.tcshift = cache->tcshift;
 	D_DrawSpans16_TC_P (pspan, &p, 0, 0x7FFFFFFF);
 }

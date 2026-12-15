@@ -127,6 +127,7 @@ add_executable(quake2 WIN32
   qcommon/pmove.c
   server/sv_ccmds.c server/sv_ents.c server/sv_game.c server/sv_init.c
   server/sv_main.c server/sv_send.c server/sv_user.c server/sv_world.c
+  server/sv_bridge32.c server/sv_gamebench.c
   sdl/sys_sdl.c sdl/vid_sdl.c sdl/in_sdl.c sdl/snd_sdl.c sdl/cd_null.c
   sdl/discord_ipc.c
   ${PLATFORM_SH} ${PLATFORM_NET}
@@ -142,6 +143,40 @@ else()
 endif()
 target_link_libraries(quake2 xiph SDL3::SDL3-shared)
 add_dependencies(quake2 buildinfo)
+
+# 64-bit builds can run 32-bit gamex86.dll mods through bridge32, an x86-32
+# emulator library (github.com/isnotnullable/bridge32, MIT).  On by default
+# for 64-bit Windows, opt-in (-DQ2_BRIDGE32=ON) on 64-bit Linux and macOS.
+# Point BRIDGE32_DIR at a checkout, or leave it empty to fetch the pinned
+# commit.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  if(WIN32)
+    option(Q2_BRIDGE32 "Load 32-bit gamex86.dll mods through bridge32" ON)
+  else()
+    option(Q2_BRIDGE32 "Load 32-bit gamex86.dll mods through bridge32" OFF)
+  endif()
+else()
+  set(Q2_BRIDGE32 OFF)
+endif()
+if(Q2_BRIDGE32)
+  set(BRIDGE32_DIR "" CACHE PATH "bridge32 source tree (empty: download it)")
+  set(BRIDGE32_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  if(BRIDGE32_DIR)
+    add_subdirectory(${BRIDGE32_DIR} ${CMAKE_BINARY_DIR}/bridge32 EXCLUDE_FROM_ALL)
+  else()
+    include(FetchContent)
+    FetchContent_Declare(bridge32
+      GIT_REPOSITORY https://github.com/isnotnullable/bridge32.git
+      GIT_TAG 6537904e6523ccdfd66d1aad688bd9d4e26b8182)
+    FetchContent_GetProperties(bridge32)
+    if(NOT bridge32_POPULATED)
+      FetchContent_Populate(bridge32)
+      add_subdirectory(${bridge32_SOURCE_DIR} ${bridge32_BINARY_DIR} EXCLUDE_FROM_ALL)
+    endif()
+  endif()
+  target_compile_definitions(quake2 PRIVATE USE_BRIDGE32)
+  target_link_libraries(quake2 bridge32)
+endif()
 target_include_directories(quake2 PRIVATE ${Q2_GEN})
 
 # ------------------------------------------------------------- ref_soft
@@ -150,8 +185,8 @@ add_library(ref_soft MODULE
   ref_soft/r_edge.c ref_soft/r_image.c ref_soft/r_light.c ref_soft/r_main.c
   ref_soft/r_misc.c ref_soft/r_model.c ref_soft/r_part.c ref_soft/r_poly.c
   ref_soft/r_polyse.c ref_soft/r_rast.c ref_soft/r_scan.c ref_soft/r_sprite.c
-  ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_thread.c ref_soft/r_prof.c
-  ref_soft/r_mirror.c ref_shared/r_reflect.c
+  ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_simd.c ref_soft/r_thread.c ref_soft/r_prof.c
+  ref_soft/r_mirror.c ref_shared/r_reflect.c ref_shared/r_upscaled.c
   sdl/rw_sdl.c ${PLATFORM_SH} ${SHARED})
 find_package(Threads REQUIRED)
 target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})

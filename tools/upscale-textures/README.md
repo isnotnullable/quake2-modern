@@ -1,7 +1,7 @@
 # AI-upscaled textures
 
 Makes the textures for **Video > world graphics: AI upscaled** (`r_upscaled 1`) and
-**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`) from the original game
+**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`; software renderer: in true colour) from the original game
 files only. Both options are off by default; with them off, or for any texture that has
 no upscaled version, the game uses the original pixel-sharp textures.
 
@@ -27,16 +27,20 @@ Options: `-Pics` also upscales the menu, HUD and console pics. Real-ESRGAN alone
 and smears their text, so pics are a hybrid: the AI result is kept for the background, but
 wherever it no longer matches the original (its 4x4 block average is off) and, in the text
 pics (`text_pics` in `q2texprep.c`: quit, help, inventory, menu banners and items, HUD
-digits, console font...), on every high-contrast pixel, the original is drawn with Scale4x,
-which keeps every glyph pixel-exact and rounds diagonal steps. Small or dim lettering
+digits, console font...), on every high-contrast pixel, the original is drawn smoothly
+scaled (Lanczos-3 on premultiplied alpha), which keeps every glyph's shape without the
+pixel stair steps that Scale4x, used before, drew 4x as big. Small or dim lettering
 (steps under 48) is caught where fainter steps cluster (8 or more over 20 in a 7x7 window),
-and that whole patch is drawn with Scale4x. Their cut-outs use Scale4x
-too. `-Pics` also makes a 16:9 console
+and that whole patch is drawn the same way. Their cut-outs are smoothed
+the same way too. Wall textures and model skins with lettering (`text_textures`:
+signs, exit boards, labelled panels, stencilled crates and doors, the rocket and bomb
+markings) are finished the same way as the text pics, and get no grain, which would
+speckle the letters. `-Pics` also makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
 the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
 `outpaint.dgl`) paints the strips either side, Real-ESRGAN sharpens them, and
-`q2texprep wide-finish` puts the full-resolution original back in the middle. That step
+`q2texprep wide-finish` puts the full-resolution original in the middle. By default it then fills each side with the original's own outer band, reflected about its edge (its outermost 3 columns, more where they differ from the band behind them by over 5%, are reflected over too, so the upscaler's edge artefacts don't show as a line at the axis), because the painted strips came out as smeared horizontal streaks that no matching hid; the result has no seam and the same grain. With `--ai-sides` it keeps the painted strips instead and matches them to the original's outer band (each channel's mean, and its spread over 8x8 blocks with the gain kept within 0.67–1.5, then the brightness step at the seam per row, faded out over 160 pixels, and the fine grain, up to the whole original's), repeating the 4th row over the outer 3 to drop the stripe there. `wide-finish` also takes a finished `conback_wide.png` as its first argument, to touch up an existing one without running Stable Diffusion again. That step
 runs on the GPU. On a GTX 1080 Ti one full-size sampling step can outrun Windows'
 2-second driver timeout ("device lost", nvlddmkm event 153); if so, rerun it, or raise
 Windows' `TdrDelay`. Sampling on the CPU avoided that but painted the sides almost black
@@ -75,5 +79,10 @@ The outputs are derived from id Software's data. Keep them on your own machine; 
 commit or share them.
 
 Supported in the OpenGL and Vulkan renderers (Vulkan runs the OpenGL renderer's own image
-code). The software renderer will read the same files (`ref_shared/r_upscaled.h`); it
-doesn't yet.
+code), and in the software renderer when its texture filter (true colour, `sw_texfilter 1`)
+is on: there "world graphics" draws walls near the camera at twice the original
+resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`), and model skins
+(view weapons included) at the files' own 4x.
+The menu, HUD and console art (`-Pics`, `r_upscaled_pics 1`) is drawn in true colour there
+too. Farther walls (smaller mips), water, translucent surfaces, sprites and skies stay
+original in the software renderer.
