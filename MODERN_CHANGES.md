@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x; menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x; menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
+- [PR #63](https://github.com/isnotnullable/quake2-modern/pull/63): AI menu font with sharp outlines; OpenGL Video menu banner no longer white
 
 ## Plan
 
@@ -873,7 +873,11 @@ by default; the software renderer has the first:
   anything the AI changed, are drawn from the original itself, smoothly
   scaled (Lanczos), so letters are never misspelt or smeared and have no
   pixel stair steps. Small or dim lettering
-  is found by its cluster of fainter steps and drawn the same way. On
+  is found by its cluster of fainter steps and drawn the same way. The
+  console and menu font uses no AI at all: each original 8x8 glyph is
+  scaled on its own and its edge sharpened back, so letters keep their exact
+  shapes with clean smooth outlines; OpenGL draws it filtered, since the
+  menu shows it smaller than its 4x size. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides continue the original's own edge,
   mirrored, so it isn't stretched and has no seam; with the option off the
@@ -1154,6 +1158,7 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | AI menu font: sharp outlines; GL: early image loads |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1176,11 +1181,18 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+  AI menu and console font: original glyphs with sharpened outlines, no AI,
+  drawn filtered in OpenGL; OpenGL no longer loads images before its image
+  system is set up (the Video menu banner came out solid white).
+  - `pending` isnotnullable (Opus 5.5): AI menu font with sharp outlines; no image loads before GL_InitImages
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #63
+
+- **`6ea2d80`** · 2026-12-15 17:10 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
   markings) take their letters from the smoothly scaled original, no grain.
   - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #62
+  - `23e8f0c` isnotnullable (Opus 5.5): Changelog: PR #62
 
 - **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
   AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;

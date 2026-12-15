@@ -1008,6 +1008,47 @@ scaled (Smooth4x) is used, blended over a pixel.  The result's glyphs are
 the original's.  Alpha always comes from Smooth4x, which smooths the
 cut-out's stair steps.  Returns the share of pixels taken from Smooth4x.
 */
+/*
+The console and menu font (pics/conchars) is 8x8 pixel glyphs, which every
+mix with the AI left smeared or rounded, and smooth scaling alone left soft.
+Instead each glyph is scaled on its own (no bleeding in from its
+neighbours in the sheet) and its edge is sharpened back: the smoothly
+scaled coverage goes through a steep curve around 50%, so strokes keep the
+original's shapes, with clean anti-aliased outlines and rounded steps
+instead of blocks or blur.  Colours come from the smooth scale.  No AI.
+*/
+#define FONT_CELL		8
+#define FONT_EDGE		0.18	// coverage range of the edge ramp
+
+static void FontOutline (byte *final, const byte *orig, int w, int h)
+{
+	byte	cell[FONT_CELL*FONT_CELL*4];
+	int		cx, cy, x, y, W = w*SCALE;
+
+	for (cy = 0 ; cy + FONT_CELL <= h ; cy += FONT_CELL)
+		for (cx = 0 ; cx + FONT_CELL <= w ; cx += FONT_CELL)
+		{
+			byte	*up;
+
+			for (y = 0 ; y < FONT_CELL ; y++)
+				memcpy (cell + y*FONT_CELL*4, orig + ((cy + y)*w + cx)*4, FONT_CELL*4);
+			up = Smooth4x (cell, FONT_CELL, FONT_CELL);
+			for (y = 0 ; y < FONT_CELL*SCALE ; y++)
+				for (x = 0 ; x < FONT_CELL*SCALE ; x++)
+				{
+					const byte	*s = up + (y*FONT_CELL*SCALE + x)*4;
+					byte		*d = final + ((cy*SCALE + y)*W + cx*SCALE + x)*4;
+					double		t = (s[3] / 255.0 - 0.5) / FONT_EDGE + 0.5;
+
+					t = t < 0 ? 0 : t > 1 ? 1 : t;
+					t = t*t*(3 - 2*t);
+					memcpy (d, s, 3);
+					d[3] = (byte)(t * 255 + 0.5);
+				}
+			free (up);
+		}
+}
+
 static double HybridPic (byte *final, const byte *orig, int w, int h, int textpic)
 {
 	byte	*s4 = Smooth4x (orig, w, h);
@@ -1555,7 +1596,12 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 			}
 
 		texttex = (k == K_WALL || k == K_SKIN) && TextTexture (name);
-		if (k == K_PIC || texttex)
+		if (k == K_PIC && !strcmp (name, "pics/conchars.pcx"))
+		{
+			FontOutline (final, orig, w, h);
+			printf ("%s: original glyphs with sharpened outlines (font)\n", name);
+		}
+		else if (k == K_PIC || texttex)
 		{
 			int		textpic = texttex || TextPic (name);
 			double	share = HybridPic (final, orig, w, h, textpic);
