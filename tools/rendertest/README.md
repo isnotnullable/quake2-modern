@@ -38,7 +38,17 @@ software and OpenGL on Mesa).
 | `run.ps1` | the same on Windows (PowerShell), hidden (`test_background 2`) so the PC stays usable; game data read from the install through `cddir`, nothing written there; shots stay TGA |
 | `compare.py <dir> <ref a> <ref b>` | per-frame mean absolute difference, share of pixels off by more than 24 levels, and SSIM, worst first; writes a CSV |
 | `sheet.py <dir> <sec> <out.png> <ref>...` | side-by-side sheet of one frame with a difference map; `--crop x,y,w,h` to zoom |
+| `golden.sh <game dir> <out dir> [map...]` | CI golden images: 4 shots, 2 s apart, of each map (default base1 to base3, the free demo's maps) in all three renderers at 1280×720 |
+| `check.py <shots> --baseline <dir> [--report <dir>]` | fails when a renderer drifts from its baseline (SSIM < 0.995 or mean difference > 0.5) or OpenGL and Vulkan differ (SSIM < 0.97); reports software against OpenGL; `--report` writes sheets of failing frames |
 | `fakebots.py` | a crowd of scripted network players for stress-test demos (below) |
+
+On a map instead of a demo (`+map base1`), set `test_shotcount` too: a map
+has no end. Map runs are deterministic, monsters included.
+
+The `rendertest` GitHub workflow runs `golden.sh` and `check.py` on every pull
+request against the shots of the last successful run on `main`, with Mesa's
+llvmpipe (OpenGL) and lavapipe (Vulkan) under Xvfb and id's free demo data
+downloaded at run time.
 
 Software runs with `sw_texfilter 1` (the true-colour, GL-like look), which is
 the look it is meant to match.
@@ -59,5 +69,5 @@ biggest crowd, and looks at it. The recording is a normal demo for `demomap`
 and `timedemo`.
 
 Protocol 34 limits a frame to 1,400 bytes. At 32 players the camera loses no
-frames; at 48 a few; at 64 about half the frames don't fit and are lost
+frames; at 48 about a third, and at 64 about half, of the frames don't fit and are lost
 (written as empty frames, so the demo still plays at the right speed).

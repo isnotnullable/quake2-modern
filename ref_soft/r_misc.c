@@ -753,7 +753,10 @@ qboolean R_TC_ScreenShot (void)
 	Com_sprintf (j->name, sizeof(j->name), "%s/scrnshot/quake_%04d%02d%02d_%02d%02d%02d_%d.tga", ri.FS_Gamedir(),
 		lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday, lt->tm_hour, lt->tm_min, lt->tm_sec, seq++);
 	}
-	ri.Con_Printf (PRINT_ALL, "Wrote %s\n", j->name);
+	{
+		const char *base = strrchr (j->name, '/');
+		ri.Con_Printf (PRINT_ALL, "Wrote %s\n", base ? base + 1 : j->name);	// as GL prints it
+	}
 
 #ifdef _WIN32
 	{

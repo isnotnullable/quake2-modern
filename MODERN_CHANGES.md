@@ -84,13 +84,13 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
-| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; cloud captures of 6 community demos in all three renderers, the owner's-PC Vulkan run, and the renderer diff list in progress. Next: golden images checked in CI, one scene per effect |
+| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; cloud captures of 6 community demos in all three renderers, the owner's-PC Vulkan run, and the renderer diff list in progress. Golden images checked in CI on every pull request (software, OpenGL on llvmpipe, Vulkan on lavapipe). Next: one scene per effect, weekly median-of-3 PC timedemo |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests: deterministic `test_shots` screenshots of demos and maps, `tools/rendertest` (capture, diff, contact sheets, stress-test demo recorder), golden-image CI workflow
 
 ## Plan
 
@@ -758,6 +758,7 @@ All are saved to `config.cfg` unless noted.
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 | `test_shots` | 0 | for automated render tests (not saved): N = play a demo deterministically (every frame steps 10 ms), save `scrnshot/<test_shotname>_<sec>.tga` every N seconds of demo time, quit when the demo ends; `config.cfg` is not written. See [Render tests](#render-tests) |
 | `test_shotname` | shot | file name prefix for `test_shots` |
+| `test_shotcount` | 0 | with `test_shots`: quit after this many shots (0 = when the demo ends). Needed on a map, which has no end; `+map base1` with `test_shots` gives deterministic shots at fixed game times |
 | `test_skipdraw` | 1 | with `test_shots`: draw only the frames that are saved (the client still runs every frame) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
@@ -776,6 +777,15 @@ renderer give bit-identical images. The scripts, the diff and contact-sheet
 tools, and `fakebots.py` (scripted crowds of 32 to 64 network players for
 stress-test demos, recorded from a flying camera) are in
 [tools/rendertest](tools/rendertest/README.md).
+
+Golden images in CI: the `rendertest` workflow runs on every pull request. It
+downloads id's free Quake 2 demo (checked by MD5, never stored here), plays a
+few seconds of base1, base2 and base3 in software, OpenGL (Mesa llvmpipe) and
+Vulkan (Mesa lavapipe) under Xvfb, and compares the shots with the last
+successful run on `main`. A renderer that drifts from its own baseline fails
+the check, and so do OpenGL and Vulkan differing from each other (they share
+their scene code); software against OpenGL is reported only. On a failure the
+run uploads side-by-side sheets of the frames that changed.
 
 ## Known limitations
 

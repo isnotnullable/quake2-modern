@@ -64,6 +64,7 @@ cvar_t	*cl_timedemo;
 cvar_t	*test_shots;	// automated render tests: demo-time screenshots
 cvar_t	*test_shotname;
 cvar_t	*test_skipdraw;
+cvar_t	*test_shotcount;
 
 cvar_t	*lookspring;
 cvar_t	*lookstrafe;
@@ -1473,6 +1474,7 @@ void CL_InitLocal (void)
 	test_shots = Cvar_Get ("test_shots", "0", 0);			// not archived: for automated test runs
 	test_shotname = Cvar_Get ("test_shotname", "shot", 0);
 	test_skipdraw = Cvar_Get ("test_skipdraw", "1", 0);
+	test_shotcount = Cvar_Get ("test_shotcount", "0", 0);
 
 	rcon_client_password = Cvar_Get ("rcon_password", "", 0);
 	rcon_address = Cvar_Get ("rcon_address", "", 0);
@@ -1773,9 +1775,12 @@ Render-test mode (test_shots)
 For comparing renderers frame by frame.  Run a demo with
 	+set test_shots 30 +set test_shotname base +demomap foo.dm2
 and every 30 seconds of demo time a screenshot scrnshot/base_0030.tga is
-written, then the game quits when the demo ends.  Every frame steps the same
-10 ms whatever the wall clock does (common.c; like fixedtime, which demos
-reset), using id's one-move-one-picture client loop, so each run draws the same
+written, then the game quits when the demo ends (or after test_shotcount
+shots).  It works on a map too ("+map base1"): the game's own randomness is
+covered by the same reseeding, so monsters do the same thing every run.
+Every frame steps the same 10 ms whatever the wall clock does (common.c; like
+fixedtime, which demos reset), using id's one-move-one-picture client loop,
+so each run draws the same
 frames; the client's random numbers are reseeded from the client clock every
 frame and the real-time clock (console notify lines, the HUD's blinking) is
 replaced by the same stepped clock, so particles and effects come out the
@@ -1788,6 +1793,7 @@ static int	test_firsttime = -1;	// servertime of the demo's first frame
 static int	test_lastshot = -1;
 static qboolean	test_seen;
 static int	test_lastframe, test_lastframeclock;
+static int	test_numshots;
 
 static qboolean CL_TestMode (void)
 {
@@ -1815,7 +1821,7 @@ static int CL_TestShotDue (void)
 {
 	int		rel, step;
 
-	if (cls.state != ca_active || !cl.attractloop || !cl.frame.valid || !cl.refresh_prepped
+	if (cls.state != ca_active || !cl.frame.valid || !cl.refresh_prepped
 		|| test_firsttime < 0)
 		return 0;
 	if ((cl.frame.servertime - cl.time) % 100)
@@ -1849,7 +1855,7 @@ static void CL_TestFrameDone (qboolean drawn)
 
 	if (cls.state == ca_active)
 		test_seen = true;
-	if (cls.state != ca_active || !cl.attractloop || !cl.frame.valid || !cl.refresh_prepped)
+	if (cls.state != ca_active || !cl.frame.valid || !cl.refresh_prepped)
 	{
 		// the demo has ended (or was never started): we're done
 		if ((test_seen || test_clock > 5000) && cls.state != ca_active && cls.state != ca_connected)
@@ -1881,6 +1887,11 @@ static void CL_TestFrameDone (qboolean drawn)
 		return;
 	test_lastshot = rel;
 	Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
+	if (test_shotcount->value > 0 && ++test_numshots >= test_shotcount->value)
+	{
+		Com_Printf ("test_shots: %i shots taken\n", test_numshots);
+		Cbuf_AddText ("quit\n");
+	}
 }
 
 /*
