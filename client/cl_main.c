@@ -1860,8 +1860,11 @@ static void CL_TestFrameDone (qboolean drawn)
 		test_seen = true;
 	if (cls.state != ca_active || !cl.frame.valid || !cl.refresh_prepped)
 	{
-		// the demo has ended (or was never started): we're done
-		if ((test_seen || test_clock > 5000) && cls.state != ca_active && cls.state != ca_connected)
+		// the demo has ended (or was never started): we're done.  Once
+		// a demo has played, any drop out of ca_active ends the test,
+		// also a reconnect: some demos end with a map change, after
+		// which the local demo server plays the same demo again
+		if (cls.state != ca_active && (test_seen || (test_clock > 5000 && cls.state != ca_connected)))
 		{
 			Com_Printf ("test_shots: demo finished\n");
 			Cbuf_AddText ("quit\n");

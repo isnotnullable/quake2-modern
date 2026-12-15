@@ -19,7 +19,8 @@ The engine has a test mode for this (see `client/cl_main.c`):
   frame, so particles come out the same in every renderer.
 * A screenshot `scrnshot/rt_0030.tga` is taken at the first server frame at
   or after every 30 seconds of demo time, exactly on the server frame (no
-  interpolation), and the game quits when the demo ends.
+  interpolation), and the game quits when the demo ends (also when it ends
+  with a map change, which would otherwise make the demo play again).
 * Only those frames are drawn (`test_skipdraw 1`, the default); the client
   still runs every frame, so trails and particles are the same as when every
   frame is drawn. A 20-minute demo takes about two minutes.

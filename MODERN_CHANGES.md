@@ -901,7 +901,7 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
-| `test_shots` | 0 | for automated render tests (not saved): N = play a demo deterministically (every frame steps 10 ms), save `scrnshot/<test_shotname>_<sec>.tga` every N seconds of demo time, quit when the demo ends; `config.cfg` is not written. See [Render tests](#render-tests) |
+| `test_shots` | 0 | for automated render tests (not saved): N = play a demo deterministically (every frame steps 10 ms), save `scrnshot/<test_shotname>_<sec>.tga` every N seconds of demo time, quit when the demo ends or the client reconnects (a map change); `config.cfg` is not written. See [Render tests](#render-tests) |
 | `test_shotname` | shot | file name prefix for `test_shots` |
 | `test_shotcount` | 0 | with `test_shots`: quit after this many shots (0 = when the demo ends). Needed on a map, which has no end; `+map base1` with `test_shots` gives deterministic shots at fixed game times |
 | `test_skipdraw` | 1 | with `test_shots`: draw only the frames that are saved (the client still runs every frame) |
