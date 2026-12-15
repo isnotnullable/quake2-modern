@@ -569,6 +569,7 @@ void V_RenderView( float stereo_separation )
 	}
 
 	re.RenderFrame (&cl.refdef);
+	CL_CaptureViewDrawn ();
 	if (cl_stats->value)
 		Com_Printf ("ent:%i  lt:%i  part:%i\n", r_numentities, r_numdlights, r_numparticles);
 	if ( log_stats->value && ( log_stats_file != 0 ) )

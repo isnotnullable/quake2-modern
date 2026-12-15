@@ -1092,6 +1092,7 @@ IMPLEMENTATION FUNCTIONS
 
 void		SWimp_BeginFrame( float camera_separation );
 void		SWimp_EndFrame (void);
+qboolean	SWimp_ReadFrame (byte *rgb, int w, int h);
 int			SWimp_Init( void *hInstance, void *wndProc );
 void		SWimp_SetPalette( const unsigned char *palette);
 void		SWimp_Shutdown( void );

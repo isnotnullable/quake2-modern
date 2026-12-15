@@ -92,6 +92,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run: software in the cloud (frame hashes) and all three renderers on the owner's PC (GTX 1080 Ti) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -100,7 +101,8 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
+- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): renderer test suite (frame-exact `capture`, `rtcompare`, 20 demos); software renderer: models at the right screen edge no longer race between threads
 
 ## Plan
 
@@ -699,6 +701,14 @@ from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 thread (game, client, sound and its share of drawing) to the fastest; on the
 2990WX that gained about 4%.
 
+The output doesn't depend on the thread count, the SIMD path or the run:
+the renderer test suite's frame hashes ([tools/rendertest](tools/rendertest))
+are the same with 1 and 4 threads and with `sw_simd 0`. That check found a
+race ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)): a model triangle's span part took its first row from its first
+span's address, which gave the next row when that span started just past
+the right edge of the screen, so the band below drew those rows too, and a
+few pixels of models cut by the right edge changed from run to run.
+
 A frame hands the threads about a dozen batches of work with short serial
 gaps between them. The main thread spins for a batch to finish rather
 than sleeping, and wakes only the render threads that are asleep, each on
@@ -1086,9 +1096,21 @@ All are saved to `config.cfg` unless noted.
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `capture_fps` | 100 | `capture`: frames of game time a second (see [tools/rendertest](tools/rendertest)) |
+| `capture_send` | "" | `capture`: host:port of `rtcompare`, which compares the renderers frame by frame |
+| `capture_cmd` | "" | `capture`: a command (an encoder such as ffmpeg) to pipe the raw RGB frames into |
+| `capture_frames` | 0 | `capture`: stop after this many frames (0 = the whole demo) |
+| `capture_quit` | 0 | 1 = quit when the capture ends |
+| `capture_seed` | 1 | `capture`: seed of the client effects' random numbers |
+| `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+
+Command line: a command starts at an argument that begins with `+` and runs
+to the next argument that begins with `+`, or with `-` and a letter. id's
+parser also cut it at any `+` or `-` inside an argument, so a path such as
+`out/demo1-soft` or a value such as `+set sw_simd -1` was cut short.
 
 ## Known limitations
 
@@ -1186,6 +1208,8 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software thread-scaling chart; 64-bit Windows fixes |
+| PR #65 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1208,7 +1232,18 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
+  Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
+  fixed 100 frames of game time a second with seeded effects and reads
+  every frame back; `rtcompare` compares the renderers frame by frame as
+  they play; 20 demos. Software renderer: models cut by the right screen
+  edge no longer race between render threads. Command-line commands are no
+  longer cut at a `+` or `-` inside an argument.
+  - `923a6db` isnotnullable (Opus 5.5): Software renderer: models at the right screen edge drawn by the band that owns their rows
+  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-nc7d8s
+  - `pending` isnotnullable (Opus 5.5): Renderer test suite: frame-exact capture and frame-by-frame comparison
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
   Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
   true colour, true colour + AI textures) replaces the first chart of the
   performance section. For it: a 64-bit Windows build works (id's pointer
@@ -1217,7 +1252,8 @@ they were re-authored in UTC with the same content.)
   - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
   - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
   - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
-  - `pending` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
 
 - **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
