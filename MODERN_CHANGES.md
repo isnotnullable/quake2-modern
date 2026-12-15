@@ -765,7 +765,8 @@ re-created after `vid_restart`.
 
 ## AI-upscaled textures
 
-Two options in the OpenGL video menu, both off ("original") by default:
+Two options in the video menu for OpenGL and Vulkan, both off ("original")
+by default:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites.
@@ -805,9 +806,10 @@ using the model's own texture coordinates, so the black gutter between UV
 islands no longer darkens the seams. The engine keeps every texture's original size for texture
 coordinates and layout, so only the sharpness changes. GL textures may now be
 up to 4096 pixels (or the card's limit) instead of 256. Changing an option
-restarts the renderer. The loader (`ref_shared/r_upscaled.c`, PNG via
-`stb_image`) is shared so the software and Vulkan renderers can use the same
-files; they don't yet.
+restarts the renderer. Vulkan builds the OpenGL renderer's image code
+(`gl_image.c`) and so gets the same options. The loader
+(`ref_shared/r_upscaled.c`, PNG via `stb_image`) is shared so the software
+renderer can use the same files; it doesn't yet.
 
 ## Sound
 
@@ -980,7 +982,7 @@ they were re-authored in UTC with the same content.)
   - `3a7315b` isnotnullable (Opus 5.5): Merge main into soft-sky-mt
   - `409be63` isnotnullable (Opus 5.5): Merge main into soft-sky-mt; docs: PR #41 merged
 
-- **`1c1c9c2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
+- **`1c1c9c2`** · 2026-12-15 01:24 · isnotnullable (Opus 5.5) · merge of PR #37
   AI textures keep their grit: fine grit, synthesised at the full
   resolution, is added to the plain parts of walls and skins (not to busy
   detail such as markings); model skins are padded along their UV islands so seams
