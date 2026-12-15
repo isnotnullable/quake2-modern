@@ -117,7 +117,7 @@ add_custom_target(buildinfo
 
 add_executable(quake2 WIN32
   client/cl_cin.c client/cl_ogv.c client/cl_ents.c client/cl_fx.c client/cl_input.c
-  client/cl_inv.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
+  client/cl_bench.c client/cl_inv.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
   client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
   client/console.c client/keys.c client/menu.c client/qmenu.c
   client/snd_dma.c client/snd_mem.c client/snd_mix.c client/x86.c
@@ -150,6 +150,7 @@ add_library(ref_soft MODULE
   ref_soft/r_misc.c ref_soft/r_model.c ref_soft/r_part.c ref_soft/r_poly.c
   ref_soft/r_polyse.c ref_soft/r_rast.c ref_soft/r_scan.c ref_soft/r_sprite.c
   ref_soft/r_surf.c ref_soft/r_tc.c ref_soft/r_thread.c ref_soft/r_prof.c
+  ref_soft/r_mirror.c ref_shared/r_reflect.c
   sdl/rw_sdl.c ${PLATFORM_SH} ${SHARED})
 find_package(Threads REQUIRED)
 target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})

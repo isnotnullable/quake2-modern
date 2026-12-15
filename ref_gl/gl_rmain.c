@@ -1272,6 +1272,11 @@ int R_Init( void *hinstance, void *hWnd )
 	ri.Con_Printf (PRINT_ALL, "GL_RENDERER: %s\n", gl_config.renderer_string );
 	gl_config.version_string = qglGetString (GL_VERSION);
 	ri.Con_Printf (PRINT_ALL, "GL_VERSION: %s\n", gl_config.version_string );
+	// for benchmark results (cl_bench.c)
+	ri.Cvar_Get ("r_gpu", "", 0);
+	ri.Cvar_Get ("r_driver", "", 0);
+	ri.Cvar_Set ("r_gpu", (char *)gl_config.renderer_string);
+	ri.Cvar_Set ("r_driver", (char *)gl_config.version_string);
 	gl_config.extensions_string = qglGetString (GL_EXTENSIONS);
 	ri.Con_Printf (PRINT_ALL, "GL_EXTENSIONS: %s\n", gl_config.extensions_string );
 

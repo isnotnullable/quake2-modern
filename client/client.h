@@ -588,3 +588,9 @@ void x86_TimerStop( void );
 void x86_TimerInit( unsigned long smallest, unsigned longest );
 unsigned long *x86_TimerGetHistogram( void );
 #endif
+
+// cl_bench.c: benchmark results files
+void CL_Bench_Init (void);
+void CL_Bench_Frame (void);
+void CL_Bench_Done (int frames, int msec);
+void CL_Bench_Drop (void);

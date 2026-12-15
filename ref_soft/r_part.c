@@ -746,6 +746,9 @@ void R_DrawParticles (void)
 
 	for (p=r_newrefdef.particles, i=0 ; i<r_newrefdef.num_particles ; i++,p++)
 	{
+		if ( r_reflect_pass && R_Reflect_PointBelow( p->origin ) )
+			continue;	// under the water that's being reflected
+
 
 		if ( p->alpha > 0.66 )
 			partparms.level = PARTICLE_OPAQUE;

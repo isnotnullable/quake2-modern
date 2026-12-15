@@ -576,6 +576,16 @@ void R_ThreadsFrame (void)
 		r_numthreads = rt_workers + 1;
 	}
 
+	// for benchmark results (cl_bench.c): no GPU involved
+	{
+		char	desc[64];
+		Com_sprintf (desc, sizeof(desc), "%d render threads", r_numthreads);
+		ri.Cvar_Get ("r_gpu", "", 0);
+		ri.Cvar_Get ("r_driver", "", 0);
+		ri.Cvar_Set ("r_gpu", "software");
+		ri.Cvar_Set ("r_driver", desc);
+	}
+
 #ifdef _WIN32
 	if (topo_count)
 		ri.Con_Printf (PRINT_ALL, "cpu topology: %s\n", topo_desc[0] ? topo_desc : "not used");

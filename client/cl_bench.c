@@ -1,0 +1,325 @@
+/*
+** cl_bench.c: benchmark results files (tools/benchmark)
+**
+** With bench_out set, a timedemo records every frame's time and, when the
+** demo ends, adds a run to the JSON file bench_out names (made if missing):
+** the machine (CPU model and features, logical cores, RAM, OS version), and
+** per run the renderer, its GPU and driver strings, the resolution, the
+** build, the settings that matter for speed, the fps and every frame's time.
+** No user name, computer name, path, serial number or address is written,
+** so the files can go straight into the repository (benchmarks/).
+** bench_quit 1 quits afterwards.  Test runs (test_background) don't write
+** config.cfg, so the player's settings are untouched.
+*/
+#include "client.h"
+#include <time.h>
+#include <SDL3/SDL.h>
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <sys/utsname.h>
+#endif
+
+#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
+#define BENCH_X86 1
+#if defined(_MSC_VER)
+#include <intrin.h>
+static void bench_cpuid (unsigned leaf, unsigned sub, unsigned r[4])
+{
+	int	v[4];
+	__cpuidex (v, leaf, sub);
+	r[0] = v[0]; r[1] = v[1]; r[2] = v[2]; r[3] = v[3];
+}
+#else
+#include <cpuid.h>
+static void bench_cpuid (unsigned leaf, unsigned sub, unsigned r[4])
+{
+	__cpuid_count (leaf, sub, r[0], r[1], r[2], r[3]);
+}
+#endif
+#endif
+
+static void bench_strncpyz (char *dst, const char *src, int size)
+{
+	strncpy (dst, src, size - 1);
+	dst[size - 1] = 0;
+}
+
+static void bench_strcat (char *dst, int size, const char *src)
+{
+	int len = strlen (dst);
+	if (len < size - 1)
+		bench_strncpyz (dst + len, src, size - len);
+}
+
+static cvar_t	*bench_out;
+static cvar_t	*bench_quit;
+
+static float	*frame_ms;
+static int		num_frames, max_frames;
+static unsigned long long	last_us;
+
+void CL_Bench_Init (void)
+{
+	bench_out = Cvar_Get ("bench_out", "", 0);
+	bench_quit = Cvar_Get ("bench_quit", "0", 0);
+}
+
+/* each timedemo frame, from V_RenderView */
+void CL_Bench_Frame (void)
+{
+	unsigned long long	now;
+
+	if (!bench_out || !bench_out->string[0])
+		return;
+	now = Sys_Microseconds ();
+	if (cl.timedemo_frames <= 1 || !last_us)
+	{
+		num_frames = 0;		// a new timedemo
+		last_us = now;
+		return;
+	}
+	if (num_frames == max_frames)
+	{
+		float *n = realloc (frame_ms, (max_frames ? max_frames * 2 : 4096) * sizeof(float));
+		if (!n)
+			return;
+		frame_ms = n;
+		max_frames = max_frames ? max_frames * 2 : 4096;
+	}
+	frame_ms[num_frames++] = (now - last_us) / 1000.0f;
+	last_us = now;
+}
+
+/* JSON string: printable ASCII only, quotes and backslashes escaped */
+static void json_str (FILE *f, const char *s)
+{
+	fputc ('"', f);
+	for ( ; s && *s; s++)
+	{
+		unsigned char c = *s;
+		if (c == '"' || c == '\\')
+			fprintf (f, "\\%c", c);
+		else if (c >= 32 && c < 127)
+			fputc (c, f);
+	}
+	fputc ('"', f);
+}
+
+static void cpu_model (char *out, int size)
+{
+#ifdef BENCH_X86
+	unsigned	r[4], brand[12];
+	int			i;
+	char		*s;
+
+	bench_cpuid (0x80000000, 0, r);
+	if (r[0] >= 0x80000004)
+	{
+		for (i = 0; i < 3; i++)
+			bench_cpuid (0x80000002 + i, 0, brand + i * 4);
+		memcpy (out, brand, size < 48 ? size : 48);
+		out[size < 48 ? size - 1 : 47] = 0;
+		for (s = out; *s == ' '; s++)
+			;
+		memmove (out, s, strlen (s) + 1);
+		for (i = strlen (out) - 1; i >= 0 && out[i] == ' '; i--)
+			out[i] = 0;
+		return;
+	}
+#endif
+	bench_strncpyz (out, "unknown", size);
+}
+
+/* instruction sets the software renderer can use (Bulldozer: AVX, no AVX2) */
+static void cpu_features (char *out, int size)
+{
+	out[0] = 0;
+#ifdef BENCH_X86
+	{
+		unsigned	r1[4], r7[4] = {0}, r0[4];
+		bench_cpuid (0, 0, r0);
+		bench_cpuid (1, 0, r1);
+		if (r0[0] >= 7)
+			bench_cpuid (7, 0, r7);
+		if (r1[3] & (1u<<26)) bench_strcat (out, size, "sse2 ");
+		if (r1[2] & (1u<<0))  bench_strcat (out, size, "sse3 ");
+		if (r1[2] & (1u<<9))  bench_strcat (out, size, "ssse3 ");
+		if (r1[2] & (1u<<19)) bench_strcat (out, size, "sse4.1 ");
+		if (r1[2] & (1u<<20)) bench_strcat (out, size, "sse4.2 ");
+		if (r1[2] & (1u<<28)) bench_strcat (out, size, "avx ");
+		if (r1[2] & (1u<<12)) bench_strcat (out, size, "fma ");
+		if (r7[1] & (1u<<5))  bench_strcat (out, size, "avx2 ");
+		if (r7[1] & (1u<<16)) bench_strcat (out, size, "avx512f ");
+	}
+#elif defined(__aarch64__) || defined(_M_ARM64)
+	bench_strcat (out, size, "neon ");
+#endif
+	if (out[0])
+		out[strlen (out) - 1] = 0;
+}
+
+static void os_version (char *out, int size)
+{
+#if defined(_WIN32)
+	typedef LONG (WINAPI *rtlgetversion_t) (OSVERSIONINFOW *);
+	OSVERSIONINFOW		v;
+	rtlgetversion_t		fn = (rtlgetversion_t)(void *)GetProcAddress (GetModuleHandleA ("ntdll.dll"), "RtlGetVersion");
+
+	memset (&v, 0, sizeof(v));
+	v.dwOSVersionInfoSize = sizeof(v);
+	if (fn && fn (&v) == 0)
+		Com_sprintf (out, size, "Windows %lu.%lu.%lu", v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber);
+	else
+		bench_strncpyz (out, "Windows", size);
+#else
+	struct utsname	u;
+	if (uname (&u) == 0)
+		Com_sprintf (out, size, "%s %s %s", u.sysname, u.release, u.machine);	// no host name
+	else
+		bench_strncpyz (out, "unknown", size);
+#endif
+}
+
+static int cmp_float (const void *a, const void *b)
+{
+	float x = *(const float *)a, y = *(const float *)b;
+	return x < y ? -1 : x > y;
+}
+
+/* the run as one JSON object */
+static void write_run (FILE *f, int frames, float seconds)
+{
+	float		*sorted;
+	float		median = 0, p99 = 0;
+	int			i;
+	time_t		t = time (NULL);
+	struct tm	*tm = gmtime (&t);
+	char		date[32];
+
+	strftime (date, sizeof(date), "%Y-%m-%dT%H:%M:%SZ", tm);
+
+	sorted = malloc ((num_frames ? num_frames : 1) * sizeof(float));
+	if (sorted && num_frames)
+	{
+		memcpy (sorted, frame_ms, num_frames * sizeof(float));
+		qsort (sorted, num_frames, sizeof(float), cmp_float);
+		median = sorted[num_frames / 2];
+		p99 = sorted[(num_frames * 99) / 100];
+	}
+	free (sorted);
+
+	fprintf (f, "    {\n      \"date\": ");
+	json_str (f, date);
+	fprintf (f, ",\n      \"build\": ");
+	json_str (f, Com_VersionString ());
+	fprintf (f, ",\n      \"demo\": ");
+	json_str (f, Cvar_VariableString ("bench_demo"));
+	fprintf (f, ",\n      \"renderer\": ");
+	json_str (f, Cvar_VariableString ("vid_ref"));
+	fprintf (f, ",\n      \"gpu\": ");
+	json_str (f, Cvar_VariableString ("r_gpu"));
+	fprintf (f, ",\n      \"driver\": ");
+	json_str (f, Cvar_VariableString ("r_driver"));
+	fprintf (f, ",\n      \"width\": %d,\n      \"height\": %d", viddef.width, viddef.height);
+	fprintf (f, ",\n      \"settings\": {\"sw_texfilter\": %g, \"sw_threads\": %g, \"r_reflect\": %g, \"vid_vsync\": %g, \"vid_maxfps\": %g, \"r_upscaled\": %g}",
+		Cvar_VariableValue ("sw_texfilter"), Cvar_VariableValue ("sw_threads"),
+		Cvar_VariableValue ("r_reflect"), Cvar_VariableValue ("vid_vsync"),
+		Cvar_VariableValue ("vid_maxfps"), Cvar_VariableValue ("r_upscaled"));
+	fprintf (f, ",\n      \"frames\": %d,\n      \"seconds\": %.3f,\n      \"fps\": %.1f", frames, seconds,
+		seconds > 0 ? frames / seconds : 0);
+	fprintf (f, ",\n      \"median_ms\": %.2f,\n      \"p99_ms\": %.2f", median, p99);
+	fprintf (f, ",\n      \"frame_ms\": [");
+	for (i = 0; i < num_frames; i++)
+		fprintf (f, "%s%.2f", i ? (i % 20 ? "," : ",\n        ") : "\n        ", frame_ms[i]);
+	fprintf (f, "\n      ]\n    }");
+}
+
+/* an error ended the run (no map, no demo...): don't sit hidden forever */
+void CL_Bench_Drop (void)
+{
+	if (bench_quit && bench_quit->value)
+		Cbuf_AddText ("quit\n");
+}
+
+/* when a timedemo ends, from CL_Disconnect */
+void CL_Bench_Done (int frames, int msec)
+{
+	char	*old = NULL;
+	long	len = 0;
+	FILE	*f;
+	char	path[MAX_OSPATH];
+
+	if (!bench_out || !bench_out->string[0] || frames <= 0)
+	{
+		if (bench_quit && bench_quit->value)
+			Cbuf_AddText ("quit\n");
+		return;
+	}
+
+	bench_strncpyz (path, bench_out->string, sizeof(path));
+
+	// an existing file: keep it, and add this run before its closing "]}"
+	f = fopen (path, "rb");
+	if (f)
+	{
+		fseek (f, 0, SEEK_END);
+		len = ftell (f);
+		fseek (f, 0, SEEK_SET);
+		old = malloc (len + 1);
+		if (old && fread (old, 1, len, f) == (size_t)len)
+			old[len] = 0;
+		else
+		{
+			free (old);
+			old = NULL;
+		}
+		fclose (f);
+	}
+
+	f = fopen (path, "wb");
+	if (!f)
+	{
+		Com_Printf ("bench: couldn't write %s\n", path);
+		free (old);
+		return;
+	}
+
+	if (old)
+	{
+		char *end = strrchr (old, ']');
+		if (end)
+			*end = 0;
+		while (end && end > old && (end[-1] == '\n' || end[-1] == ' '))
+			*--end = 0;
+		fprintf (f, "%s,\n", old);
+	}
+	else
+	{
+		char	cpu[64], feat[128], os[128];
+
+		cpu_model (cpu, sizeof(cpu));
+		cpu_features (feat, sizeof(feat));
+		os_version (os, sizeof(os));
+		fprintf (f, "{\n  \"format\": 1,\n  \"system\": {\n    \"cpu\": ");
+		json_str (f, cpu);
+		fprintf (f, ",\n    \"cpu_features\": ");
+		json_str (f, feat);
+		fprintf (f, ",\n    \"logical_cores\": %d,\n    \"ram_mb\": %d,\n    \"os\": ",
+			SDL_GetNumLogicalCPUCores (), SDL_GetSystemRAM ());
+		json_str (f, os);
+		fprintf (f, "\n  },\n  \"runs\": [\n");
+	}
+	write_run (f, frames, msec / 1000.0f);
+	fprintf (f, "\n  ]\n}\n");
+	fclose (f);
+	free (old);
+
+	Com_Printf ("bench: %d frames, %.1f fps -> %s\n", frames, msec > 0 ? frames * 1000.0f / msec : 0, path);
+	num_frames = 0;
+	last_us = 0;
+
+	if (bench_quit->value)
+		Cbuf_AddText ("quit\n");
+}

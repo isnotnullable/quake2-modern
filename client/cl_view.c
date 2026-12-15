@@ -488,6 +488,7 @@ void V_RenderView( float stereo_separation )
 		if (!cl.timedemo_start)
 			cl.timedemo_start = Sys_Milliseconds ();
 		cl.timedemo_frames++;
+		CL_Bench_Frame ();
 	}
 
 	// an invalid frame will just use the exact previous refdef
