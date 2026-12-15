@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #57](https://github.com/isnotnullable/quake2-modern/pull/57): software renderer, SSE4.1 surface-cache fill and model skins for Zen+ and Bulldozer
+None right now.
 
 ## Plan
 
@@ -1090,7 +1090,8 @@ they were re-authored in UTC with the same content.)
   pixels as C. About 11% on the 2990WX.
   - `10409a3` isnotnullable (Opus 5.5): ref_soft: SSE4.1 surface-cache fill and model skins
   - `63c2d79` isnotnullable (Opus 5.5): ref_soft: console names the SSE4.1 level
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
+  - `86bb6aa` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #57 merged
 
 - **`0d9dd1d`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #56
   Software render threads' batch hand-off: the main thread spins for a
