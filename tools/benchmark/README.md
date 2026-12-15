@@ -13,11 +13,14 @@ powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Rend
 ```
 
 By default it runs `demo1`, plus `stress` when `baseq2\demos\stress.dm2` is
-there. Each run is a `timedemo` in a hidden window (`test_background 2`),
+there (the 32-player `stress32` demo from the test scenes works well; copy
+it to `baseq2\demos\stress.dm2`). Each run is a `timedemo` in a hidden window (`test_background 2`),
 with vsync, the frame cap and sound off, at the resolution in your config.
 Test runs never write `config.cfg`, and demos are played with `demomap`,
 which leaves the save slots alone, so your settings and saves stay as they
-were. If any run gives no result, the script names it and exits with 1.
+were. Multiplayer demos play as timedemos too: the client no longer resets
+`timedemo` to 0 on a multiplayer demo, which it did before as an anti-cheat
+rule meant for servers. If any run gives no result, the script names it and exits with 1.
 
 The results go to `benchmarks\<date>-<cpu>-<gpu>.json` next to the game. That
 file holds:
