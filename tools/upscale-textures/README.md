@@ -1,7 +1,7 @@
 # AI-upscaled textures
 
 Makes the textures for **Video > world graphics: AI upscaled** (`r_upscaled 1`) and
-**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`) from the original game
+**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`; software renderer: in true colour) from the original game
 files only. Both options are off by default; with them off, or for any texture that has
 no upscaled version, the game uses the original pixel-sharp textures.
 

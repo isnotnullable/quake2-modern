@@ -72,6 +72,8 @@ typedef struct image_s
 	unsigned	*up32;					// r_upscaled: AI-upscaled copy at 2x mip 0, 0xAARRGGBB
 	int			uptried;				// looked for it already (it may not exist)
 	int			upshift;				// up32 is (width << upshift) wide: 1, or 2 for skins
+	unsigned	*uppic;					// r_upscaled_pics: a pic's AI-upscaled copy, 0xAARRGGBB
+	int			uppicw, uppich, uppictried;
 } image_t;
 
 
@@ -578,6 +580,8 @@ extern unsigned	*r_aliasskinup;		// r_aliasskin32's upscaled copy, or NULL
 extern int		r_aliasskinupshift;	// its scale: 1 << shift texels per skin texel
 extern cvar_t	*r_upscaled;
 #define TC_UP_MAXBYTES	(1 << 20)	// biggest upscaled surface cache plane
+extern int		tc2d_x0, tc2d_y0, tc2d_x1, tc2d_y1;	// the frame's upscaled 2D pixels (r_upscaled_pics)
+qboolean R_TC_Begin2D (void);
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
 // the colour currently shown at a pixel (true colour if valid, else palette)
