@@ -24,9 +24,10 @@ section below links to its full write-up there.
 13. [Mods](#mods)
 14. [Starting a multiplayer game](#starting-a-multiplayer-game)
 15. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
-16. [Tools](#tools)
-17. [Testing and CI](#testing-and-ci)
-18. [Known limitations](#known-limitations)
+16. [Discord](#discord)
+17. [Tools](#tools)
+18. [Testing and CI](#testing-and-ci)
+19. [Known limitations](#known-limitations)
 
 ## Building
 
@@ -240,8 +241,8 @@ Full write-up: [Settings menus](../MODERN_CHANGES.md#settings-menus).
   **Pure Q2** turns every modern extra off (the original 8-bit look in
   software, classic cinematics, id's game code, id's blue rail trails);
   **Modern** turns the looks on (true colour, AI art where you made it, HD
-  cinematics where you have them, the smooth menu logo) and switches to the
-  Modern game when it is installed. Display settings (resolution,
+  cinematics where you have them, the smooth menu logo, Discord Rich
+  Presence) and switches to the Modern game when it is installed. Display settings (resolution,
   fullscreen, vsync, frame rate, menu size, Hor+) are not part of it.
   `preset pure` and `preset modern` do the same from the console, and the
   menu says "custom" once you change one of them yourself.
@@ -300,6 +301,29 @@ jail1, at 2.6x to 3.1x the game code's cost, about 0.2 ms a server frame.
 `gamebench <frames> [file]` on a dedicated server measures that on a scripted
 run and checksums the world every frame.
 
+## Discord
+
+Full write-up: [Discord integration](../MODERN_CHANGES.md#discord-integration).
+
+Optional, off by default, and not yet checked against the real Discord app.
+The game talks to the Discord app over its local connection; no Discord SDK
+is linked, so the engine stays GPL.
+
+* Set it in Options > interface > Discord, or with `cl_discord`.
+* `cl_discord 1` shows what you're playing on your Discord profile: menus,
+  single player and skill, deathmatch or co-op when hosting, multiplayer,
+  the map, players in the server and time on the map.
+* `cl_discord 2` also offers Join (friends click it and their game connects
+  to your server, starting it if needed on Windows and Linux) and Ask to
+  Join (the request shows on screen; answer with `discord_accept` or
+  `discord_decline`, which can be bound to keys). Only a public server
+  address is ever offered, never a password; when hosting, set
+  `cl_discord_address` to your public address.
+* `cl_discord_appid` must hold the Discord application id; it's empty until
+  the project's application is registered. `discord_status` shows the state.
+* Invites are sent from Discord's own app; there's no friends list in the
+  game.
+
 ## Tools
 
 | Tool | What it does |
@@ -310,6 +334,7 @@ run and checksums the world every frame.
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos. |
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
+| [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
@@ -323,7 +348,9 @@ changed cvar and command is listed in
 * CI (`.github/workflows/build.yml`) builds Windows with Visual Studio and
   MinGW (32-bit, plus the experimental 64-bit build with bridge32) for every
   pull request and push to `main`, and a universal macOS build for pushes to
-  `main`. The built files are under each run's Artifacts.
+  `main`. The built files are under each run's Artifacts. The Discord tests
+  ([tools/discord-mock](../tools/discord-mock)) run on every pull request
+  and push, with AddressSanitizer and UBSan.
 * Windows is played on real hardware. Linux has been run-tested in a virtual
   display (Mesa). macOS builds in CI but hasn't been run on a
   real Mac.

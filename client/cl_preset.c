@@ -61,6 +61,7 @@ static const presetvar_t preset_vars[] =
 	{ "cl_compass",			"0",	NULL },	// Modern game: objective compass, off unless chosen
 	{ "cl_subtitles",		"0",	NULL },	// subtitles: Modern only, off unless chosen
 	{ "m_smoothspin",		"0",	"1" },	// menu logo turns smoothly instead of id's 10 frames a second
+	{ "cl_discord",			"0",	"1" },	// Discord: what you play on your profile; Join only if chosen
 };
 
 #define NUM_PRESET_VARS	( sizeof( preset_vars ) / sizeof( preset_vars[0] ) )

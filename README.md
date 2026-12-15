@@ -33,12 +33,13 @@ there. Nothing about how the game plays is changed.
 * **Old mods in a 64-bit engine.** An experimental 64-bit Windows build still
   runs 32-bit `gamex86.dll` mods, through the
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
+* **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
+  to Join, off by default; not yet checked against the real Discord app.
 * **Windows, macOS and Linux** on SDL3, built with CMake.
 * **Tools** to benchmark every renderer, script test scenes and make the
   AI-upscaled art.
 
-On the way, in open pull requests: Discord Rich Presence and invites,
-hosting without port forwarding, and automated renderer tests. After that
+On the way, in open pull requests: hosting without port forwarding, and automated renderer tests. After that
 come the mod installer's download links, a server browser and controller
 support. See
 [Status](MODERN_CHANGES.md#status) and [Plan](MODERN_CHANGES.md#plan).
