@@ -84,7 +84,7 @@ Ground rules for everything below:
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); see [Water reflections](#water-reflections)
 
 ### In progress
 
@@ -92,14 +92,13 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Water reflections, software renderer | renderer work | Same plane, view and fresnel as OpenGL and Vulkan (`ref_shared/r_reflect.h`) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Water reflections in the software renderer ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31))
 
 ## Plan
 
@@ -109,12 +108,11 @@ All rendering work comes first, then the other features.
 
 1. ~~**Vulkan renderer**, compatible with Pascal-era (GTX 10-series) GPUs~~
    (done, [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
-2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
-   one shared description in `ref_shared/r_reflect.h` (the water plane chosen
-   each frame, the mirrored view and its clip plane). OpenGL and Vulkan are
-   done in [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) (see
-   [Water reflections](#water-reflections)), and the software renderer
-   matches them; `r_reflect` stays off until all three match.
+2. ~~**Modern water reflections** in every renderer (software, OpenGL,
+   Vulkan)~~ (done: OpenGL and Vulkan in
+   [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29), software in
+   [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31); see
+   [Water reflections](#water-reflections)). `r_reflect` stays off by default.
 3. **Profiling round on the feature-complete renderers**, with OpenGL as the
    baseline: run the busy multiplayer stress-test demo in each renderer,
    record every frame's time, and index each frame's fps to OpenGL's on the
@@ -638,7 +636,8 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
 ## Water reflections
 
 In [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) (OpenGL
-and Vulkan; the software renderer follows with the same design).
+and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
+(software renderer, same design).
 
 * `r_reflect 1` makes water reflect the room above it. It is off by default,
   and with it off nothing is drawn differently from before: the water keeps
@@ -674,6 +673,24 @@ and Vulkan; the software renderer follows with the same design).
   is the second scene pass: turning in place over base2's water
   (`timerefresh`), OpenGL drops from about 1,280 to 730 fps and Vulkan from
   about 1,260 to 880 fps.
+* The software renderer (`ref_soft/r_mirror.c`) does the same with true
+  colour on (`sw_texfilter 1`; the 8-bit renderer has none). The mirrored
+  view is drawn by the ordinary renderer into the top left of the view
+  before the main view draws over it, and its pixels are kept. The water
+  plane is a fifth clip plane for the edge clipper, which makes an edge
+  along the cut as it does for the screen sides (the sky box, only a box
+  around the eye, is left uncut). Entities and particles under the water are
+  left out. Water spans on the plane, opaque and translucent, blend the
+  reflection in per pixel, bilinear, with the view ray, ripple and weight
+  worked out every 16 pixels and stepped between.
+* Checked against OpenGL on base2's water scene: the same reflection (the
+  tunnel and the sky above the viewer), the same weight and ripple. The
+  software renderer's translucent water is 0.30 opaque against OpenGL's
+  0.33, as before, so its pool floor shows a little more. Headless on 4
+  cores at 2560x1440, turning in place over the water goes from about 27 to
+  18 fps; the mirrored view's world pass is most of it, and its size
+  (`r_reflect_scale`) changes little, since the cost is in the BSP walk and
+  edge setup rather than in pixels.
 
 ## Cinematics
 
@@ -822,7 +839,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
 | `cin_blend` | 1 | cross-fade cinematic frames |
-| `r_reflect` | 0 | OpenGL and Vulkan: 1 = water reflects the room above it (see [Water reflections](#water-reflections)) |
+| `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
 | `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies |
 | `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
@@ -899,7 +916,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #31
+  Water reflections in the software renderer: the same plane, mirrored view
+  and fresnel blend as OpenGL and Vulkan, true colour only.
+  - `5edbc02` isnotnullable (Opus 5.5): Water reflections in the software renderer
+
+- **`c45e31d`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Changelog: PR #29 merge hash filled in.
 - **`62b203a`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5) · merge of PR #29
   Water reflections in OpenGL and Vulkan (`r_reflect`, off by default): one
