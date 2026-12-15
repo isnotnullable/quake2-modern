@@ -6,7 +6,7 @@ demos and writes one results file for the machine, ready to commit.
 ## Running
 
 Copy `benchmark.bat` and `benchmark.ps1` next to `quake2.exe` and run
-`benchmark.bat`. To pick demos or renderers, run the script directly:
+`benchmark.bat` (double-click it, or `.\benchmark.bat` in PowerShell). To pick demos or renderers, run the script directly:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File benchmark.ps1 -Demos demo1,stress -Renderers soft,gl
@@ -23,7 +23,8 @@ The results go to `benchmarks\<date>-<cpu>-<gpu>.json` next to the game. That
 file holds:
 
 - the system: CPU model and instruction sets (SSE2 to AVX-512, so a CPU
-  without AVX2 such as Bulldozer shows as such), logical cores, RAM, OS
+  without AVX2 such as Bulldozer shows as such), logical cores (all of them, and how many the
+  32-bit game can use), RAM, OS
   version;
 - for each run: date, build, demo, renderer, GPU and driver strings,
   resolution, the settings that matter for speed, frames, seconds, fps,
