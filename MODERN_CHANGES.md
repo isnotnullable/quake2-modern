@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Software: the sky on every thread ([PR #41](https://github.com/isnotnullable/quake2-modern/pull/41))
 
 ## Plan
 
@@ -126,7 +126,11 @@ All rendering work comes first, then the other features.
      (explosions over base1's outdoor water), took 1.8x its median frame:
      translucent models and translucent polygons were drawn on one thread.
      Both now use every thread
-     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)).
+     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)),
+     which gave 2% on the 2990WX but left that stretch slow. Timing each
+     stage showed the real cause: the sky was drawn by the main thread
+     alone. It now goes to every thread
+     ([PR #41](https://github.com/isnotnullable/quake2-modern/pull/41)).
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -944,7 +948,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #40
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #41
+  Software renderer: the sky is drawn by every render thread, queued with
+  the solid surfaces; it was the main thread's biggest job in outdoor
+  scenes. Same pictures.
+  - `ae5f415` isnotnullable (Opus 5.5): Software: draw the sky on every thread
+
+- **`f5ebead`** · 2026-12-15 01:13 · isnotnullable (Opus 5.5) · merge of PR #40
   Software renderer: translucent models (explosions, smoke) and translucent
   or large textured polygons (water, glass, close sprites) are drawn by
   every render thread in true colour, not just the main thread; same
