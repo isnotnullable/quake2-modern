@@ -77,10 +77,10 @@ mod zaero
 	licence "check"
 }
 
-mod pball
+mod chaos
 {
-	name "Paintball 2"
-	game pball
-	about "Digital Paint's paintball, the Quake 2 version"
-	licence "check"
+	name "Chaos Deathmatch"
+	game chaos
+	about "Deathmatch with extra weapons and gadgets: grapple, proximity mines, laser trip wires"
+	licence "freeware, check before mirroring"
 }

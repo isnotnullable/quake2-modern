@@ -165,16 +165,15 @@ All rendering work comes first, then the other features.
      `tools/mods/hash_mod.py` (archive hosts are not reachable from the
      cloud sessions; SourceForge is, and AQ2:TNG's 2.81 game library and
      client pak there were checked, but Action Quake 2 also needs its 1.52
-     base files). Digital Paint: Paintball 2 is a standalone game whose
-     Windows release is an installer `.exe` only, so it may be swapped for
-     another mod. Nothing is hosted by this
+     base files). Nothing is hosted by this
      project unless a mod's licence allows it. Old self-extracting `.exe`
      installers are not run: such a mod is installed only if a plain archive
      of it exists.
      First list (confirmed by the owner): id's Capture the Flag, Rocket
      Arena 2, Action Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom,
-     Jailbreak, Dday: Normandy, Zaero (single player), Digital Paint:
-     Paintball 2.
+     Jailbreak, Dday: Normandy, Zaero (single player), Chaos Deathmatch.
+     Chaos Deathmatch replaced Digital Paint: Paintball 2, a standalone game
+     whose Windows release is an installer `.exe` only (the owner's call).
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -1229,7 +1228,8 @@ they were re-authored in UTC with the same content.)
   - `939724a` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
   - `b6658a7` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
   - `7bc1864` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
-  - `pending` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
+  - `61a8ded` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
+  - `pending` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
