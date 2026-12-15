@@ -96,7 +96,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Test scenes: `waitready`, and `wait N` counts real frames ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28))
+None right now.
 
 ## Plan
 
