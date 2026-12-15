@@ -101,13 +101,20 @@ All rendering work comes first, then the other features.
    (done, [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)).
 2. **Modern water reflections** in every renderer (software, OpenGL, Vulkan):
    one shared description in `ref_shared/r_reflect.h` (the water plane chosen
-   each frame, the mirrored view and its clip plane), with OpenGL and software
-   by the renderer work and Vulkan matching it; `r_reflect` stays off until
-   all three match.
-3. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
+   each frame, the mirrored view and its clip plane). OpenGL and Vulkan are
+   built together (a first OpenGL version is on the `water-reflections`
+   branch), and the software renderer matches them; `r_reflect` stays off
+   until all three match.
+3. **Profiling round on the feature-complete renderers**, with OpenGL as the
+   baseline: run the busy multiplayer stress-test demo in each renderer,
+   record every frame's time, and index each frame's fps to OpenGL's on the
+   same frame (software/OpenGL and Vulkan/OpenGL per frame, with a chart).
+   OpenGL and Vulkan get no further optimization; the numbers guide the
+   software renderer's next step.
+4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, NEON on ARM Macs), keeping the plain C path as the
    reference.
-4. **Multiplayer**
+5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
@@ -139,8 +146,8 @@ All rendering work comes first, then the other features.
        it in that player's colour.
      - On stock or third-party servers, which don't relay colours, rail
        trails fall back to your own local `cl_railcolor` setting.
-5. **Controller support**, with no aim assist beyond what the original game had.
-6. **First-run setup** (find the game data, pick display and controls). Its
+6. **Controller support**, with no aim assist beyond what the original game had.
+7. **First-run setup** (find the game data, pick display and controls). Its
    first question is the **Pure Q2 / Modern** choice below.
    - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
      menus. **Pure Q2** turns off every optional modern feature (true colour
@@ -150,7 +157,7 @@ All rendering work comes first, then the other features.
      still be changed on its own afterwards. Per the [scope rule](#scope-rule),
      every feature must be optional and covered by this switch; anything that
      can't be turned off this way doesn't ship.
-7. **Quality of life**
+8. **Quality of life**
    - Uncapped framerate (in progress, PR #8)
    - Multiple quicksave slots
    - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
@@ -158,7 +165,7 @@ All rendering work comes first, then the other features.
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch.
-8. **macOS build**, tested in CI only.
+9. **macOS build**, tested in CI only.
 
 ### Backlog (not soon)
 
