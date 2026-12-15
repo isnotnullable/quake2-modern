@@ -1848,7 +1848,8 @@ they were re-authored in UTC with the same content.)
   Fix: the macOS universal build's arm64 half failed in the software
   renderer (`r_simd_sse41` was declared only for x86, since PR #57).
   - `59621e2` isnotnullable (Opus 5.5): ref_soft: r_simd_sse41 declared outside the x86 block (macOS arm64 build)
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #76
+  - `dd3c3f3` isnotnullable (Opus 5.5): Changelog: PR #76
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
 
 - **`c218b5a`** · 2026-12-15 22:45 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
