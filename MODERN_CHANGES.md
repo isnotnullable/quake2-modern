@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #59](https://github.com/isnotnullable/quake2-modern/pull/59): docs: AI-upscaled texture examples
 
 ## Plan
 
@@ -1123,6 +1123,7 @@ stress demo. The last of them merged at 06:03 UTC.
 | PR #56 | software: faster thread hand-off between job batches |
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 | PR #58 | software: AI-upscaled walls and skins at 2x |
+| PR #59 | docs: AI-upscaled texture examples (screenshots) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1145,6 +1146,12 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
+  Docs: AI-upscaled texture examples, five original-against-AI screenshot
+  pairs with 1:1 details (screenshots only, no textures).
+  - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #59
 
 - **`66d2261`** · 2026-12-15 14:36 · isnotnullable (Opus 5.5) · merge of PR #58
   Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
