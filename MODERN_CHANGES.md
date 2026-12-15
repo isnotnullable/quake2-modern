@@ -92,7 +92,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run: software in the cloud (frame hashes) and all three renderers on the owner's PC (GTX 1080 Ti) |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run: software in the cloud (frame hashes) and all three renderers on the owner's PC (GTX 1080 Ti) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -102,7 +102,8 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
-- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): renderer test suite (frame-exact `capture`, `rtcompare`, 20 demos); software renderer: models at the right screen edge no longer race between threads
+- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): bridge32: 32-bit `gamex86.dll` mods in a 64-bit engine; game-logic benchmark
+- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite (frame-exact `capture`, `rtcompare`, 20 demos); software renderer: models at the right screen edge no longer race between threads
 
 ## Plan
 
@@ -704,7 +705,7 @@ thread (game, client, sound and its share of drawing) to the fastest; on the
 The output doesn't depend on the thread count, the SIMD path or the run:
 the renderer test suite's frame hashes ([tools/rendertest](tools/rendertest))
 are the same with 1 and 4 threads and with `sw_simd 0`. That check found a
-race ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)): a model triangle's span part took its first row from its first
+race ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)): a model triangle's span part took its first row from its first
 span's address, which gave the next row when that span started just past
 the right edge of the screen, so the band below drew those rows too, and a
 few pixels of models cut by the right edge changed from run to run.
@@ -1209,7 +1210,7 @@ nothing more landed until the owner was back.
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
 | PR #63 | software thread-scaling chart; 64-bit Windows fixes |
-| PR #65 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
+| PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1232,7 +1233,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
   fixed 100 frames of game time a second with seeded effects and reads
   every frame back; `rtcompare` compares the renderers frame by frame as
@@ -1240,8 +1241,9 @@ they were re-authored in UTC with the same content.)
   edge no longer race between render threads. Command-line commands are no
   longer cut at a `+` or `-` inside an argument.
   - `923a6db` isnotnullable (Opus 5.5): Software renderer: models at the right screen edge drawn by the band that owns their rows
-  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-nc7d8s
-  - `pending` isnotnullable (Opus 5.5): Renderer test suite: frame-exact capture and frame-by-frame comparison
+  - `2df0182` isnotnullable (Opus 5.5): Merge main into claude/project-thread-nc7d8s
+  - `d245044` isnotnullable (Opus 5.5): Renderer test suite: frame-exact capture and frame-by-frame comparison
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #66 number, open pull requests
 
 - **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
   Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
