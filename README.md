@@ -9,6 +9,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
   GL-like look, multithreading across every CPU core and a built-in profiler
 * id's final 3.21 fixes on top of the 3.19 source id published on GitHub
 * A Vulkan renderer (Vulkan 1.1, GTX 10-series and newer) that looks the same as OpenGL
+* Optional water reflections (OpenGL and Vulkan), off by default
 * Sound fixes, including the long-standing missing sound effects, and a
   sound output device choice
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
