@@ -286,6 +286,18 @@ extern	game_export_t	*ge;
 
 void SV_InitGameProgs (void);
 void SV_ShutdownGameProgs (void);
+
+//
+// sv_bridge32.c: 32-bit gamex86.dll in a 64-bit engine
+//
+extern	void (*sv_edict_touch) (edict_t *ent);	// area searches call it, when set
+#ifdef USE_BRIDGE32
+extern	cvar_t	*sv_bridge32;
+game_export_t *SV_Bridge32_GetGameAPI (game_import_t *import);
+void SV_Bridge32_InitGame (void);
+void SV_Bridge32_Unload (void);
+qboolean SV_Bridge32_Active (void);
+#endif
 void SV_InitEdict (edict_t *e);
 
 

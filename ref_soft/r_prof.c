@@ -121,7 +121,11 @@ static DWORD WINAPI Prof_Thread (LPVOID unused)
 			ctx.ContextFlags = CONTEXT_CONTROL;
 			if (GetThreadContext (prof_threads[i], &ctx))
 			{
+#ifdef _WIN64
+				Prof_Add ((uintptr_t)ctx.Rip, i);
+#else
 				Prof_Add (ctx.Eip, i);
+#endif
 				prof_samples[i]++;
 			}
 			ResumeThread (prof_threads[i]);

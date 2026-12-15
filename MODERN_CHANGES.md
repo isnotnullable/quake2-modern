@@ -20,7 +20,7 @@ README.md, this file and every other .md file for stale text.
 3. [Plan](#plan): [planned, in order](#planned-in-this-order), [backlog](#backlog-not-soon)
 4. [Building](#building)
 5. [Base version: 3.21](#base-version-321)
-6. [Platforms and 64-bit](#platforms-and-64-bit)
+6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
 8. [High-resolution UI](#high-resolution-ui)
 9. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
@@ -95,12 +95,14 @@ Ground rules for everything below:
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
+| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | open PR (see below) | Works in a 64-bit Linux build on base1, base2, save/load and map changes, and the 64-bit Windows build compiles; the same `gamex86.dll` run natively (32-bit build) and bridged (64-bit build) on the owner's 2990WX is next. See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
+- PR (bridge32): 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 emulator; experimental 64-bit Windows build in CI; `gamebench` command
 
 ## Plan
 
@@ -284,6 +286,8 @@ All rendering work comes first, then the other features.
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
   - Until this lands, the Windows build stays 32-bit so every existing mod works.
+  - First version: open PR, see
+    [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
 ## Building
 
@@ -300,7 +304,14 @@ tree but are not maintained.
           -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
     cmake --build build
 
+    # 64-bit Windows from Linux (experimental): runs 32-bit gamex86.dll mods
+    # through bridge32, fetched at the pinned commit (or -DBRIDGE32_DIR=<checkout>)
+    cmake -S . -B build64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
+          -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
+    cmake --build build64
+
     # macOS (brew install sdl3) or Linux with SDL3 installed
+    # (add -DQ2_BRIDGE32=ON to run 32-bit gamex86.dll mods through bridge32)
     cmake -S . -B build && cmake --build build
 
 Everything lands in `build/release/`, laid out like an install. Copy the files
@@ -314,7 +325,8 @@ Notes:
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
-* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
+* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
+  32-bit, and an experimental 64-bit MinGW build with bridge32)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
   The built files are under each run's Artifacts. A newer push cancels the
@@ -372,7 +384,10 @@ tree but are no longer built.
 | `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
-* **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
+* **Windows** release builds stay 32-bit and keep `gamex86.dll`, so existing mods
+  still load. A 64-bit Windows build (MinGW in CI, experimental) loads a 64-bit
+  `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32 (next
+  section).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
   `offsetof` instead of pointer-to-int casts in the save-game field tables and
   the server's entity links, a 32-bit MD4 word, a fixed vertex stride in the
@@ -383,6 +398,64 @@ tree but are no longer built.
   virtual display with both renderers (Mesa), including a map, transparent
   surfaces, a cinematic and sound. macOS builds in CI but has not been run on
   real hardware.
+
+### 32-bit mods in a 64-bit engine (bridge32)
+
+[bridge32](https://github.com/isnotnullable/bridge32) is a separate MIT-licensed
+library that loads a 32-bit x86 Windows DLL into a 64-bit process and runs its
+code (an x86-32 JIT on x86-64 hosts, an interpreter elsewhere), with a built-in
+kernel32 and C runtime. `server/sv_bridge32.c` is the Quake 2 side: it gives
+the guest DLL a 32-bit `game_import_t` and gives the server a normal
+`game_export_t`.
+
+* **When it's used:** 64-bit builds with bridge32 compiled in (on by default
+  for 64-bit Windows, `-DQ2_BRIDGE32=ON` on 64-bit Linux and macOS) load the
+  native `game.dll`/`game.so` first and fall back to `gamex86.dll`;
+  `sv_bridge32 1` uses `gamex86.dll` even when a native game is there.
+* **Edicts:** the game's edicts stay in guest memory in the 32-bit layout. The
+  server works on a host-layout mirror of the part it knows about (entity state,
+  the client's player state, bounds, solidity, links), written to the guest
+  before each game call and read back after it, and read back mid-call for each
+  edict a trace or area search touches, so collision always sees the game's
+  latest values. Pointer fields (client, owner) are translated, and the
+  server's area links stay in the mirror.
+* **Everything else:** cvars handed to the game are guest copies kept in step
+  before each call; `TagMalloc`/`FreeTags` use the guest heap; `trace_t`
+  surfaces point at a guest copy of the map's surfaces; `Pmove` runs in the
+  engine and calls back into the game's own trace; `gi.error` ends the game
+  call and then drops the server as usual; save games go to the same files,
+  through the guest's C runtime, confined to `basedir`.
+* **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
+  bad configstring index and the like) jumps out of the emulator without
+  unwinding it; mods that use threads or other Win32 APIs bridge32 doesn't
+  have yet stop with the missing function's name.
+
+`gamebench <frames> [file]` (any build, dedicated server) measures the game
+code: it puts a scripted player in client slot 1 (no network), gives it god
+mode, runs, turns, jumps and fires on a fixed script so monsters wake and
+fight, and times each frame's `ClientThink` + `RunFrame`. After every frame it
+checksums every edict in use, so the same DLL must give the same checksums
+natively and bridged. For example:
+
+    quake2 +set dedicated 1 +set coop 1 +set sv_bridge32 1 +map base1 +gamebench 1000 bench.txt +quit
+
+(A dedicated server now runs the rest of the command line after `+map`; it used
+to wait for a client that never came.)
+
+First results, base1, 1,000 frames, in a cloud container (Intel Xeon, 2.3 GHz,
+64-bit Linux build; the same game sources built three ways):
+
+| game code | per 100 ms frame | checksums |
+|---|---:|---|
+| native 64-bit `game.so` | 49 µs | (different compiler and `rand()`, so not comparable) |
+| `gamex86.dll` (MinGW, SSE2 like the release build), bridged, JIT | 140 µs | JIT = interpreter |
+| `gamex86.dll` (MinGW, x87 like 1990s mods), bridged, JIT | 170 µs | JIT = interpreter |
+| the same, bridge32's interpreter (`BRIDGE32_JIT=0`) | 401 µs / 453 µs | |
+
+That is about 3x the native 64-bit cost, and well under 1% of a 100 ms server
+frame. The exact comparison (the same DLL natively in the 32-bit build and
+bridged in the 64-bit build, which must match checksum for checksum) is being
+run on the owner's 2990WX.
 
 ## Display
 
@@ -1054,13 +1127,16 @@ All are saved to `config.cfg` unless noted.
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 
 ## Known limitations
 
-* Windows builds are 32-bit only (for mod compatibility).
+* Windows release builds are 32-bit (for mod compatibility); the 64-bit build
+  that runs 32-bit mods through bridge32 is experimental and hasn't been played
+  on real hardware yet.
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
 * macOS is built in CI but untested on real hardware.
