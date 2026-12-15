@@ -39,6 +39,11 @@ These shots were taken before
 software renderer still lights the glass panel on the right, so its emblem
 doesn't show; with the fix it is drawn unlit, like GL and Vulkan.
 
+The three renderers are also compared automatically on old deathmatch demos:
+a deterministic test mode (`test_shots`) plays a demo and saves screenshots at
+fixed demo times, identical from run to run, so any difference between
+renderers is a real one. See [tools/rendertest](tools/rendertest/README.md).
+
 ## No support
 
 This is a personal project, shared as-is. Bug reports, feature requests and

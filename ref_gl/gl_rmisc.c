@@ -92,6 +92,33 @@ typedef struct _TargaHeader {
 } TargaHeader;
 
 
+/*
+==================
+R_ShotName
+
+"screenshot <name>" writes scrnshot/<name>.tga: a fixed name for automated
+test runs.  Only letters, digits, '-', '_' and '.' are kept.  Returns false
+when no name was given.
+==================
+*/
+static qboolean R_ShotName (char *out, int size)
+{
+	const char	*in;
+	int			n;
+
+	if (ri.Cmd_Argc () < 2)
+		return false;
+	in = ri.Cmd_Argv (1);
+	for (n = 0 ; *in && n < size - 5 ; in++)
+		if ((*in >= 'a' && *in <= 'z') || (*in >= 'A' && *in <= 'Z') || (*in >= '0' && *in <= '9')
+			|| *in == '-' || *in == '_' || *in == '.')
+			out[n++] = *in;
+	if (!n)
+		return false;
+	strcpy (out + n, ".tga");
+	return true;
+}
+
 /* 
 ================== 
 GL_ScreenShot_f
@@ -114,7 +141,13 @@ void GL_ScreenShot_f (void)
 // 
 	strcpy(picname,"quake00.tga");
 
-	for (i=0 ; i<=99 ; i++) 
+	if (R_ShotName (picname, sizeof(picname)))
+	{
+		// "screenshot <name>" (automated tests): a fixed name, overwritten
+		Com_sprintf (checkname, sizeof(checkname), "%s/scrnshot/%s", ri.FS_Gamedir(), picname);
+		i = 0;
+	}
+	else for (i=0 ; i<=99 ; i++) 
 	{ 
 		picname[5] = i/10 + '0'; 
 		picname[6] = i%10 + '0'; 

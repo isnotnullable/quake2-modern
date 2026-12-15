@@ -29,9 +29,10 @@ changelog. Every pull request updates it in the same change.
 13. [Sound](#sound)
 14. [Input and modern defaults](#input-and-modern-defaults)
 15. [New and changed cvars](#new-and-changed-cvars)
-15. [Known limitations](#known-limitations)
-16. [History](#history)
-17. [Changelog](#changelog)
+16. [Render tests](#render-tests)
+17. [Known limitations](#known-limitations)
+18. [History](#history)
+19. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -83,6 +84,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
+| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; cloud captures of 6 community demos in all three renderers, the owner's-PC Vulkan run, and the renderer diff list in progress. Next: golden images checked in CI, one scene per effect |
 
 ### Open pull requests
 
@@ -754,9 +756,26 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_shots` | 0 | for automated render tests (not saved): N = play a demo deterministically (every frame steps 10 ms), save `scrnshot/<test_shotname>_<sec>.tga` every N seconds of demo time, quit when the demo ends; `config.cfg` is not written. See [Render tests](#render-tests) |
+| `test_shotname` | shot | file name prefix for `test_shots` |
+| `test_skipdraw` | 1 | with `test_shots`: draw only the frames that are saved (the client still runs every frame) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
 
-Commands: `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `screenshot [name]` (with a name, all three renderers write `scrnshot/<name>.tga`, overwriting), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+
+## Render tests
+
+Renderer parity is checked by playing old community deathmatch demos
+(protocol 34, stock q2dm maps) in all three renderers and comparing
+screenshots taken at the same demo times. The demos and game data are not in
+this repository. `test_shots` makes the runs deterministic: every frame steps
+the game, client and console clocks by exactly 10 ms whatever the wall clock
+does, the client's random numbers are reseeded from the client clock every
+frame, and shots are taken exactly on server frames. Two runs of the same
+renderer give bit-identical images. The scripts, the diff and contact-sheet
+tools, and `fakebots.py` (scripted crowds of 32 to 64 network players for
+stress-test demos, recorded from a flying camera) are in
+[tools/rendertest](tools/rendertest/README.md).
 
 ## Known limitations
 
