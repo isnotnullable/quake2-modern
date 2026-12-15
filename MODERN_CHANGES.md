@@ -126,7 +126,11 @@ All rendering work comes first, then the other features.
      (explosions over base1's outdoor water), took 1.8x its median frame:
      translucent models and translucent polygons were drawn on one thread.
      Both now use every thread
-     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)).
+     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)),
+     which gave 2% on the 2990WX but left that stretch slow. Timing each
+     stage showed the real cause: the sky was drawn by the main thread
+     alone. It now goes to every thread
+     ([PR #41](https://github.com/isnotnullable/quake2-modern/pull/41)).
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -960,7 +964,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #41
+  Software renderer: the sky is drawn by every render thread, queued with
+  the solid surfaces; it was the main thread's biggest job in outdoor
+  scenes. Same pictures.
+  - `ae5f415` isnotnullable (Opus 5.5): Software: draw the sky on every thread
+  - `5f2082f` isnotnullable (Opus 5.5): Docs: the sky on every thread (PR #41)
+  - `3a7315b` isnotnullable (Opus 5.5): Merge main into soft-sky-mt
+
+- **`1c1c9c2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #37
   AI textures keep their grit: fine grit, synthesised at the full
   resolution, is added to the plain parts of walls and skins (not to busy
   detail such as markings); model skins are padded along their UV islands so seams
@@ -970,7 +982,7 @@ they were re-authored in UTC with the same content.)
   - `b34ac21` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
   - `8578647` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
   - `d7c3fae` isnotnullable (Opus 5.5): Grit on plain surfaces, none on busy detail
-  - `pending` isnotnullable (Opus 5.5): Merge main into the PR #37 branch; status
+  - `cfad02d` isnotnullable (Opus 5.5): Merge main into the PR #37 branch; status
 - **`9182967`** · 2026-12-15 01:17 · isnotnullable (Opus 5.5)
   Changelog: PR #32 and #35 merge hashes filled in.
 - **`590b1b4`** · 2026-12-15 01:18 · isnotnullable (Opus 5.5) · merge of PR #35
@@ -987,7 +999,7 @@ they were re-authored in UTC with the same content.)
   - `e7d9da5` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
   - `9ab1c82` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
   - `bfb57a8` isnotnullable (Opus 5.5): Merge main into reflect-plane-centre
-- **`f5ebead`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #40
+- **`f5ebead`** · 2026-12-15 01:13 · isnotnullable (Opus 5.5) · merge of PR #40
   Software renderer: translucent models (explosions, smoke) and translucent
   or large textured polygons (water, glass, close sprites) are drawn by
   every render thread in true colour, not just the main thread; same

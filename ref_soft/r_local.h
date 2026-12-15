@@ -522,6 +522,7 @@ typedef struct
 	espan_t		*spans;
 	unsigned	*cacheblock32;		// 32-bit source for SPAN_TC without a cache (sky)
 	int			vmin, vmax;			// rows the spans cover (queued jobs)
+	qboolean	noz, zonly;			// queued sky: texture and depth as two jobs
 } spanparams_t;
 extern unsigned *r_turb_pbase32;
 extern qboolean r_turb_reflect;	// that water is on the reflection plane (r_mirror.c)
