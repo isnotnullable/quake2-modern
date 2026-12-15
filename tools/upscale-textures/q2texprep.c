@@ -15,8 +15,10 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       of the two side strips for an AI inpainting model to fill.
 
   q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]
-      Scales the filled canvas to 16:9 at the conback's height and puts the
-      full-resolution conback back in the middle, blended at the seams.
+      Puts the full-resolution conback in the middle of a 16:9 image at its
+      height and fills the sides with its own outer band, mirrored.  With
+      --ai-sides, keeps the filled canvas's painted sides instead, matched
+      to the original and blended at the seams.
 
   q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]
       Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,

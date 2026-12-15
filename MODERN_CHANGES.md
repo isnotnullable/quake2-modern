@@ -1013,7 +1013,8 @@ they were re-authored in UTC with the same content.)
   - `e2f652a` isnotnullable (Opus 5.5): 16:9 console: match the painted sides to the original
   - `547c7c6` isnotnullable (Opus 5.5): Changelog: PR #47
   - `4005454` isnotnullable (Opus 5.5): 16:9 console: gentler colour match (block stats, gain 0.67–1.5)
-  - `pending` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
+  - `852b167` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
+  - `pending` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
