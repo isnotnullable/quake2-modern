@@ -16,6 +16,9 @@
 # inside it (2560x1440 gives 1920x1440); STRETCH=1 fills WxH exactly.  Above
 # 1280x960 the extra detail is Lanczos, not AI.  A video already made at
 # another size is re-encoded from the frames kept in the work folder.
+# Look: DEBAND=1 smooths palette banding, SHARPEN=0..1 (contrast adaptive
+# sharpening) and GRAIN=0..20 (film grain) apply at the output size.  The
+# Windows script also has a settings window and previews (upscale.ps1 -Gui).
 # Copy the results to baseq2/video/ai/.  They are derived from id Software's
 # videos: keep them on your own machine, never commit or share them.
 #
@@ -35,6 +38,9 @@ QUALITY=${QUALITY:-9}        # theora quality 0-10
 WORK=${WORK:-$OUT/work}
 RES=${RES:-desktop}
 STRETCH=${STRETCH:-0}
+DEBAND=${DEBAND:-0}
+SHARPEN=${SHARPEN:-0}
+GRAIN=${GRAIN:-0}
 
 if [ "$RES" = desktop ]; then
 	RES=$( (xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1x\2/p'
@@ -50,6 +56,11 @@ fi
 W=$((W - W % 2)); H=$((H - H % 2))   # yuv420p needs even sizes
 [ "$W" -ge 64 ] && [ "$H" -ge 48 ] || { echo "output size ${W}x$H is too small" >&2; exit 1; }
 echo "output: ${W}x$H"
+VF="scale=$W:$H:flags=lanczos"
+[ "$DEBAND" = 1 ] && VF="deband=1thr=0.02:2thr=0.02:3thr=0.02:range=16:blur=1,$VF"
+[ "$SHARPEN" != 0 ] && VF="$VF,cas=strength=$SHARPEN"
+[ "$GRAIN" != 0 ] && VF="$VF,noise=c0s=$GRAIN:c0f=t+u"
+STAMP="$W x$H $DEBAND $SHARPEN $GRAIN $QUALITY $MODEL $INTERP"
 
 names=("$@")
 if [ ${#names[@]} -eq 0 ]; then
@@ -59,9 +70,11 @@ mkdir -p "$OUT" "$WORK"
 
 for n in "${names[@]}"; do
 	if [ -f "$OUT/$n.ogv" ]; then
-		have=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$OUT/$n.ogv" 2>/dev/null || true)
-		[ "$have" = "${W}x$H" ] && { echo "$n: done already"; continue; }
-		echo "$n: is $have, re-making at ${W}x$H"
+		if [ -f "$WORK/$n/made-with.txt" ]; then have=$(cat "$WORK/$n/made-with.txt")
+		else have=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$OUT/$n.ogv" 2>/dev/null || true)
+			[ "$have" = "${W}x$H" ] && have=$STAMP; fi
+		[ "$have" = "$STAMP" ] && { echo "$n: done already"; continue; }
+		echo "$n: made with other settings, re-making"
 	fi
 	w="$WORK/$n"; mkdir -p "$w/src" "$w/interp" "$w/up"
 	echo "== $n"
@@ -91,7 +104,8 @@ for n in "${names[@]}"; do
 	fi
 	pattern=%08d.png; [ "$INTERP" = 1 ] || pattern=%06d.png
 	ffmpeg -v error -y -framerate $fps -i "$w/up/$pattern" -i "$w/audio.wav" \
-		-vf "scale=$W:$H:flags=lanczos" -c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -f ogg "$OUT/$n.ogv.tmp.ogv"
+		-vf "$VF" -c:v libtheora -q:v "$QUALITY" -pix_fmt yuv420p -c:a libvorbis -q:a 6 -f ogg "$OUT/$n.ogv.tmp.ogv"
 	mv "$OUT/$n.ogv.tmp.ogv" "$OUT/$n.ogv"
+	echo "$STAMP" > "$w/made-with.txt"
 	echo "$n: $OUT/$n.ogv"
 done
