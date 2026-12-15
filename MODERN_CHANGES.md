@@ -94,14 +94,14 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #57](https://github.com/isnotnullable/quake2-modern/pull/57): software renderer, SSE4.1 surface-cache fill and model skins for Zen+ and Bulldozer
 
 ## Plan
 
@@ -184,8 +184,16 @@ All rendering work comes first, then the other features.
      semaphore, and the shared counters sit on cache lines of their own,
      which took the stress demo from 83.8 to 94.6 fps (demo1 unchanged).
      A first version, which spun with locked reads on a line shared with
-     the job counter, cost 20%. Next: SSE2 versions of the surface-cache fill and model skins for Zen+
-     and Bulldozer.
+     the job counter, cost 20%.
+   - SSE4.1 versions of the surface-cache fill and model skins (four
+     pixels a step, plain loads instead of gathers) for CPUs whose timing
+     picks SSE2: Zen 1, Zen+ and Bulldozer
+     ([PR #57](https://github.com/isnotnullable/quake2-modern/pull/57)).
+     On the 2990WX (3 runs each, on a build that still had the slow
+     spinning, so compare within the row): C, SSE2 + SSE4.1 and AVX2 gave
+     64.2, 72.0 and 70.0 fps on demo1 and 67.6, 74.9 and 74.8 on the
+     stress demo. The default picks SSE2 + SSE4.1 there. Next: the main
+     thread's serial work (edge scan) and the frame compose.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -949,7 +957,7 @@ All are saved to `config.cfg` unless noted.
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
 | `scr_showfps` | 0 | frame rate counter |
-| `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2; 2 = AVX2 (SSE2 without it) |
+| `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
@@ -1076,7 +1084,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #56
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #57
+  Software renderer: SSE4.1 surface-cache fill and model skins, used
+  where the start-up timing picks SSE2 (Zen 1, Zen+, Bulldozer); the same
+  pixels as C. About 11% on the 2990WX.
+  - `10409a3` isnotnullable (Opus 5.5): ref_soft: SSE4.1 surface-cache fill and model skins
+  - `63c2d79` isnotnullable (Opus 5.5): ref_soft: console names the SSE4.1 level
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
+
+- **`0d9dd1d`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #56
   Software render threads' batch hand-off: the main thread spins for a
   batch to finish, wakes only sleeping threads, each on its own semaphore,
   and the shared counters have cache lines of their own. Stress demo 83.8
@@ -1086,7 +1102,7 @@ they were re-authored in UTC with the same content.)
   - `c27ae5d` isnotnullable (Opus 5.5): ref_soft: render threads spin between job batches (sw_threadspin)
   - `abe92f2` isnotnullable (Opus 5.5): Docs: sw_threadspin; PR #55 merged
   - `03757ce` isnotnullable (Opus 5.5): ref_soft: spin on plain loads, counters on their own cache lines
-  - `pending` isnotnullable (Opus 5.5): ref_soft: sw_threadspin off by default; 2990WX results
+  - `51891d1` isnotnullable (Opus 5.5): ref_soft: sw_threadspin off by default; 2990WX results
 
 - **`f0a808f`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #55
   2990WX benchmark results for build 5418ac2, with the 32-player stress
