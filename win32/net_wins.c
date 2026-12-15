@@ -682,6 +682,26 @@ void NET_OpenIPX (void)
 
 /*
 ====================
+NET_ServerPort
+
+The UDP port the server socket is bound to, or 0 if it isn't open
+(for the router port mapping in net_portmap.c).
+====================
+*/
+int NET_ServerPort (void)
+{
+	struct sockaddr_in	sa;
+	int	len = sizeof(sa);
+
+	if (!ip_sockets[NS_SERVER])
+		return 0;
+	if (getsockname (ip_sockets[NS_SERVER], (struct sockaddr *)&sa, &len) != 0)
+		return 0;
+	return ntohs (sa.sin_port);
+}
+
+/*
+====================
 NET_Config
 
 A single player game will only use the loopback code

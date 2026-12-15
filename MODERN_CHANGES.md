@@ -30,11 +30,12 @@ README.md, this file and every other .md file for stale text.
 13. [AI-upscaled textures](#ai-upscaled-textures)
 14. [Sound](#sound)
 15. [Input and modern defaults](#input-and-modern-defaults)
-16. [New and changed cvars](#new-and-changed-cvars)
-17. [Known limitations](#known-limitations)
-18. [Project activity](#project-activity)
-19. [History](#history)
-20. [Changelog](#changelog)
+16. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+17. [New and changed cvars](#new-and-changed-cvars)
+18. [Known limitations](#known-limitations)
+19. [Project activity](#project-activity)
+20. [History](#history)
+21. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -94,13 +95,23 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
-| Full settings menus | not started | Next |
+| Full settings menus | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Settings menus, Pure Q2 / Modern preset, Modern game DLL: open, awaiting review |
+| Hosting without port forwarding | [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68) | UPnP and NAT-PMP port opening built and tested against a mock router; waiting for a test on a real router. See [Hosting a multiplayer game](#hosting-a-multiplayer-game) |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+| PR | what |
+|---|---|
+| [#42](https://github.com/isnotnullable/quake2-modern/pull/42) | Render tests: deterministic demo screenshots and stress-test demos |
+| [#48](https://github.com/isnotnullable/quake2-modern/pull/48) | Discord integration: Rich Presence, Join and Ask to Join without the SDK |
+| [#49](https://github.com/isnotnullable/quake2-modern/pull/49) | Settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles |
+| [#64](https://github.com/isnotnullable/quake2-modern/pull/64) | AI menu font with sharp outlines; fix white Video banner in OpenGL |
+| [#65](https://github.com/isnotnullable/quake2-modern/pull/65) | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
+| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos |
+| [#67](https://github.com/isnotnullable/quake2-modern/pull/67) | Software renderer: AI-upscaled menu, HUD and console art |
+| [#68](https://github.com/isnotnullable/quake2-modern/pull/68) | Hosting without port forwarding: the router opens the port by itself (UPnP / NAT-PMP) |
 
 ## Plan
 
@@ -198,6 +209,11 @@ All rendering work comes first, then the other features.
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **Modern only.**
    - Join friends through invite links.
+   - Hosting without port forwarding: the game asks the router to open
+     the server's port (UPnP IGD, NAT-PMP) and says where others can join
+     ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)).
+     Later, maybe: NAT hole punching through the Discord integration for
+     routers that refuse, and a relay as the last resort.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
    - Bots (optional, nice to have). Prefer existing Quake 2 bots (for
@@ -1040,6 +1056,52 @@ again.
 * Always run (`cl_run 1`), crosshair on, `fov 90` with Hor+
 * Borderless fullscreen (`vid_fullscreen 2`) at desktop resolution (mode 25)
 
+## Hosting a multiplayer game
+
+Players outside your home can only reach a game you host if your router
+forwards the server's UDP port (27910 by default) to your PC. Most people
+have never set that up, so the game asks the router to do it, the way modern
+games do:
+
+1. **UPnP IGD.** The game finds the router on the local network (SSDP),
+   reads its description, and asks it to forward UDP 27910 to this PC
+   (`AddPortMapping`), then asks for its public address. WANIPConnection v1
+   and v2 and WANPPPConnection routers are understood.
+2. **NAT-PMP** (RFC 6886), if no UPnP router answered: Apple routers and
+   most routers that speak PCP.
+
+It starts when a game for more than one player is started (deathmatch,
+co-op, or a dedicated server) and runs in the background, so the server
+starts at once. The mapping is leased for an hour and renewed every half
+hour while the server runs, and removed when the server stops or the game
+quits; if the game crashes, the router drops it within the hour. A
+single-player game never touches the router. The code is
+[qcommon/net_portmap.c](qcommon/net_portmap.c), written for this project
+(no library), IPv4 only.
+
+A few seconds after you are in the game, a notice at the top of the screen
+says what happened, in plain words (also printed to the console; `portmap`
+prints it again, `portmap retry` asks the router again):
+
+| What happened | What the notice says |
+|---|---|
+| The router opened the port | Others can join you at *public address*:27910, and the address for players on your own network |
+| No router answered | UPnP is probably off: turn it on in the router, or forward UDP 27910 to *this PC's address* |
+| The router said no | Forward UDP 27910 to *this PC's address* in the router's settings (with the router's error code) |
+| Another PC on the network has the port | Host on another port (`+set port 27911`) or close the other game |
+| The port opened, but the router's own address is private | There is a second router, or the internet provider shares one address between customers (CGNAT): players outside probably can't join; players on the same network can |
+| This PC has a public address | Others can join at that address; allow Quake II through the firewall if asked |
+
+The start-server menu has an **open router port** option (yes by default),
+which sets `net_upnp`. Nothing is sent to any server outside your home
+network: everything is between the game and your own router.
+
+Testing without a router: [tools/portmap-test](tools/portmap-test) builds
+the same code into a small program and runs it against a pretend router
+(`mock_router.py`) in eight cases (UPnP opens it, CGNAT, refused, port
+taken, permanent leases only, chunked replies on a PPP router, NAT-PMP, no
+router), plus lease renewal; `tools/portmap-test/run.sh` on Linux.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -1086,15 +1148,21 @@ All are saved to `config.cfg` unless noted.
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `net_upnp` | 1 | when hosting for more than one player, ask the router to open the server's port (UPnP / NAT-PMP); 0 = never (see [Hosting a multiplayer game](#hosting-a-multiplayer-game)) |
+| `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
 * Windows builds are 32-bit only (for mod compatibility).
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
+* Hosting: the router port is opened by UPnP or NAT-PMP only (IPv4). Behind
+  carrier-grade NAT or a second router, or with UPnP off, players outside
+  your network can't join unless the port is forwarded by hand; there is no
+  hole punching or relay yet.
 * macOS is built in CI but untested on real hardware.
 * The old `linux/` X11/SVGALib backends are not maintained; Linux uses SDL3.
 
@@ -1186,6 +1254,8 @@ nothing more landed until the owner was back.
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
+| PR #63 | software thread-scaling chart; 64-bit Windows fixes |
+| PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1208,7 +1278,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #68
+  Hosting without port forwarding: a game for more than one player asks the
+  router to forward its UDP port (UPnP IGD, then NAT-PMP), renews the lease
+  and removes it on shutdown, and says in plain words where others can join
+  or what to do when the router can't help (UPnP off, refused, port taken,
+  CGNAT). `net_upnp` and an "open router port" start-server option;
+  `portmap` command; tests against a mock router in `tools/portmap-test`.
+  Docs: open pull requests and the menus row brought up to date.
+  - `pending` isnotnullable (Opus 5.5): Hosting: open the server port on the router (UPnP / NAT-PMP)
+
+- **`c8a8a1b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
   Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
   true colour, true colour + AI textures) replaces the first chart of the
   performance section. For it: a 64-bit Windows build works (id's pointer
@@ -1217,7 +1297,8 @@ they were re-authored in UTC with the same content.)
   - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
   - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
   - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
-  - `pending` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `35959ce` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+  - `f6b1add` isnotnullable (Opus 5.5): Docs: thread_sweep.py in the benchmark README
 
 - **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb

@@ -16,6 +16,9 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
   unchanged movement physics, and one vsync setting for both renderers
 * Classic, HD remaster or AI-upscaled cinematics
 * Optional AI-upscaled textures (OpenGL and Vulkan; world textures and model skins in the software renderer's true-colour mode), off by default ([screenshots](MODERN_CHANGES.md#examples))
+* Hosting without port forwarding: when you host a multiplayer game, the
+  game asks your router to open the port (UPnP / NAT-PMP) and tells you
+  where friends can join, or what to do if the router won't
 * WASD and mouselook defaults
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * A benchmark kit ([tools/benchmark](tools/benchmark)) that times every
