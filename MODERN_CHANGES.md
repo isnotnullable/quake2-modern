@@ -103,7 +103,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools merged in PR #66. Full run under way: software in the cloud (frame hashes) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each): 4 of 20 demos done before a reboot, OpenGL against Vulkan 0.01 to 0.03 mean RGB difference, software against them 5.3 to 9.9. Goal: pixel-identical renderers; the differences ranked by cause (world light curve, models, lightmap detail, HUD, particles) went to the renderer work, and PR #72's `sw_lightcurve` is the first step |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools merged in PR #66. Full run under way: software in the cloud (frame hashes) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each): 4 of 20 demos done before a reboot, OpenGL against Vulkan 0.01 to 0.03 mean RGB difference, software against them 5.3 to 9.9. Goal: pixel-identical renderers; the differences ranked by cause (world light curve, models, lightmap detail, HUD, particles) went to the renderer work, and PRs #72 to #79 (`sw_lightcurve`) have taken software against OpenGL on demo1 from 7.03 to 0.73 of 255 in the cloud |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -115,6 +115,7 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #79](https://github.com/isnotnullable/quake2-modern/pull/79): software models drawn as OpenGL draws them (perspective-correct skins, OpenGL's skin sizes, its roll)
 
 ## Plan
 
@@ -944,6 +945,13 @@ What it changes:
   then 1.79 ([PR #77](https://github.com/isnotnullable/quake2-modern/pull/77)).
   Wall light is sampled at texel centres, as OpenGL's lightmap is
   ([PR #78](https://github.com/isnotnullable/quake2-modern/pull/78)).
+  Models are drawn as OpenGL draws them: skin and light perspective-correct,
+  the skin sampled from the texture OpenGL uploads (sizes rounded down to a
+  power of two, so a 264x180 weapon skin is 256x128), and models turned the
+  way OpenGL turns them around the roll axis (its `R_RotateForEntity` leans
+  them the other way, which had put the bobbing view weapon a few pixels
+  off); demo1 then 0.73, and visibly different pixels 3.52% to 0.83%
+  ([PR #79](https://github.com/isnotnullable/quake2-modern/pull/79)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1645,7 +1653,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_lightcurve` | 1 | software true colour: 1 = walls and models lit with OpenGL's maths (`gl_modulate`, shadedots, intensity 2); 0 = the colormap's brighter curve |
+| `sw_lightcurve` | 1 | software true colour: 1 = walls and models drawn with OpenGL's maths (`gl_modulate`, shadedots, intensity 2; models with perspective-correct skins at OpenGL's texture size, and OpenGL's roll); 0 = the colormap's brighter curve and the classic affine model skins |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
@@ -1828,6 +1836,7 @@ nothing more landed until the owner was back.
 | PR #76 | software: macOS arm64 build fixed |
 | PR #77 | software: true colour rounds to nearest, as GPUs do |
 | PR #78 | software: wall light at texel centres, as OpenGL |
+| PR #79 | software: models drawn as OpenGL draws them |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1851,12 +1860,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #79
+  Pixel-identical renderers, step 5: models drawn as OpenGL draws them
+  (perspective-correct skin and light, OpenGL's power-of-two skin, its roll
+  direction); demo1 against OpenGL 1.79 -> 0.73 of 255, visibly different
+  pixels 3.52% -> 0.83%.
+  - `f107409` isnotnullable (Opus 5.5): ref_soft: true-colour models drawn as OpenGL draws them (sw_lightcurve 1)
+  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #79
+
+- **`1ec9b12`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
   Pixel-identical renderers, step 4: wall light sampled at texel centres
   as OpenGL's lightmap is; demo1 world only 0.64 -> 0.55 of 255.
   - `d511168` isnotnullable (Opus 5.5): ref_soft: wall light sampled at texel centres, as OpenGL's lightmap
   - `1f1aafa` isnotnullable (Opus 5.5): Changelog: PR #78
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #78 ready to merge
+  - `e7d347b` isnotnullable (Opus 5.5): Changelog: PR #78 ready to merge
 
 - **`362c274`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
   Pixel-identical renderers, step 3: true colour rounds to nearest in
