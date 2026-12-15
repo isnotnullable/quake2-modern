@@ -95,7 +95,7 @@ Ground rules for everything below:
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
-| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65) | Works: base1, base2, jail1, save/load and map changes; on the owner's 2990WX the same `gamex86.dll` bridged matches native frame for frame (base1 after the clip-brush fix in this PR; a last PC run confirms it) at 2.6x to 3.1x the native game-code cost (0.2 ms a server frame). See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
+| 64-bit Windows build that still runs 32-bit `gamex86.dll` mods, through bridge32 | [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65) | Works: base1, base2, jail1, save/load and map changes; on the owner's 2990WX the same `gamex86.dll` bridged matches native frame for frame on base1, base2 and jail1 (base1 after the clip-brush fix in this PR) at 2.6x to 3.1x the native game-code cost (0.2 ms a server frame). See [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32) |
 
 ### Open pull requests
 
@@ -458,11 +458,11 @@ Results, 1,000 scripted frames per map:
 
 * **Same world, frame for frame.** On the owner's Threadripper 2990WX, the
   installed `gamex86.dll` in the 32-bit build and the same file bridged in the
-  64-bit build give identical checksums every frame on base2 and jail1. base1
-  parted ways at frame 118, where the player lands on a clip brush (see "Clip
-  brushes" above); with that fixed, base1, base2 and jail1 also match frame for
-  frame in a cloud container between the 64-bit native `game.so` and the
-  32-bit SSE2 `gamex86.dll` bridged. bridge32's JIT and interpreter always
+  64-bit build give identical checksums every frame on base1, base2 and jail1
+  (base1 used to part ways at frame 118, where the player lands on a clip
+  brush; see "Clip brushes" above). They also match frame for frame in a cloud
+  container between the 64-bit native `game.so` and the 32-bit SSE2
+  `gamex86.dll` bridged. bridge32's JIT and interpreter always
   agree. An x87 build of the same sources differs for a while (80-bit
   intermediates), as it would natively.
 * **Speed.** Game code per 100 ms server frame, median of each run (the PC
@@ -1333,7 +1333,8 @@ they were re-authored in UTC with the same content.)
   - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
   - `63b4979` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
   - `be29bc0` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
-  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
+  - `0f7dd24` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
+  - `pending` isnotnullable (Opus 5.5): Docs: bridge32 matches native on all three maps on the 2990WX
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
