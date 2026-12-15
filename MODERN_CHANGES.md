@@ -99,7 +99,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Benchmark mode for other machines: results files, charts, optional upload as a pull request ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33))
 
 ## Plan
 
@@ -116,13 +116,16 @@ All rendering work comes first, then the other features.
    [Water reflections](#water-reflections)), and the software renderer
    matches them; `r_reflect` stays off until all three match.
 3. **Profiling round on the feature-complete renderers**, with OpenGL as the
-   baseline: run the busy multiplayer stress-test demo in each renderer,
-   record every frame's time, and index each frame's fps to OpenGL's on the
-   same frame (software/OpenGL and Vulkan/OpenGL per frame, with a chart).
-   OpenGL and Vulkan get no further optimization; the numbers guide the
-   software renderer's next step.
+   baseline: run demo1 and the busy multiplayer stress-test demo in each
+   renderer with `tools/benchmark`, which records every frame's time, and
+   index each frame's fps to OpenGL's on the same frame (software/OpenGL and
+   Vulkan/OpenGL per frame; `charts.py` draws it). Run on the owner's
+   machines, including a Ryzen 7 with an RX 7800 XT and a Bulldozer with an
+   RX 480. OpenGL and Vulkan get no further optimization; the numbers guide
+   the software renderer's next step.
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
-   runtime detection, NEON on ARM Macs), keeping the plain C path as the
+   runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
+   path, NEON on ARM Macs), keeping the plain C path as the
    reference.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
@@ -460,6 +463,18 @@ All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadrippe
 | 8 cores, 8 threads | 43.3 | 87.9 |
 | 8 cores, 16 threads (one die) | 49.2 | 93.5 |
 | 32 cores, 64 threads (auto) | 52.9 | 86.2 |
+
+#### Other machines
+
+Results files from `tools/benchmark` (`benchmark.bat` on Windows: every
+renderer on the benchmark demos, one JSON file per machine in `benchmarks/`,
+optionally uploaded as a pull request); `python3 tools/benchmark/charts.py`
+rebuilds this part from all of them. See
+[tools/benchmark/README.md](tools/benchmark/README.md).
+
+<!-- bench:begin -->
+No results yet.
+<!-- bench:end -->
 
 #### By core count (v18)
 
@@ -834,7 +849,10 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
-| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos) |
+| `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos). Test runs don't write `config.cfg` |
+| `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
+| `bench_demo` | "" | the demo's name, recorded in the results |
+| `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 
 Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
@@ -898,6 +916,14 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
+  Benchmark mode for other machines: a timedemo with `bench_out` writes a
+  results file (system, renderers, fps, every frame's time, nothing
+  personal); `tools/benchmark` runs every renderer, can open a pull request
+  with the file, and `charts.py` draws the charts. Test runs no longer write
+  `config.cfg`.
+  - `7b48b9f` isnotnullable (Opus 5.5): Benchmark mode: results files, charts, optional upload
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Changelog: PR #29 merge hash filled in.
