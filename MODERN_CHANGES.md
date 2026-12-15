@@ -1067,9 +1067,10 @@ then mods; hidden in Pure Q2) or the console. **Modern only.**
   in `ctf/`. Tested as a dedicated server and a client on base1 (Linux).
 * Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
   `mod_cancel`.
-* [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod, prints
-  its size, SHA-256 and zip contents, and the `file { }` block to paste
-  into the list.
+* [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod and its
+  backup mirror (refused unless both are the same bytes), prints its size,
+  SHA-256 and zip contents and the `file { }` block, and with `--add <id>`
+  writes that block into the mod's entry in the list.
 
 ## New and changed cvars
 
@@ -1227,7 +1228,8 @@ they were re-authored in UTC with the same content.)
   - `ba00d1c` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
   - `939724a` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
   - `b6658a7` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
-  - `pending` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
+  - `7bc1864` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
+  - `pending` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
