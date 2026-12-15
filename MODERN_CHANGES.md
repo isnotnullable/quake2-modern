@@ -109,6 +109,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
+- [PR #72](https://github.com/isnotnullable/quake2-modern/pull/72): software renderer: true-colour walls lit as OpenGL lights them
 
 ## Plan
 
@@ -738,8 +739,14 @@ every mode.
 What it changes:
 
 * **World:** coloured RGB lightmaps and coloured dynamic lights, bilinear
-  filtered textures, the same brightness as the 8-bit renderer (the curve is
-  measured from `colormap.pcx`).
+  filtered textures, lit with OpenGL's maths (`sw_lightcurve 1`, the default):
+  the lightmap times `gl_modulate`, the brightest channel capped at 255,
+  multiplied into OpenGL's intensity-2 texture, with OpenGL's dynamic lights,
+  so walls have OpenGL's brightness. `sw_lightcurve 0` keeps the earlier
+  curve measured from `colormap.pcx`, brighter in darks and mids, like the
+  8-bit renderer. On the renderer test suite's demo1 (1280x720, every frame),
+  software against OpenGL went from 7.03 to 3.04 of 255 on average
+  ([PR #72](https://github.com/isnotnullable/quake2-modern/pull/72)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1176,6 +1183,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
+| `sw_lightcurve` | 1 | software true colour: 1 = walls lit with OpenGL's maths (`gl_modulate`, intensity 2); 0 = the colormap's brighter curve |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
@@ -1341,7 +1349,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
+  Pixel-identical renderers, step 1: the software renderer's true-colour
+  walls are lit with OpenGL's maths (`sw_lightcurve 1`); software against
+  OpenGL on demo1 goes from 7.03 to 3.04 of 255.
+  - `585d0aa` isnotnullable (Opus 5.5): ref_soft: true-colour walls lit as OpenGL lights them (sw_lightcurve 1)
+  - `pending` isnotnullable (Opus 5.5): Docs: sw_lightcurve
+
+- **`92616b7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
   Known limitations: the 64-bit Windows build has run on real hardware
   (bridged mods matched native frame for frame); the bridged-mod limits are
   stated exactly.
