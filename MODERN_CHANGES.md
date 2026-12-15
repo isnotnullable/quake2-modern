@@ -1060,20 +1060,23 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 
 ![Commits per hour on main, UTC](docs/commits-per-hour.svg)
 
-Every commit on `main` since the repository started, counted per hour (UTC);
+A one-off test of how much gets done while the owner is asleep: every commit
+on `main` from the start of the repository (2026-12-14 17:17 UTC) to the
+last commit of that night (2026-12-15 06:03 UTC), counted per hour (UTC);
 hover a bar for its count. The hourly numbers are in
-[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
-example while the owner was away) come from
-[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
-from git history with `python3 scripts/commit_rate.py`, as part of each
-changelog update, so it shows `main` as of the change that last redrew it.
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv), the shaded period in
+[docs/commit-markers.json](docs/commit-markers.json). It's a fixed snapshot,
+not redrawn with new commits; `python3 scripts/commit_rate.py 85a461a --until
+2026-12-15T06:03:49Z` reproduces it (`85a461a` is `main` after that night's
+last merge, so commits from branches merged later don't count).
 
 While the owner slept (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
 `main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
 drawing, surface-cache fill and model skins in the software renderer, model
 triangle setup on every thread, faster thread hand-off between job batches,
 multiplayer demos as timedemos, and benchmark results from the 2990WX with the
-stress demo. The last of them merged at 06:03 UTC.
+stress demo. The last of them merged at 06:03 UTC, where the chart ends;
+nothing more landed until the owner was back at 13:55 UTC.
 
 ## History
 
@@ -1151,8 +1154,7 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's). The same change runs
-`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
+the real hash (for a pull request, the merge commit's).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1161,7 +1163,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #60
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a fixed snapshot ending at the last overnight
+  commit (2026-12-15 06:03 UTC), no longer redrawn with new commits; empty
+  hours after it dropped.
+- **`e600674`** · 2026-12-15 16:11 · isnotnullable (Opus 5.5) · merge of PR #60
   Benchmark charts that can't be misread: the per-frame charts draw every
   renderer, OpenGL included, on one fixed scale (fps / 100, so 1.09 = 109
   fps), so noise in OpenGL's fps no longer moves the other lines. Each
@@ -1170,8 +1176,9 @@ they were re-authored in UTC with the same content.)
   column, with a note on OpenGL's run-to-run spread on the 2990WX.
   - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
   - `pending` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
+  - `b2e54db` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
 
-- **`2e5c63a`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
+- **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot
   pairs with 1:1 details (screenshots only, no textures).
   - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)

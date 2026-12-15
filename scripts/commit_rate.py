@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Draw commits per hour on main (UTC) as an SVG bar chart, from git history.
 
-    python3 scripts/commit_rate.py [ref]        # default ref: HEAD
+    python3 scripts/commit_rate.py [ref] [--until TIME]
+    python3 scripts/commit_rate.py 85a461a --until 2026-12-15T06:03:49Z   # the committed chart
+
+The committed chart is a fixed snapshot of the first day of work and the
+night after it (a test of what got done while the owner was asleep), made
+with --until set to the last commit of that night. It is not redrawn with
+new commits.
 
 Writes docs/commits-per-hour.svg and docs/commits-per-hour.csv. Optional
 shaded periods (for example while the owner was away) come from
@@ -17,7 +23,13 @@ import os
 import subprocess
 import sys
 
-REF = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
+ARGS = sys.argv[1:]
+UNTIL = None
+if "--until" in ARGS:
+    i = ARGS.index("--until")
+    UNTIL = ARGS[i + 1]
+    del ARGS[i:i + 2]
+REF = ARGS[0] if ARGS else "HEAD"
 ROOT = subprocess.check_output(["git", "rev-parse", "--show-toplevel"]).decode().strip()
 SVG = os.path.join(ROOT, "docs", "commits-per-hour.svg")
 CSV = os.path.join(ROOT, "docs", "commits-per-hour.csv")
@@ -36,8 +48,10 @@ def utc(s):
 
 
 def main():
-    stamps = [int(x) for x in subprocess.check_output(
-        ["git", "log", "--format=%ct", REF]).decode().split()]
+    cmd = ["git", "log", "--format=%ct", REF]
+    if UNTIL:
+        cmd.insert(2, "--until=" + UNTIL)
+    stamps = [int(x) for x in subprocess.check_output(cmd).decode().split()]
     hours = {}
     for t in stamps:
         h = dt.datetime.fromtimestamp(t, dt.timezone.utc).replace(minute=0, second=0)
@@ -47,7 +61,7 @@ def main():
     for m in markers:
         # show a shaded period in full, even if no commits came after it
         end = utc(m["to"]).replace(minute=0, second=0)
-        if end > last:
+        if end > last and not UNTIL:
             last = end
     seq = []
     h = first
@@ -88,6 +102,8 @@ def main():
         a, b = utc(m["from"]), utc(m["to"])
         i0 = max(0.0, (a - first).total_seconds() / 3600)
         i1 = min(float(n), (b - first).total_seconds() / 3600)
+        if b > last + dt.timedelta(hours=1):
+            m = dict(m, label=m.get("label", "") + " (until " + b.strftime("%H:%M") + " UTC)")
         if i1 <= 0 or i0 >= n:
             continue
         x0, x1 = x(i0), x(i1)
