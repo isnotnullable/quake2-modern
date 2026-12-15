@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #59](https://github.com/isnotnullable/quake2-modern/pull/59): docs: AI-upscaled texture examples
+None right now.
 
 ## Plan
 
@@ -538,18 +538,32 @@ rebuilds this part from all of them. See
 <!-- bench:begin -->
 ![timedemo fps by machine](docs/bench/fps-by-machine.svg)
 
-| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
-|---|---|---|---|---|---|---|---|---|
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x |
+| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL | Vulkan / OpenGL |
+|---|---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x | 1.09x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x | 1.03x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x | 0.59x |
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+Each chart below is one benchmark run (one machine, one demo, one build), newest build first. Every renderer, OpenGL included, is drawn on the same fixed scale: fps on each frame divided by 100, so 1.00 = 100 fps and 1.09 = 109 fps, higher is faster. Noise in one renderer's fps doesn't move the others' lines.
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, stress: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+**demo1, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 9.52 (952 fps); Vulkan 10.41 (1041 fps); software 0.89 (89 fps).
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
+![demo1, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+
+**stress, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 7.03 (703 fps); Vulkan 7.25 (725 fps); software 0.84 (84 fps).
+
+![stress, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+
+**demo1, build r232 0de4c6d, 2026-12-15 (older build):** OpenGL 16.21 (1621 fps); Vulkan 9.60 (960 fps); software 0.73 (73 fps).
+
+![demo1, build r232 0de4c6d: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
+
+On the 2990WX, OpenGL itself lands at about 950 or about 1,600 fps on demo1
+from one run to the next with the same build and settings: 1,621 in the
+older run, 952 in the newest. Vulkan's own fps is about the same in both
+(960 and 1,041), so the table's Vulkan / OpenGL column (0.59x against
+1.09x) moves with OpenGL's noise; the charts' fixed scale doesn't.
 
 #### By core count (v18)
 
@@ -1049,20 +1063,24 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 
 ![Commits per hour on main, UTC](docs/commits-per-hour.svg)
 
-Every commit on `main` since the repository started, counted per hour (UTC);
-hover a bar for its count. The hourly numbers are in
-[docs/commits-per-hour.csv](docs/commits-per-hour.csv). Shaded periods (for
-example while the owner was away) come from
-[docs/commit-markers.json](docs/commit-markers.json). The chart is redrawn
-from git history with `python3 scripts/commit_rate.py`, as part of each
-changelog update, so it shows `main` as of the change that last redrew it.
+A one-off, single-day view: the first full day of work on `main`, from the
+start of the repository (2026-12-14 17:17 UTC) to the end of the owner's day
+(2026-12-15 05:00 UTC), counted per hour (UTC); hover a bar for its count.
+The shaded stretch is the start of the owner's night, a test of what gets
+done while they're asleep. The hourly numbers are in
+[docs/commits-per-hour.csv](docs/commits-per-hour.csv), the shaded period in
+[docs/commit-markers.json](docs/commit-markers.json). It's a fixed snapshot,
+not redrawn with new commits; `python3 scripts/commit_rate.py 2b298d0 --until
+2026-12-15T04:59:59Z` reproduces it (`2b298d0` is `main` at the end of that
+day, so commits from branches merged later don't count).
 
-While the owner slept (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
+Over the whole night (2026-12-15 03:04 to 13:55 UTC), 32 commits landed on
 `main`, including 7 merged pull requests: SIMD (SSE2, SSE4.1 and AVX2) span
 drawing, surface-cache fill and model skins in the software renderer, model
 triangle setup on every thread, faster thread hand-off between job batches,
 multiplayer demos as timedemos, and benchmark results from the 2990WX with the
-stress demo. The last of them merged at 06:03 UTC.
+stress demo. The last of them merged at 06:03 UTC, after the chart's day ends;
+nothing more landed until the owner was back.
 
 ## History
 
@@ -1140,8 +1158,7 @@ request is one entry, with the commits it brought in listed under it.
 How to add entries: every commit or pull request that lands on `main` adds its
 own entry at the top of this list in the same change. Its own hash isn't known
 yet, so write `pending`. The next change to this file replaces `pending` with
-the real hash (for a pull request, the merge commit's). The same change runs
-`python3 scripts/commit_rate.py` to redraw the [activity chart](#project-activity).
+the real hash (for a pull request, the merge commit's).
 
 Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
@@ -1150,11 +1167,31 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Docs: changelog fixes: a stray duplicate sub-commit line under PR #60
+  removed.
+- **`f53bb7c`** · 2026-12-15 16:48 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a clean single-day view, cut at the end of the
+  owner's day (2026-12-15 05:00 UTC), before the next day's commits.
+- **`ef0ec9f`** · 2026-12-15 16:45 · isnotnullable (Opus 5.5)
+  Docs: the activity chart is a fixed snapshot ending at the last overnight
+  commit (2026-12-15 06:03 UTC), no longer redrawn with new commits; empty
+  hours after it dropped.
+- **`e600674`** · 2026-12-15 16:11 · isnotnullable (Opus 5.5) · merge of PR #60
+  Benchmark charts that can't be misread: the per-frame charts draw every
+  renderer, OpenGL included, on one fixed scale (fps / 100, so 1.09 = 109
+  fps), so noise in OpenGL's fps no longer moves the other lines. Each
+  title names its demo, build and date; a caption above each chart gives
+  the numbers; newest build first; the table gains a Vulkan / OpenGL
+  column, with a note on OpenGL's run-to-run spread on the 2990WX.
+  - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
+  - `b2e54db` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
+
+- **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot
   pairs with 1:1 details (screenshots only, no textures).
   - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #59
+  - `68c58b8` isnotnullable (Opus 5.5): Changelog: PR #59
 
 - **`66d2261`** · 2026-12-15 14:36 · isnotnullable (Opus 5.5) · merge of PR #58
   Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
