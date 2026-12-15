@@ -40,9 +40,8 @@ changelog. Every pull request updates it in the same change.
 Quake 2 runs and looks on today's PCs; it doesn't change how the game plays.
 Any feature that risks changing gameplay (movement, weapons, damage, AI,
 what the player knows or sees that the original didn't show) gets cut, even
-if it's already in the plan. Items marked **⚠ review** in the plan are candidates
-that may conflict with this rule and need a keep-or-cut decision from the
-owner before any work starts.
+if it's already in the plan. Items marked **Modern only** are kept, but only
+in the Modern option: they are never on in "Pure Q2".
 
 Gameplay changes that do make the cut never go into id's game code: they
 live only in the separate **Modern** game DLL (see
@@ -125,8 +124,7 @@ All rendering work comes first, then the other features.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
-     Starts with the top 10 mods. **⚠ review:** large and ongoing (mirrors,
-     a curated list); possible scope creep.
+     Starts with the top 10 mods. **Modern only.**
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -139,8 +137,7 @@ All rendering work comes first, then the other features.
      - Research stretch goal: train bots by imitation learning from old
        recorded demos of mods being played.
    - **Per-player railgun trail colours** (for railgun/instagib matches).
-     **⚠ review:** cosmetic only, but it needs an engine protocol extension,
-     so it is scope to weigh.
+     **Modern only.**
      Each player picks a colour (`cl_railcolor`, with a menu option) and
      everyone sees each shooter's trail in that shooter's colour. Done in the
      engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
@@ -182,10 +179,9 @@ All rendering work comes first, then the other features.
      - Client-only visual and comfort options stay cvars that work with
        either DLL; only gameplay changes may live in the Modern DLL.
 8. **Quality of life**
-   - Uncapped framerate (in progress, PR #8)
+   - Uncapped framerate (done, PR #8)
    - Multiple quicksave slots
-   - Subtitles. **⚠ review (minor):** adds on-screen text for audio; fine as
-     an accessibility option if it only transcribes what is said.
+   - Subtitles: transcribe what is said, nothing more. **Modern only.**
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch. Lives in the Modern game DLL.
@@ -916,17 +912,24 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #31
+- **`pending`** · pending · isnotnullable (Opus 5.5)
+  Plan: rail colours, the mod installer and subtitles kept as Modern-only
+  (never on in Pure Q2), review flags cleared; uncapped framerate marked
+  done. Changelog: PRs #28, #30, #31 hashes and missing sub-commits.
+- **`abd7152`** · 2026-12-15 00:39 · isnotnullable (Opus 5.5) · merge of PR #31
   Water reflections in the software renderer: the same plane, mirrored view
   and fresnel blend as OpenGL and Vulkan, true colour only.
   - `5edbc02` isnotnullable (Opus 5.5): Water reflections in the software renderer
+  - `d3ddf76` isnotnullable (Opus 5.5): Docs: water reflections in the software renderer
 
-- **`25f73c2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #30
+- **`25f73c2`** · 2026-12-15 00:37 · isnotnullable (Opus 5.5) · merge of PR #30
   Test scenes on fast GPUs: with `fixedtime` every frame is drawn, so a
   screenshot shows the scripted moment instead of a picture from long before.
   - `7b60bb8` isnotnullable (Opus 5.5): Draw every frame under fixedtime
+  - `765a326` isnotnullable (Opus 5.5): Docs: PR #30 merged
+  - `605adc0` isnotnullable (Opus 5.5): Docs: fixedtime draws every frame; PR #28 hash
 
-- **`c45e31d`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`c45e31d`** · 2026-12-15 00:17 · isnotnullable (Opus 5.5)
   Changelog: PR #29 merge hash filled in.
 
 - **`62b203a`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5) · merge of PR #29
@@ -941,14 +944,17 @@ they were re-authored in UTC with the same content.)
   - `a4dbb05` isnotnullable (Opus 5.5): Docs: water reflections
   - `578894a` isnotnullable (Opus 5.5): Docs: water reflections on the GTX 1080 Ti
   - `ef0b631` isnotnullable (Opus 5.5): Merge main into water-reflections; docs: PR #29 merged
-- **`6a21845`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
+- **`6a21845`** · 2026-12-15 00:15 · isnotnullable (Opus 5.5) · merge of PR #28
   Test scenes time the same in every renderer: `waitready` holds a script
   until the map is running, and `wait N` counts real frames. Plan: a
   profiling round against OpenGL comes before the intrinsics pass.
   - `f6dc9da` isnotnullable (Opus 5.5): Test scenes: waitready, and wait N counts real frames
   - `be0db18` isnotnullable (Opus 5.5): Docs: plan a profiling round against OpenGL before the intrinsics pass
+  - `b67fe98` isnotnullable (Opus 5.5): Docs: PR #28 merged
+  - `9f05cf7` isnotnullable (Opus 5.5): Docs: changelog for the plan update
+  - `128db35` isnotnullable (Opus 5.5): Docs: waitready
 
-- **`ad8a2b2`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`ad8a2b2`** · 2026-12-14 23:56 · isnotnullable (Opus 5.5)
   Plan: Pure and Modern game DLLs, so gameplay extras can be switched on
   the next map without touching id's game code; scope rule updated to
   match. Changelog: PR #27 hash and sub-commits, times on entries.
