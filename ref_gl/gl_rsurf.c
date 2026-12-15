@@ -1809,17 +1809,51 @@ qboolean R_Reflect_SurfOnPlane (msurface_t *fa)
 	return R_Reflect_SamePlane (&r_reflect_plane, n, dist);
 }
 
+/*
+================
+R_Reflect_SurfInPlane
+
+True if fa lies in this frame's reflection plane, facing either way: the
+water's underside as well as its top.  The mirrored view leaves both out;
+they sit exactly on the clip plane, where clipping keeps or drops them
+pixel by pixel depending on the driver.
+================
+*/
+qboolean R_Reflect_SurfInPlane (msurface_t *fa)
+{
+	float	d;
+
+	if (fa < r_worldmodel->surfaces || fa >= r_worldmodel->surfaces + r_worldmodel->nummodelsurfaces)
+		return false;
+	// the plane itself, whichever side the surface faces
+	d = DotProduct (fa->plane->normal, r_reflect_plane.normal);
+	if (d > 0.999f)
+		return fabs (fa->plane->dist - r_reflect_plane.dist) < 1.0f;
+	if (d < -0.999f)
+		return fabs (fa->plane->dist + r_reflect_plane.dist) < 1.0f;
+	return false;
+}
+
 void R_Reflect_WaterSurface (msurface_t *fa, qboolean blend_on)
 {
 	glpoly_t	*p;
+	float		alpha;
 
 #if R_REFLECT_SUPPORTED
 	if (!r_reflect_active || r_reflect_pass || !R_Reflect_SurfOnPlane (fa))
 		return;
 
+	// see-through water shows as much reflection as it shows of itself
+	if (fa->texinfo->flags & SURF_TRANS33)
+		alpha = 0.33f;
+	else if (fa->texinfo->flags & SURF_TRANS66)
+		alpha = 0.66f;
+	else
+		alpha = 1.0f;
+
 	GL_Reflect_BindForWater (0);
 	for (p = fa->polys; p; p = p->next)
-		GL_Reflect_DrawWaterPoly (p, 1.0f, &r_reflect_plane);
+		GL_Reflect_DrawWaterPoly (p, alpha, &r_reflect_plane);
 
 	qglDepthMask (1);
 	if (!blend_on)

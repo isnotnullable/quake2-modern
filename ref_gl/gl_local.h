@@ -319,6 +319,7 @@ extern	reflect_view_t	r_reflect_view;		// the main view, for R_Reflect_WaterST
 
 void R_Reflect_WaterSurface (msurface_t *fa, qboolean blend_on);
 qboolean R_Reflect_SurfOnPlane (msurface_t *fa);
+qboolean R_Reflect_SurfInPlane (msurface_t *fa);	// either side
 qboolean R_Reflect_FindPlane (reflect_plane_t *out);
 
 void GL_Reflect_BeginTarget (int w, int h);	// start drawing into the target

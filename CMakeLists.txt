@@ -170,10 +170,10 @@ target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})
 add_library(ref_vk MODULE
   ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
   ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
-  ref_gl/gl_warp.c ref_shared/r_upscaled.c ref_shared/r_reflect.c
+  ref_gl/gl_warp.c ref_gl/gl_reflect.c ref_shared/r_upscaled.c ref_shared/r_reflect.c
   ref_vk/vk_backend.c ref_vk/qgl_vk.c
   sdl/vkimp_sdl.c ${PLATFORM_SH} ${SHARED})
-target_compile_definitions(ref_vk PRIVATE REF_VK)
+target_compile_definitions(ref_vk PRIVATE REF_VK VK_REFLECT)
 target_include_directories(ref_vk PRIVATE third_party/vulkan/include)
 target_link_libraries(ref_vk SDL3::SDL3-shared ${DLL_LINK})
 
