@@ -440,7 +440,9 @@ natively and bridged. For example:
     quake2 +set dedicated 1 +set coop 1 +set sv_bridge32 1 +map base1 +gamebench 1000 bench.txt +quit
 
 (A dedicated server now runs the rest of the command line after `+map`; it used
-to wait for a client that never came.)
+to wait for a client that never came. On Windows it also no longer stops with
+"Error getting # of console events" when a script starts it with stdin
+redirected or closed: it just reads no console input then.)
 
 First results, base1, 1,000 frames, in a cloud container (Intel Xeon, 2.3 GHz,
 64-bit Linux build; the same game sources built three ways):
@@ -1254,10 +1256,11 @@ they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
   32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
-  dedicated servers run the command line after `+map`; experimental 64-bit
-  Windows build in CI.
+  dedicated servers run the command line after `+map` and start without a
+  console on stdin; experimental 64-bit Windows build in CI.
   - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #65
+  - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
+  - `pending` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb

@@ -105,6 +105,7 @@ const char *Sys_BinaryDir (void)
 #ifdef _WIN32
 
 static HANDLE		hinput, houtput;
+static qboolean		console_input;	// stdin is a console we can read keys from
 
 /*
 ================
@@ -117,10 +118,18 @@ void Sys_Init (void)
 
 	if (dedicated->value)
 	{
-		if (!AllocConsole ())
+		DWORD	mode;
+
+		// fails when the process already has a console; use that one then
+		if (!AllocConsole () && !GetConsoleWindow ())
 			Sys_Error ("Couldn't create dedicated server console");
 		hinput = GetStdHandle (STD_INPUT_HANDLE);
 		houtput = GetStdHandle (STD_OUTPUT_HANDLE);
+		// started by a script with stdin redirected or closed: there is no
+		// console input to read, so don't stop with "Error getting # of
+		// console events"; the command line still runs
+		console_input = hinput && hinput != INVALID_HANDLE_VALUE
+			&& GetConsoleMode (hinput, &mode);
 	}
 }
 
@@ -139,7 +148,7 @@ char *Sys_ConsoleInput (void)
 	int		ch;
 	DWORD	numread, numevents;
 
-	if (!dedicated || !dedicated->value)
+	if (!dedicated || !dedicated->value || !console_input)
 		return NULL;
 
 	for ( ;; )
