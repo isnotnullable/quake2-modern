@@ -1665,6 +1665,7 @@ static menulist_s		s_ui_compass_box;
 static menulist_s		s_ui_railcolor_box;
 static menulist_s		s_ui_subtitles_box;
 static menulist_s		s_ui_spin_box;
+static menulist_s		s_ui_discord_box;
 
 static void UIScaleFunc( void *unused )
 {
@@ -1695,6 +1696,11 @@ static void SubtitlesFunc( void *unused )
 static void SpinFunc( void *unused )
 {
 	Cvar_SetValue( "m_smoothspin", s_ui_spin_box.curvalue );
+}
+
+static void DiscordFunc( void *unused )
+{
+	Cvar_SetValue( "cl_discord", s_ui_discord_box.curvalue );
 }
 
 static void CompassFunc( void *unused )
@@ -1751,10 +1757,20 @@ static void Interface_MenuInit( void )
 		Menu_AddItem( &s_ui_menu, &s_ui_spin_box );
 	}
 
+	{
+		static const char *discord_names[] = { "off", "what I play", "and Join", 0 };
+		int d = ( int ) Cvar_Get( "cl_discord", "0", CVAR_ARCHIVE )->value;
+
+		M_InitSpin( &s_ui_discord_box, "Discord", 60, discord_names, DiscordFunc,
+			"shown on your profile; Join shares the server's address" );
+		s_ui_discord_box.curvalue = ( d >= 0 && d <= 2 ) ? d : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_discord_box );
+	}
+
 	// the Modern game draws it; offered once that game is installed
 	if ( CL_ModernGameInstalled() )
 	{
-		M_InitSpin( &s_ui_compass_box, "objective compass", 60, offon_names, CompassFunc,
+		M_InitSpin( &s_ui_compass_box, "objective compass", 70, offon_names, CompassFunc,
 			"Modern game: points to the next unvisited exit" );
 		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
 		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
@@ -2075,7 +2091,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
 	y += 10;
 	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
-		"HUD size, widescreen, fps, rail colour, subtitles, logo, compass" );
+		"HUD size, widescreen, fps, rail colour, subtitles, logo, Discord" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
 
