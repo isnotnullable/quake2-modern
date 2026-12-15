@@ -25,6 +25,7 @@ See the GNU General Public License for more details.
 #include <SDL3/SDL_timer.h>
 
 #include "shaders/q2_vert.h"
+#include "shaders/q2_vert_clip.h"
 #include "shaders/q2_frag.h"
 
 /*
@@ -113,6 +114,7 @@ typedef struct
 	VkPhysicalDeviceProperties props;
 	VkPhysicalDeviceMemoryProperties memprops;
 	qboolean			fillmodenonsolid;
+	qboolean			clipdistance;	// shaderClipDistance: q2_vert_clip is in use
 	char				version[64];
 
 	SDL_Window			*window;
@@ -925,7 +927,7 @@ static VkPipeline VK_Pipeline( unsigned key )
 	binding.stride = sizeof( vkvert_t );
 	binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 	attrs[0].location = 0; attrs[0].binding = 0; attrs[0].format = VK_FORMAT_R32G32B32_SFLOAT;    attrs[0].offset = offsetof( vkvert_t, xyz );
-	attrs[1].location = 1; attrs[1].binding = 0; attrs[1].format = VK_FORMAT_R32G32_SFLOAT;       attrs[1].offset = offsetof( vkvert_t, st0 );
+	attrs[1].location = 1; attrs[1].binding = 0; attrs[1].format = VK_FORMAT_R32G32B32_SFLOAT;    attrs[1].offset = offsetof( vkvert_t, st0 );
 	attrs[2].location = 2; attrs[2].binding = 0; attrs[2].format = VK_FORMAT_R32G32_SFLOAT;       attrs[2].offset = offsetof( vkvert_t, st1 );
 	attrs[3].location = 3; attrs[3].binding = 0; attrs[3].format = VK_FORMAT_R32G32B32A32_SFLOAT; attrs[3].offset = offsetof( vkvert_t, rgba );
 
@@ -1763,6 +1765,8 @@ static void VK_CreateDevice( void )
 	memset( &want, 0, sizeof( want ) );
 	want.fillModeNonSolid = have.fillModeNonSolid;
 	vk.fillmodenonsolid = have.fillModeNonSolid;
+	want.shaderClipDistance = have.shaderClipDistance;	// GL_CLIP_PLANE0 (water reflections)
+	vk.clipdistance = have.shaderClipDistance;
 
 	memset( &qi, 0, sizeof( qi ) );
 	qi.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -1888,7 +1892,10 @@ static void VK_CreateDeviceObjects( void )
 	dpci.pPoolSizes = &ps;
 	qvkCreateDescriptorPool( vk.device, &dpci, NULL, &vk.descpool );
 
-	vk.vs = VK_Shader( q2_vert, sizeof( q2_vert ) );
+	if ( vk.clipdistance )
+		vk.vs = VK_Shader( q2_vert_clip, sizeof( q2_vert_clip ) );
+	else
+		vk.vs = VK_Shader( q2_vert, sizeof( q2_vert ) );
 	vk.fs = VK_Shader( q2_frag, sizeof( q2_frag ) );
 
 	vk.rp_clear = VK_CreateRenderPass( true );
@@ -2118,6 +2125,65 @@ qboolean VKB_BeginFrame( void )
 	vk.pending = false;
 	VK_BeginPass( vk.rp_clear );
 	return true;
+}
+
+qboolean VKB_HasClipDistance( void )
+{
+	return vk.clipdistance;
+}
+
+/*
+** VKB_CopyToTexture
+**
+** glCopyTexSubImage2D: a part of the frame drawn so far into a texture's
+** level 0.  x, y are GL window coordinates (bottom left), and the texture
+** gets the rows bottom first like GL, so GL texture coordinates work.
+*/
+void VKB_CopyToTexture( int name, int xoffset, int yoffset, int x, int y, int width, int height )
+{
+	vktex_t			*t;
+	VkCommandBuffer	cb;
+	VkImageBlit		blit;
+
+	if ( !vk.in_frame || name < 0 || name >= VK_MAX_TEXTURES || width <= 0 || height <= 0 )
+		return;
+	t = &vk_textures[name];
+	if ( !t->img || xoffset + width > t->img->width || yoffset + height > t->img->height
+		|| x < 0 || y < 0 || x + width > vk.width || y + height > vk.height )
+		return;
+
+	// the colour image ends a pass as a copy source
+	VKB_SuspendPass();
+	cb = vk.frames[vk.curframe].draw_cb;
+	VK_ImageBarrier( cb, t->img->image, VK_IMAGE_ASPECT_COLOR_BIT,
+		VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+		VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
+		VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT );
+
+	memset( &blit, 0, sizeof( blit ) );
+	blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	blit.srcSubresource.layerCount = 1;
+	blit.srcOffsets[0].x = x;
+	blit.srcOffsets[0].y = vk.height - ( y + height );
+	blit.srcOffsets[1].x = x + width;
+	blit.srcOffsets[1].y = vk.height - y;
+	blit.srcOffsets[1].z = 1;
+	blit.dstSubresource = blit.srcSubresource;
+	// upside down: the region's bottom row becomes texture row yoffset
+	blit.dstOffsets[0].x = xoffset;
+	blit.dstOffsets[0].y = yoffset + height;
+	blit.dstOffsets[1].x = xoffset + width;
+	blit.dstOffsets[1].y = yoffset;
+	blit.dstOffsets[1].z = 1;
+	qvkCmdBlitImage( cb, vk.color.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+		t->img->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST );
+
+	VK_ImageBarrier( cb, t->img->image, VK_IMAGE_ASPECT_COLOR_BIT,
+		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+		VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+		VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT );
+	t->img->used_serial = vk.submit_count + 1;
+	VKB_ResumePass();
 }
 
 void VKB_SuspendPass( void )
