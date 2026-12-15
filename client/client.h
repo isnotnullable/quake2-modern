@@ -589,6 +589,18 @@ void x86_TimerInit( unsigned long smallest, unsigned longest );
 unsigned long *x86_TimerGetHistogram( void );
 #endif
 
+// cl_preset.c: the Pure Q2 / Modern preset
+#define PRESET_PURE		0
+#define PRESET_MODERN	1
+#define PRESET_CUSTOM	2
+void		CL_Preset_Init (void);
+int			CL_PresetCurrent (void);
+qboolean	CL_PresetApply (int which, qboolean restart_now);
+const char	*CL_PresetName (int which);
+qboolean	CL_ModernGameInstalled (void);
+int			CL_GameCode (void);
+void		CL_SetGameCode (int which);
+
 // cl_bench.c: benchmark results files
 void CL_Bench_Init (void);
 void CL_Bench_Frame (void);

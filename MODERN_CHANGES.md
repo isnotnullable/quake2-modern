@@ -30,10 +30,11 @@ README.md, this file and every other .md file for stale text.
 13. [AI-upscaled textures](#ai-upscaled-textures)
 14. [Sound](#sound)
 15. [Input and modern defaults](#input-and-modern-defaults)
-16. [New and changed cvars](#new-and-changed-cvars)
-17. [Known limitations](#known-limitations)
-18. [History](#history)
-19. [Changelog](#changelog)
+16. [Settings menus](#settings-menus)
+17. [New and changed cvars](#new-and-changed-cvars)
+18. [Known limitations](#known-limitations)
+19. [History](#history)
+20. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -94,13 +95,15 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus | not started | Next |
+| Full settings menus | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus). Next: first-run setup asks the Pure Q2 / Modern question |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): full
+  settings menus with the Pure Q2 / Modern preset (see
+  [Settings menus](#settings-menus)).
 
 ## Plan
 
@@ -179,7 +182,7 @@ All rendering work comes first, then the other features.
 7. **First-run setup** (find the game data, pick display and controls). Its
    first question is the **Pure Q2 / Modern** choice below.
    - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
-     menus. **Pure Q2** turns off every optional modern feature (true colour
+     menus (the menu side is done, see [Settings menus](#settings-menus)). **Pure Q2** turns off every optional modern feature (true colour
      and texture filtering, AI-upscaled art, HD/AI cinematics, objective
      compass, rail trail colours and the like) for the original experience.
      **Modern** turns on the recommended set. Either way, each option can
@@ -196,8 +199,11 @@ All rendering work comes first, then the other features.
        the same 3.21 game source plus those extras, so with every extra off
        it plays like Pure.
      - Switched from the menu (and by the Pure Q2 / Modern preset); the
-       change takes effect when the next map loads. In multiplayer the
-       server's choice applies, as with any mod.
+       change takes effect when a game is next started or loaded (the
+       `game` cvar is latched; a level change inside a game keeps the game
+       code). In multiplayer the server's choice applies, as with any mod.
+       The menu row is there now and appears once a `modern/` game folder
+       with its game library exists.
      - Save games belong to their game directory, so a Pure save loads in
        Pure and a Modern save in Modern.
      - Client-only visual and comfort options stay cvars that work with
@@ -524,7 +530,7 @@ The charts are drawn by `scripts/fps_bars.py` and `scripts/fps_chart.py`.
 
 ### Texture filter: true colour, like GL (sw_texfilter 1)
 
-`sw_texfilter 1` ("texture filter" in Options > Video, software) makes the
+`sw_texfilter 1` ("texture look: true colour" in Video, software) makes the
 software renderer's 3D view look like the OpenGL renderer. It is off by
 default; 0 is the classic 8-bit look, and `sw_texfilter 2` keeps the older
 ordered-dither smoothing. The HUD, console and menus stay pixel-sharp 8-bit in
@@ -878,6 +884,53 @@ again.
 * Always run (`cl_run 1`), crosshair on, `fov 90` with Hor+
 * Borderless fullscreen (`vid_fullscreen 2`) at desktop resolution (mode 25)
 
+## Settings menus
+
+Main menu > Options is a hub; Main menu > Video opens the video page
+directly. The line at the bottom of the screen explains the option under
+the cursor.
+
+| Page | Options |
+|---|---|
+| Options | **preset** (Pure Q2, Modern), **game code** (id, Modern; only when the Modern game is installed and no other mod is loaded), then the pages below and "go to console" |
+| Sound | effects volume, CD music, sound quality, sound device |
+| Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
+| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections; OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
+| Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter |
+
+Every page except Video applies a change at once. The Video page applies
+everything when you leave it with Esc ("cancel" drops the changes, "undo
+changes" goes back to the current settings); a change of renderer, of
+OpenGL/Vulkan brightness or of the AI texture options restarts the renderer
+and closes the menus, as id's video menu did. One video mode list now sets
+both `sw_mode` and `gl_mode`, so switching renderers keeps the mode. id's
+3Dfx and PowerVR entries are gone (their mini-drivers don't exist on modern
+systems); `gl_driver` still works from the console.
+
+### Pure Q2 / Modern preset
+
+The preset sets the options below; the menu reads it back from them, so it
+shows "custom" once any of them is changed on its own. Display settings that
+only make the game run well on a modern PC (resolution, fullscreen, vsync,
+frame rate, menu size, Hor+) are not part of it.
+
+| cvar | Pure Q2 | Modern |
+|---|---|---|
+| `sw_texfilter` | 0 (original 8-bit) | 1 (true colour) |
+| `r_upscaled` | 0 | 1 (AI world graphics, where made) |
+| `r_upscaled_pics` | 0 | 1 (AI menu and HUD art, where made) |
+| `cin_mode` | 0 (classic) | 1 (HD remaster; classic where it isn't installed) |
+| `r_reflect` | 0 | left as it is (it costs speed) |
+| `game` | id's `baseq2` | `modern`, only when that game is installed |
+
+The Modern game code is a game folder named `modern` next to `baseq2`; it
+doesn't exist yet (see [Pure and Modern game DLLs](#planned-in-this-order)).
+The preset never switches away from a third-party mod. A change of game code
+applies when a game is next started or loaded. `preset pure` and
+`preset modern` do the same from the console. Gameplay extras that the plan
+marks **Modern only** join this table as they are built.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -923,7 +976,7 @@ All are saved to `config.cfg` unless noted.
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
@@ -1004,7 +1057,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
+- **`pending`** · not merged yet · isnotnullable (Opus 5.5) · PR #49 (open)
+  Full settings menus: Options is now a hub with the Pure Q2 / Modern
+  preset (and the game code choice once the Modern game is installed) and
+  pages for sound, controls, video, cinematics and the interface. The video
+  menu is one page for all three renderers with vsync, frame rate limit,
+  water reflections and the three software texture looks; id's 3Dfx and
+  PowerVR entries are gone. `preset pure|modern` in the console. Fixes a
+  stale pointer when a latched cvar (`game`) was set twice.
+  - `pending` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
+
+- **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
   are now declared in `r_local.h`. Changelog: PR #45 hash and a missing
@@ -1020,7 +1083,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds

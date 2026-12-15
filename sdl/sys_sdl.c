@@ -402,16 +402,21 @@ Loads the game library from the game directories (baseq2, a mod's folder).
 other builds use game.dll / game.dylib / game.so.
 =================
 */
+const char *Sys_GameLibraryName (void)
+{
+#if defined(_WIN32) && (defined(_M_IX86) || defined(__i386__))
+	return "gamex86.dll";
+#else
+	return "game" SYS_LIBEXT;
+#endif
+}
+
 void *Sys_GetGameAPI (void *parms)
 {
 	void	*(*GetGameAPI) (void *);
 	char	name[MAX_OSPATH];
 	char	*path;
-#if defined(_WIN32) && (defined(_M_IX86) || defined(__i386__))
-	const char *gamename = "gamex86.dll";
-#else
-	const char *gamename = "game" SYS_LIBEXT;
-#endif
+	const char *gamename = Sys_GameLibraryName ();
 
 	if (game_library)
 		Com_Error (ERR_FATAL, "Sys_GetGameAPI without Sys_UnloadingGame");

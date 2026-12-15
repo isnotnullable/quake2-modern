@@ -28,6 +28,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 char *Com_VersionString (void);	// "3.21 modern r<count> <hash>"
 
 #define	BASEDIRNAME	"baseq2"
+// the Modern game code, a game directory next to baseq2 (see client/cl_preset.c)
+#define	MODERN_GAMEDIR	"modern"
 
 #if defined _WIN32
 #define BUILDSTRING "Win32 SDL"
@@ -778,6 +780,7 @@ void	Sys_AppActivate (void);
 
 void	Sys_UnloadGame (void);
 void	*Sys_GetGameAPI (void *parms);
+const char *Sys_GameLibraryName (void);	// gamex86.dll, game.so, ...
 // loads the game dll and calls the api init function
 
 char	*Sys_ConsoleInput (void);
