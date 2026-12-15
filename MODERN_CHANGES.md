@@ -96,7 +96,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus, Modern game, objective compass, railgun colours | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: first-run setup asks the Pure Q2 / Modern question |
+| Full settings menus, Modern game, objective compass, railgun colours, subtitles | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: first-run setup asks the Pure Q2 / Modern question |
 
 ### Open pull requests
 
@@ -104,7 +104,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): full
   settings menus with the Pure Q2 / Modern preset, the Modern game and its
-  objective compass, per-player railgun colours (see
+  objective compass, per-player railgun colours, subtitles (see
   [Settings menus](#settings-menus) and [Modern game](#modern-game)).
 
 ## Plan
@@ -216,6 +216,8 @@ All rendering work comes first, then the other features.
    - Uncapped framerate (done, PR #8)
    - Multiple quicksave slots
    - Subtitles: transcribe what is said, nothing more. **Modern only.**
+     Done in [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49):
+     see [Subtitles](#subtitles-cl_subtitles).
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
      available in deathmatch. Lives in the Modern game DLL. Points at the
@@ -902,7 +904,7 @@ the cursor.
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
 | Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections; OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
-| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, objective compass (only when the Modern game is installed) |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, objective compass (only when the Modern game is installed) |
 
 Every page except Video applies a change at once. The Video page applies
 everything when you leave it with Esc ("cancel" drops the changes, "undo
@@ -929,6 +931,7 @@ frame rate, menu size, Hor+) are not part of it.
 | `r_reflect` | 0 | left as it is (it costs speed) |
 | `cl_railcolor` | 0 (id's blue) | left as it is |
 | `cl_compass` | 0 | left as it is (off unless chosen) |
+| `cl_subtitles` | 0 | left as it is (off unless chosen) |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
 The Modern game code is a game folder named `modern` next to `baseq2` (see
@@ -987,6 +990,22 @@ interface: classic, red, orange, yellow, green, cyan, violet, pink or white
 * A demo recorded on such a server holds `svc_railcolor` and plays back
   only in this engine.
 
+### Subtitles (`cl_subtitles`)
+
+What is said, nothing more: the game's spoken sounds (announcements, radio,
+prisoners, the Makron) and the cinematics. Off by default and off in Pure Q2.
+The text is made on your own PC from your own game files by
+[tools/subtitles](tools/subtitles) (a local speech-to-text model) and is
+never stored here.
+
+* `subtitles/sounds.txt` in the game folder: a sound's path, then its line.
+  A spoken sound shows its line above the status bar for as long as it plays,
+  when it is heard (a sound for everyone, your own, or one within about 1000
+  units at normal attenuation); up to three lines at once.
+* `subtitles/video/<name>.srt`: a cinematic's lines (SubRip), shown at the
+  bottom while it plays, classic, HD or AI version alike.
+* `subtitles_reload` reads the files again after you edit them.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -1012,6 +1031,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
 | `cl_compass` | 0 | Modern game: objective compass (userinfo) |
 | `cl_railcolor` | 0 | railgun trail colour: 0 id's blue, 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 violet, 7 pink, 8 white (userinfo) |
+| `cl_subtitles` | 0 | subtitles for spoken sounds and cinematics (see [Subtitles](#subtitles-cl_subtitles)) |
 | `cl_extensions` | 1 | userinfo flag: this client understands the engine's extra server messages (read-only) |
 | `cin_hdpath` | "" | folder of the remaster's `.ogv` files (overrides the Steam search) |
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
@@ -1035,7 +1055,7 @@ All are saved to `config.cfg` unless noted.
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
@@ -1127,11 +1147,13 @@ they were re-authored in UTC with the same content.)
   (`modern/`, id's game code plus extras under `Q2_MODERN`) with the
   objective compass, pointing at the nearest exit to an unvisited level.
   Per-player railgun trail colours, relayed by the engine's server only to
-  clients that announce `cl_extensions`.
+  clients that announce `cl_extensions`. Subtitles for spoken sounds and
+  cinematics, made locally by `tools/subtitles`.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
-  - `pending` isnotnullable (Opus 5.5): Per-player railgun trail colours
+  - `b8b522e` isnotnullable (Opus 5.5): Per-player railgun trail colours
+  - `pending` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

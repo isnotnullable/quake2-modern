@@ -21,6 +21,8 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * An optional Modern game (its own folder, id's game code untouched in
   `baseq2`) for gameplay extras such as an objective compass, off by default
 * Per-player railgun trail colours in multiplayer, off (id's blue) in Pure Q2
+* Subtitles for spoken lines and cinematics, made on your own PC
+  ([tools/subtitles](tools/subtitles)), off by default
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * A benchmark kit ([tools/benchmark](tools/benchmark)) that times every
   renderer and writes a results file, charted in
@@ -71,7 +73,7 @@ This repository contains source code only. To play, you need the game data
 (`baseq2/pak0.pak` etc.) from a copy of Quake 2 that you own. HD cinematics are
 read from your own copy of the remaster. AI-upscaled cinematics and textures
 are made on your own PC from your own game files with `tools/upscale-cinematics`
-and `tools/upscale-textures`. None of these are stored here.
+and `tools/upscale-textures`, and subtitles with `tools/subtitles`. None of these are stored here.
 
 ## License
 

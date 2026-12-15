@@ -1610,7 +1610,8 @@ void SCR_UpdateScreen (void)
 			}
 			else
 			{
-				SCR_DrawCinematic();
+				if (SCR_DrawCinematic() && cl.cinematictime > 1)
+					CL_DrawCinematicSubtitles (SCR_CinematicName (), cls.realtime - cl.cinematictime);
 //				re.EndFrame();
 //				return;
 			}
@@ -1647,6 +1648,8 @@ void SCR_UpdateScreen (void)
 
 			if (scr_debuggraph->value || scr_timegraph->value || scr_netgraph->value)
 				SCR_DrawDebugGraph ();
+
+			CL_DrawSubtitles ();
 
 			SCR_DrawPause ();
 

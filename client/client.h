@@ -597,6 +597,13 @@ void x86_TimerInit( unsigned long smallest, unsigned longest );
 unsigned long *x86_TimerGetHistogram( void );
 #endif
 
+// cl_subs.c: subtitles
+void CL_Subtitles_Init (void);
+void CL_SubtitleSound (const char *name, vec3_t origin, int entnum, float attenuation, int msec);
+void CL_DrawSubtitles (void);
+void CL_DrawCinematicSubtitles (const char *name, int msec);
+const char *SCR_CinematicName (void);
+
 // cl_preset.c: the Pure Q2 / Modern preset
 #define PRESET_PURE		0
 #define PRESET_MODERN	1

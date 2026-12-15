@@ -1482,6 +1482,7 @@ static menulist_s		s_ui_horplus_box;
 static menulist_s		s_ui_fps_box;
 static menulist_s		s_ui_compass_box;
 static menulist_s		s_ui_railcolor_box;
+static menulist_s		s_ui_subtitles_box;
 
 static void UIScaleFunc( void *unused )
 {
@@ -1502,6 +1503,11 @@ static void ShowFPSFunc( void *unused )
 static void RailColorFunc( void *unused )
 {
 	Cvar_SetValue( "cl_railcolor", s_ui_railcolor_box.curvalue );
+}
+
+static void SubtitlesFunc( void *unused )
+{
+	Cvar_SetValue( "cl_subtitles", s_ui_subtitles_box.curvalue );
 }
 
 static void CompassFunc( void *unused )
@@ -1544,10 +1550,15 @@ static void Interface_MenuInit( void )
 		Menu_AddItem( &s_ui_menu, &s_ui_railcolor_box );
 	}
 
+	M_InitSpin( &s_ui_subtitles_box, "subtitles", 40, offon_names, SubtitlesFunc,
+		"made on your PC with tools/subtitles" );
+	s_ui_subtitles_box.curvalue = Cvar_Get( "cl_subtitles", "0", CVAR_ARCHIVE )->value ? 1 : 0;
+	Menu_AddItem( &s_ui_menu, &s_ui_subtitles_box );
+
 	// the Modern game draws it; offered once that game is installed
 	if ( CL_ModernGameInstalled() )
 	{
-		M_InitSpin( &s_ui_compass_box, "objective compass", 40, offon_names, CompassFunc,
+		M_InitSpin( &s_ui_compass_box, "objective compass", 50, offon_names, CompassFunc,
 			"Modern game: points to the next unvisited exit" );
 		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
 		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
@@ -1706,7 +1717,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
 	y += 10;
 	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
-		"menu and HUD size, widescreen view, fps, rail colour, compass" );
+		"HUD size, widescreen, fps, rail colour, subtitles, compass" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
 
