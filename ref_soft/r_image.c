@@ -581,6 +581,7 @@ void R_FreeUnusedImages (void)
 		free (image->pixels[0]);	// the other mip levels just follow
 		free (image->pixels32);
 		free (image->up32);
+		free (image->glskin);
 		free (image->uppic);
 		memset (image, 0, sizeof(*image));
 	}
@@ -616,6 +617,7 @@ void	R_ShutdownImages (void)
 		free (image->pixels[0]);	// the other mip levels just follow
 		free (image->pixels32);
 		free (image->up32);
+		free (image->glskin);
 		free (image->uppic);
 		memset (image, 0, sizeof(*image));
 	}
