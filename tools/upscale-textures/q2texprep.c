@@ -1624,6 +1624,164 @@ static int WidePrep (const char *conback, const char *canvaspath, const char *ma
 	return 0;
 }
 
+/*
+The painted strips don't quite match the original: Stable Diffusion's
+colours drift (the owner's sides came out redder, or with another seed
+almost black), there is a step in brightness at the 4:3 edge, the sides are
+smoother than the grainy original, and the first and last rows can carry a
+stripe.  For each side, at full resolution:
+
+* colour: each channel's mean and spread over the strip are matched to the
+  original's outer band of the same width (gain kept within 0.5-2);
+* seam: the remaining step at the edge, per row (averaged over 8 rows and
+  8 columns each side), is added back and fades out over WIDE_SEAM_FADE
+  pixels, so the strip meets the original exactly and the change is spread
+  wide instead of being a hard line;
+* grain: white noise, tinted like the surface, brings the strip's fine
+  detail (luma minus its 3x3 mean) up to the band's;
+* the outer 3 rows top and bottom repeat the 4th, which removes the stripe.
+*/
+
+#define WIDE_SEAM_FADE	160
+
+static void WideMatchSide (byte *wide, int ow, int h, const byte *pic, int w, int left, int right)
+{
+	int		x, y, c, i, x0 = right ? left + w : 0, sw = left;
+	int		bx0 = right ? w - sw : 0;		// band of the original next to this side
+	double	sm[3] = {0}, ss[3] = {0}, bm[3] = {0}, bs[3] = {0}, n = (double)sw * h;
+	float	*step = malloc (h * 3 * sizeof(float)), *sm2 = malloc (h * 3 * sizeof(float));
+	unsigned seed = right ? 0x9e3779b9u : 0x7f4a7c15u;
+	double	shf = 0, bhf = 0;
+
+	if (bx0 < 0)
+		bx0 = 0;
+	// colour statistics
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < sw ; x++)
+			for (c = 0 ; c < 3 ; c++)
+			{
+				double	a = wide[(y*ow + x0 + x)*4 + c], b = pic[(y*w + bx0 + (x < w ? x : w-1))*4 + c];
+				sm[c] += a; ss[c] += a*a; bm[c] += b; bs[c] += b*b;
+			}
+	for (c = 0 ; c < 3 ; c++)
+	{
+		double	g;
+
+		sm[c] /= n; bm[c] /= n;
+		ss[c] = sqrt (fmax (ss[c] / n - sm[c]*sm[c], 1e-6));
+		bs[c] = sqrt (fmax (bs[c] / n - bm[c]*bm[c], 1e-6));
+		g = bs[c] / ss[c];
+		g = g < 0.5 ? 0.5 : g > 2.0 ? 2.0 : g;
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < sw ; x++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4 + c;
+				double	v = (d[0] - sm[c]) * g + bm[c];
+				*d = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+			}
+	}
+
+	// seam step per row: original's edge columns minus the strip's
+	for (y = 0 ; y < h ; y++)
+		for (c = 0 ; c < 3 ; c++)
+		{
+			double	o = 0, g = 0;
+
+			for (i = 0 ; i < 8 ; i++)
+			{
+				o += pic[(y*w + (right ? w - 1 - i : i))*4 + c];
+				g += wide[(y*ow + (right ? x0 + i : x0 + sw - 1 - i))*4 + c];
+			}
+			step[y*3 + c] = (float)((o - g) / 8);
+		}
+	for (y = 0 ; y < h ; y++)
+		for (c = 0 ; c < 3 ; c++)
+		{
+			float	t = 0;
+			int		k = 0;
+
+			for (i = -8 ; i <= 8 ; i++)
+				if (y + i >= 0 && y + i < h)
+				{
+					t += step[(y+i)*3 + c];
+					k++;
+				}
+			sm2[y*3 + c] = t / k;
+		}
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < sw ; x++)
+		{
+			int		dist = right ? x : sw - 1 - x;	// from the seam
+			float	f = dist >= WIDE_SEAM_FADE ? 0 : 0.5f + 0.5f * cosf (3.14159265f * dist / WIDE_SEAM_FADE);
+
+			for (c = 0 ; c < 3 ; c++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4 + c;
+				float	v = d[0] + sm2[y*3 + c] * f;
+				*d = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5f);
+			}
+		}
+
+	// grain: fine detail (luma minus its 3x3 mean) of the strip vs the band
+	for (y = 1 ; y < h - 1 ; y++)
+		for (x = 1 ; x < sw - 1 ; x++)
+		{
+			double	a = 0, b = 0;
+			int		j;
+
+			for (j = -1 ; j <= 1 ; j++)
+				for (i = -1 ; i <= 1 ; i++)
+				{
+					a += LumaF (wide + ((y+j)*ow + x0 + x + i)*4);
+					b += LumaF (pic + ((y+j)*w + bx0 + (x + i < w ? x + i : w - 1))*4);
+				}
+			a = LumaF (wide + (y*ow + x0 + x)*4) - a / 9;
+			b = LumaF (pic + (y*w + bx0 + (x < w ? x : w - 1))*4) - b / 9;
+			shf += a*a;
+			bhf += b*b;
+		}
+	shf = sqrt (shf / n);
+	bhf = sqrt (bhf / n);
+	if (bhf > shf)
+	{
+		// the 3x3 mean residual of white noise is sqrt(8/9) of its std;
+		// aim the residual at the band's
+		double	amp = sqrt (bhf*bhf - shf*shf) / 0.943;
+
+		for (y = 0 ; y < h ; y++)
+			for (x = 0 ; x < sw ; x++)
+			{
+				byte	*d = wide + (y*ow + x0 + x)*4;
+				float	v = 0, l = LumaF (d);
+
+				for (i = 0 ; i < 3 ; i++)
+				{
+					seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+					v += (seed & 0xffff) / 65535.0f - 0.5f;
+				}
+				v *= 2.0f * (float)amp;		// a sum of 3 uniforms has std 0.5
+				for (c = 0 ; c < 3 ; c++)
+				{
+					float	o = d[c] + v * (d[c] + 4) / (l + 4);
+					d[c] = o < 0 ? 0 : o > 255 ? 255 : (byte)(o + 0.5f);
+				}
+			}
+	}
+
+	// outer rows
+	for (x = 0 ; x < sw ; x++)
+		for (y = 0 ; y < 3 ; y++)
+		{
+			memcpy (wide + (y*ow + x0 + x)*4, wide + (3*ow + x0 + x)*4, 4);
+			memcpy (wide + ((h-1-y)*ow + x0 + x)*4, wide + ((h-4)*ow + x0 + x)*4, 4);
+		}
+	printf ("%s side: gain %.2f %.2f %.2f, mean shift %+.0f %+.0f %+.0f, grain %.1f -> %.1f\n",
+		right ? "right" : "left", bs[0]/ss[0], bs[1]/ss[1], bs[2]/ss[2],
+		bm[0]-sm[0], bm[1]-sm[1], bm[2]-sm[2], shf, bhf);
+	free (step);
+	free (sm2);
+}
+
 static int WideFinish (const char *filledpath, const char *conback, const char *outpath)
 {
 	int		fw, fh, w, h, comp, x, y, c, ow, left;
@@ -1641,6 +1799,11 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 	ow = (h * 16 / 9 + 3) & ~3;	// 16:9 at the conback's height, a multiple of 4
 	left = (ow - w) / 2;
 	wide = Resize (filled, fw, fh, ow, h);
+	if (left > 8)
+	{
+		WideMatchSide (wide, ow, h, pic, w, left, 0);
+		WideMatchSide (wide, ow, h, pic, w, left, 1);
+	}
 	for (y = 0 ; y < h ; y++)
 		for (x = 0 ; x < w ; x++)
 		{
