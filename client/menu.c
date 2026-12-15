@@ -1491,6 +1491,10 @@ static void CinBlendFunc( void *unused )
 	Cvar_SetValue( "cin_blend", s_cin_blend_box.curvalue );
 }
 
+static menuseparator_s	s_cin_gap;
+static menuaction_s		s_cin_watch_action;
+static void WatchMenuFunc( void *unused );
+
 static void Cinematics_MenuInit( void )
 {
 	static const char *cinematics_names[] = { "classic", "HD remaster", "AI upscaled", 0 };
@@ -1520,7 +1524,114 @@ static void Cinematics_MenuInit( void )
 	Menu_AddItem( &s_cin_menu, &s_cin_aspect_box );
 	Menu_AddItem( &s_cin_menu, &s_cin_smooth_box );
 	Menu_AddItem( &s_cin_menu, &s_cin_blend_box );
+
+	M_InitSeparator( &s_cin_gap, "", 40 );
+	M_InitAction( &s_cin_watch_action, "watch a cinematic", 50, WatchMenuFunc,
+		"pick one to play now, to check how it looks" );
+	Menu_AddItem( &s_cin_menu, &s_cin_gap );
+	Menu_AddItem( &s_cin_menu, &s_cin_watch_action );
 	Menu_SetStatusBar( &s_cin_menu, "a missing HD or AI video plays the classic one" );
+}
+
+/*
+** watch a cinematic: every video/*.cin in the game folders, played with
+** the current settings (version, aspect, smoothing), for checking them
+*/
+#define MAX_WATCH_CINS	20
+
+extern char **FS_ListFiles( char *, int *, unsigned, unsigned );
+
+static menuframework_s	s_watch_menu;
+static menuaction_s		s_watch_actions[MAX_WATCH_CINS];
+static char				watch_names[MAX_WATCH_CINS][MAX_QPATH];
+static int				watch_count;
+
+static int WatchOrder( const char *name )
+{
+	// id's order: logo, intro, the unit endings, the ending
+	if ( !Q_stricmp( ( char * ) name, "idlog" ) )
+		return 0;
+	if ( !Q_stricmp( ( char * ) name, "ntro" ) )
+		return 1;
+	if ( !Q_stricmp( ( char * ) name, "end" ) )
+		return 3;
+	return 2;
+}
+
+static int WatchCompare( const void *a, const void *b )
+{
+	const char *x = ( const char * ) a, *y = ( const char * ) b;
+	int d = WatchOrder( x ) - WatchOrder( y );
+
+	return d ? d : Q_stricmp( ( char * ) x, ( char * ) y );
+}
+
+static void WatchFunc( void *self )
+{
+	int i = ( menuaction_s * ) self - s_watch_actions;
+
+	if ( i < 0 || i >= watch_count )
+		return;
+	M_ForceMenuOff();
+	Cbuf_AddText( va( "map %s.cin\n", watch_names[i] ) );
+}
+
+static void Watch_FindCinematics( void )
+{
+	char	*path = NULL, findname[MAX_OSPATH], **list;
+	int		n, i, j;
+
+	watch_count = 0;
+	while ( ( path = FS_NextPath( path ) ) != NULL )
+	{
+		Com_sprintf( findname, sizeof( findname ), "%s/video/*.cin", path );
+		list = FS_ListFiles( findname, &n, 0, 0 );
+		if ( !list )
+			continue;
+		for ( i = 0; i < n - 1; i++ )
+		{
+			char base[MAX_QPATH], *slash = strrchr( list[i], '/' ), *dot;
+
+			Com_sprintf( base, sizeof( base ), "%s", slash ? slash + 1 : list[i] );
+			if ( ( dot = strrchr( base, '.' ) ) != NULL )
+				*dot = 0;
+			for ( j = 0; j < watch_count; j++ )
+				if ( !Q_stricmp( watch_names[j], base ) )
+					break;
+			if ( j == watch_count && watch_count < MAX_WATCH_CINS && base[0] )
+				Com_sprintf( watch_names[watch_count++], MAX_QPATH, "%s", base );
+			free( list[i] );
+		}
+		free( list );
+	}
+	qsort( watch_names, watch_count, sizeof( watch_names[0] ), WatchCompare );
+}
+
+static void Watch_MenuDraw( void )
+{
+	M_DrawPage( &s_watch_menu, "watch a cinematic" );
+	if ( !watch_count )
+		M_Print( 160 - 13 * 8, 120, "no video/*.cin files found" );
+}
+
+static const char *Watch_MenuKey( int key )
+{
+	return Default_MenuKey( &s_watch_menu, key );
+}
+
+static void WatchMenuFunc( void *unused )
+{
+	int i;
+
+	Watch_FindCinematics();
+	M_StartMenu( &s_watch_menu );
+	for ( i = 0; i < watch_count; i++ )
+	{
+		M_InitAction( &s_watch_actions[i], watch_names[i], i * 10, WatchFunc,
+			"plays it now with the settings on the last page; ends a game in progress" );
+		Menu_AddItem( &s_watch_menu, &s_watch_actions[i] );
+	}
+	M_PushMenu( Watch_MenuDraw, Watch_MenuKey );
 }
 
 static void Cinematics_MenuDraw( void )

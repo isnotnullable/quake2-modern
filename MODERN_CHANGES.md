@@ -1036,8 +1036,8 @@ the cursor.
 | Options | **preset** (Pure Q2, Modern), **game code** (id, Modern; only when the Modern game is installed and no other mod is loaded), then the pages below and "go to console" |
 | Sound | effects volume, CD music, sound quality, sound device |
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
-| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics (true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
-| Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
+| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics (true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on |
+| Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames; watch a cinematic: every `video/*.cin` found, played now with these settings (ends a game in progress) |
 | Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, spinning logo (classic or smooth), objective compass (only when the Modern game is installed) |
 
 Every page except Video applies a change at once. The Video page applies
@@ -1381,7 +1381,9 @@ they were re-authored in UTC with the same content.)
   HTTPS, check its SHA-256 and unpack it into its own game folder; the list
   of ten mods is in, their links and checksums are not yet. id's Capture
   the Flag game code is built into `ctf/`. The menu's turning logo turns
-  smoothly in Modern (`m_smoothspin`).
+  smoothly in Modern (`m_smoothspin`). From the first PC test: Vulkan gets
+  "sync every frame", video texture changes apply at once in every
+  renderer, and the cinematics page can play any cinematic.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
@@ -1395,7 +1397,8 @@ they were re-authored in UTC with the same content.)
   - `61a8ded` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
   - `3e852b1` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
   - `eec9aa1` isnotnullable (Opus 5.5): Smooth turning menu logo (m_smoothspin, Modern)
-  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
+  - `52fbf61` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
+  - `pending` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot

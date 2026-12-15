@@ -221,11 +221,15 @@ static void ApplyChanges( void *unused )
 		if ( vid_gamma->modified || gl_driver->modified )
 			vid_ref->modified = true;
 
-		// textures are loaded once per renderer start
-		if ( r_upscaled->modified || r_upscaled_pics->modified )
+		// textures are loaded once per renderer start, at their quality
+		// and in the chosen format
+		if ( r_upscaled->modified || r_upscaled_pics->modified
+			|| gl_picmip->modified || gl_ext_palettedtexture->modified )
 		{
 			r_upscaled->modified = false;
 			r_upscaled_pics->modified = false;
+			gl_picmip->modified = false;
+			gl_ext_palettedtexture->modified = false;
 			vid_ref->modified = true;
 		}
 	}
@@ -285,11 +289,10 @@ static void Video_Layout( void )
 		AddRow( &s_reflect_box, &y );
 		AddRow( &s_upscaled_box, &y );
 		AddRow( &s_upscaled_pics_box, &y );
+		AddRow( &s_finish_box, &y );
+		// an OpenGL 1.x extension; Vulkan has no paletted textures
 		if ( s_ref_list.curvalue == REF_OPENGL )
-		{
 			AddRow( &s_paletted_texture_box, &y );
-			AddRow( &s_finish_box, &y );
-		}
 	}
 
 	AddRow( &s_gap[1], &y );
@@ -410,6 +413,10 @@ void VID_MenuInit( void )
 		r_upscaled = Cvar_Get( "r_upscaled", "0", CVAR_ARCHIVE );
 	if ( !r_upscaled_pics )
 		r_upscaled_pics = Cvar_Get( "r_upscaled_pics", "0", CVAR_ARCHIVE );
+
+	// only a change made on this page asks for a renderer restart
+	r_upscaled->modified = r_upscaled_pics->modified = false;
+	gl_picmip->modified = gl_ext_palettedtexture->modified = false;
 	if ( !r_reflect )
 		r_reflect = Cvar_Get( "r_reflect", "0", CVAR_ARCHIVE );
 	if ( !vid_vsync )
@@ -502,10 +509,12 @@ void VID_MenuInit( void )
 	InitSlider( &s_tq_slider, "texture quality", 0, 3, NULL );
 	s_tq_slider.curvalue = 3-gl_picmip->value;
 
-	InitSpin( &s_paletted_texture_box, "8-bit textures", yesno_names, NULL );
+	InitSpin( &s_paletted_texture_box, "8-bit textures", yesno_names,
+		"old OpenGL extension that GPUs since about 2004 lack" );
 	s_paletted_texture_box.curvalue = gl_ext_palettedtexture->value ? 1 : 0;
 
-	InitSpin( &s_finish_box, "sync every frame", yesno_names, NULL );
+	InitSpin( &s_finish_box, "sync every frame", yesno_names,
+		"waits for the GPU each frame: less input lag, a lower frame rate" );
 	s_finish_box.curvalue = gl_finish->value ? 1 : 0;
 
 	// AI-upscaled replacement textures, made locally with tools/upscale-textures
