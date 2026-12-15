@@ -1448,6 +1448,7 @@ refexport_t GetRefAPI (refimport_t rimp)
 	re.CinematicSetPalette = R_CinematicSetPalette;
 	re.BeginFrame = R_BeginFrame;
 	re.EndFrame = SWimp_EndFrame;
+	re.ReadFrame = SWimp_ReadFrame;
 
 	re.AppActivate = SWimp_AppActivate;
 

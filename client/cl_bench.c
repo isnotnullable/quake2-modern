@@ -346,6 +346,7 @@ static int bench_logical_cores (void)
 /* an error ended the run (no map, no demo...): don't sit hidden forever */
 void CL_Bench_Drop (void)
 {
+	CL_CaptureError ();	// the same for a capture (capture_quit)
 	if (bench_quit && bench_quit->value)
 		Cbuf_AddText ("quit\n");
 }

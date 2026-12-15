@@ -647,3 +647,26 @@ void CL_Bench_Frame (void);
 void CL_Bench_Stage (int which, unsigned long long us);
 void CL_Bench_Done (int frames, int msec);
 void CL_Bench_Drop (void);
+
+// cl_capture.c: frame-exact demo capture (tools/rendertest)
+void CL_Capture_Init (void);
+qboolean CL_Capturing (void);
+int CL_CaptureMsec (void);
+int CL_CaptureRealtime (int msec);
+void CL_CaptureViewDrawn (void);
+void CL_CaptureFrame (void);
+void CL_CaptureDisconnect (void);
+void CL_CaptureError (void);
+
+// The client's effects (particles, trails, explosions) draw their random
+// numbers from a private generator that capture seeds, so neither the
+// renderer, the sound code nor the C library can shift them.
+void CL_FxSeed (unsigned seed);
+int CL_FxRand (void);
+float CL_FxFrand (void);
+float CL_FxCrand (void);
+#ifndef CL_CAPTURE_C
+#define rand()	CL_FxRand ()
+#define frand()	CL_FxFrand ()
+#define crand()	CL_FxCrand ()
+#endif

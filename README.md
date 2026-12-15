@@ -39,8 +39,8 @@ there. Nothing about how the game plays is changed.
   asks your router to open the port (UPnP / NAT-PMP) and tells you where
   friends can join, or what to do if the router won't.
 * **Windows, macOS and Linux** on SDL3, built with CMake.
-* **Tools** to benchmark every renderer, script test scenes and make the
-  AI-upscaled art.
+* **Tools** to benchmark every renderer, script test scenes, compare the
+  renderers frame by frame and make the AI-upscaled art.
 
 On the way, in open pull requests: automated renderer tests. After that come
 the mod installer's download links, a server browser and controller support.
