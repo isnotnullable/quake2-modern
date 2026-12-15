@@ -1180,7 +1180,8 @@ typedef struct
 	int				irmode;
 	const byte		*skin8;
 	const unsigned	*skin32;
-	const unsigned	*skinup;	// r_upscaled: skin32 at 2x, sampled in its place, or NULL
+	const unsigned	*skinup;	// r_upscaled: skin32 at 2x or 4x, sampled in its place, or NULL
+	int				upshift;	// skinup has 1 << upshift texels per skin texel
 	int				first;		// index of its first span package
 	int				row0;		// screen row of the first package
 	int				rows;		// number of packages
@@ -1196,9 +1197,10 @@ static int				num_aliaspkgs, max_aliaspkgs;
 
 /*
 TC_SkinTaps: the four texels and the fractions for a bilinear skin sample
-at texel i0 plus (fx, fy)/256, in the 2x skin when there is one.  Its texel
-K sits at 8-bit position K/2 - 1/4, so the 2x picture lines up with the
-8-bit one (which puts texel k at k and blends toward k+1).
+at texel i0 plus (fx, fy)/256, in the 2x or 4x skin when there is one.
+Its texel K sits at 8-bit position (K + 1/2) / 2^shift - 1/2, so the
+picture lines up with the 8-bit one (which puts texel k at k and blends
+toward k+1).
 */
 #if defined(__GNUC__)
 static inline __attribute__((always_inline))
@@ -1222,9 +1224,10 @@ void TC_SkinTaps (const aliasspanstate_t *st, int i0, int *fx, int *fy, int idx[
 	}
 	else
 	{
-		const int	w2 = skinwidth * 2, h2 = (skinlast + 1) / skinwidth * 2;
-		const int	u = ((i0 % skinwidth) << 9) + (*fx << 1) + 128;
-		const int	v = ((i0 / skinwidth) << 9) + (*fy << 1) + 128;
+		const int	sh = st->upshift, half = ((1 << sh) - 1) << 7;
+		const int	w2 = skinwidth << sh, h2 = (skinlast + 1) / skinwidth << sh;
+		const int	u = ((i0 % skinwidth) << (8 + sh)) + (*fx << sh) + half;
+		const int	v = ((i0 / skinwidth) << (8 + sh)) + (*fy << sh) + half;
 		int			x0 = u >> 8, y0 = v >> 8, x1, y1;
 
 		if (x0 >= w2) x0 = w2 - 1;
@@ -1482,6 +1485,7 @@ static void R_AliasQueueSpans (spanpackage_t *pspanpackage, int blend)
 	st.skin8 = (const byte *)r_affinetridesc.pskin;
 	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
 	st.skinup = st.skin32 ? r_aliasskinup : NULL;
+	st.upshift = r_aliasskinupshift;
 	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
 	st.tint[0] = r_aliastint[0];
 	st.tint[1] = r_aliastint[1];
@@ -1562,7 +1566,8 @@ typedef struct
 	byte			*pskin;
 	int				skinwidth, skinheight;
 	const unsigned	*skin32;
-	const unsigned	*skinup;		// its 2x copy (r_upscaled), or NULL
+	const unsigned	*skinup;		// its 2x or 4x copy (r_upscaled), or NULL
+	int				upshift;
 	int				irmode;
 	int				tint[3];
 	int				blend, tcalpha;
@@ -1834,6 +1839,7 @@ static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const sp
 	st->skin8 = e->pskin;
 	st->skin32 = e->skin32;
 	st->skinup = e->skinup;
+	st->upshift = e->upshift;
 	st->tint[0] = e->tint[0];
 	st->tint[1] = e->tint[1];
 	st->tint[2] = e->tint[2];
@@ -1952,6 +1958,7 @@ static qboolean R_AliasQueueTri (void)
 	e.irmode = (r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE);
 	e.skin32 = (r_tc_frame && !e.irmode) ? r_aliasskin32 : NULL;
 	e.skinup = e.skin32 ? r_aliasskinup : NULL;
+	e.upshift = r_aliasskinupshift;
 	e.tint[0] = r_aliastint[0];
 	e.tint[1] = r_aliastint[1];
 	e.tint[2] = r_aliastint[2];

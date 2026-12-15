@@ -44,7 +44,8 @@ unsigned	tc_tag;
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
 byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
-unsigned	*r_aliasskinup;		// its upscaled copy at 2x, or NULL
+unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
+int			r_aliasskinupshift;
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
 qboolean	r_turb_reflect;		// that water is on the reflection plane (r_mirror.c)
@@ -288,14 +289,17 @@ void R_TC_DrawSurface (surfcache_t *cache)
 R_TC_UpscaledPixels
 
 r_upscaled: the image's AI-upscaled replacement (upscaled/<name>.png),
-area-averaged to twice the size of mip 0, as 0xAARRGGBB like pixels32.
+area-averaged to twice the size of mip 0 (walls: the surface cache's 2x
+planes), or kept at up to 4x for model skins (sampled directly, and a view
+weapon fills much of the screen), as 0xAARRGGBB like pixels32;
+image->upshift says which.
 Loaded once, on first use (main thread only); NULL when there is none.
 =================
 */
 unsigned *R_TC_UpscaledPixels (image_t *image)
 {
 	byte		*pic;
-	int			pw, ph, w2, h2, x, y;
+	int			pw, ph, w2, h2, x, y, sh = 1;
 
 	if (image->up32 || image->uptried)
 		return image->up32;
@@ -306,8 +310,10 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 	pic = Upscaled_Load (image->name, &pw, &ph);
 	if (!pic)
 		return NULL;
-	w2 = image->width * 2;
-	h2 = image->height * 2;
+	if (image->type == it_skin && pw >= image->width * 4)
+		sh = 2;
+	w2 = image->width << sh;
+	h2 = image->height << sh;
 	// a replacement smaller than 2x, or of another shape, is not worth it
 	if (pw < w2 || ph < h2 || pw * image->height != ph * image->width)
 	{
@@ -315,6 +321,7 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 		return NULL;
 	}
 	image->up32 = malloc (w2 * h2 * 4);
+	image->upshift = sh;
 	if (image->up32)
 	{
 		for (y=0 ; y<h2 ; y++)

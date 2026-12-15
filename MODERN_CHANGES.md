@@ -853,17 +853,17 @@ by default; the software renderer has the first:
 
 * **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
   skins, sprites. In the software renderer, with the texture filter (true
-  colour) on: walls near the camera and model skins at 2x (see below).
+  colour) on: walls near the camera at 2x and model skins at 4x (see below).
 * **menu and HUD art** (`r_upscaled_pics 1`): menu, HUD and console pics,
   hybrid: the AI paints the background, but text, digits and outlines, and
-  anything the AI changed, are drawn from the original with the pixel-exact
-  Scale4x, so letters are never misspelt or smeared. Small or dim lettering
+  anything the AI changed, are drawn from the original itself, smoothly
+  scaled (Lanczos), so letters are never misspelt or smeared and have no
+  pixel stair steps. Small or dim lettering
   is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
-  (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
-  1.5 inpainting) around the original and then matched to it (colour, the
-  brightness step at the seam, grain), so it isn't stretched; with the option
-  off the original stretched background is kept.
+  (`pics/conback_wide.png`) whose sides continue the original's own edge,
+  mirrored, so it isn't stretched and has no seam; with the option off the
+  original stretched background is kept.
 
 When an option is on, each texture of that kind is replaced by
 `<mod>/upscaled/<original path>.png` if it exists (e.g.
@@ -899,7 +899,8 @@ nearest mip gets a surface-cache plane at twice the texel resolution (colour
 from the upscaled texture area-averaged to 2x, light interpolated at the finer
 step, fullbright texels still decided by the 8-bit texel underneath), unless
 that plane would pass 1 MB; farther mips, water, translucent surfaces, sprites
-and skies stay original. Model skins are sampled from a 2x copy in the opaque
+and skies stay original. Model skins are sampled from a copy at the upscaled
+resolution (4x; a view weapon fills much of the screen) in the opaque
 and true-colour translucent model drawers. The 8-bit picture (`sw_texfilter 0`)
 and everything with `r_upscaled 0` draw exactly as before. The surface cache
 is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
@@ -930,12 +931,14 @@ links open the full screenshots.
 | Railgun (view weapon skin) | ![railgun](docs/ai-texture-examples/railgun-detail.jpg) | [original](docs/ai-texture-examples/railgun-original.jpg) · [AI](docs/ai-texture-examples/railgun-ai.jpg) |
 | base2 rock and wall | ![water](docs/ai-texture-examples/water-detail.jpg) | [original](docs/ai-texture-examples/water-original.jpg) · [AI](docs/ai-texture-examples/water-ai.jpg) |
 | Rocket launcher (view weapon skin) | ![rocket](docs/ai-texture-examples/rocket-detail.jpg) | [original](docs/ai-texture-examples/rocket-original.jpg) · [AI](docs/ai-texture-examples/rocket-ai.jpg) |
-| Main menu (text from the original, Scale4x) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
+| Main menu (text from the original, smoothly scaled) | ![menu](docs/ai-texture-examples/menu-detail.jpg) | [original](docs/ai-texture-examples/menu-original.jpg) · [AI](docs/ai-texture-examples/menu-ai.jpg) |
 
 What to look for: the rock and the weapon skins get crisp cracks, scratches
 and the restored grit instead of blurred texels; the window emblem's edges
-are sharp; the menu lettering keeps the original's letters exactly
-(Scale4x) while the metal plates behind them are repainted.
+are sharp; the menu lettering keeps the original's letters while the
+metal plates behind them are repainted. (These shots are from before the
+lettering switched from Scale4x to smooth scaling, so their letters still
+show pixel steps.)
 
 ## Sound
 
@@ -1015,7 +1018,7 @@ All are saved to `config.cfg` unless noted.
 | `cin_blend` | 1 | cross-fade cinematic frames |
 | `r_reflect` | 0 | 1 = water reflects the room above it, in every renderer (software: with `sw_texfilter 1`); see [Water reflections](#water-reflections) |
 | `r_reflect_scale` | 0.5 | size of the reflection image as a fraction of the view |
-| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls and model skins at 2x |
+| `r_upscaled` | 0 | OpenGL and Vulkan: 1 = AI-upscaled world textures, skins, sprites, skies; software with `sw_texfilter 1`: near walls at 2x, model skins at 4x |
 | `r_upscaled_pics` | 0 | OpenGL and Vulkan: 1 = AI-upscaled menu, HUD and console pics |
 | `vid_ref` | soft | renderer: `soft`, `gl` or `vk` (Vulkan) |
 | `vk_device` | -1 | Vulkan: GPU number from the console list; -1 prefers a discrete GPU |
