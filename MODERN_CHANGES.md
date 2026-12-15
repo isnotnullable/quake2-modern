@@ -1065,7 +1065,8 @@ they were re-authored in UTC with the same content.)
   water reflections and the three software texture looks; id's 3Dfx and
   PowerVR entries are gone. `preset pure|modern` in the console. Fixes a
   stale pointer when a latched cvar (`game`) was set twice.
-  - `pending` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
+  - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
