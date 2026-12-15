@@ -46,6 +46,12 @@ On other systems, any timedemo with `bench_out` set writes the same file:
     +set bench_demo demo1 +set bench_quit 1 +timedemo 1 +demomap demo1.dm2
 ```
 
+`bench_shots 100,500,900` also saves a screenshot at those timedemo frames.
+A timedemo draws every demo frame once, so frame 500 is the same picture on
+every run and every machine: compare two builds' screenshots to check that a
+speed change didn't change the image (add `+set con_notifytime 0` to hide
+the message lines, which follow real time).
+
 ## Charts
 
 Put results files in the repository's `benchmarks/` folder and run, from the

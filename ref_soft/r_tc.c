@@ -40,7 +40,7 @@ static int		tc_size;
 unsigned	tc_tag;
 
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
-byte		tc_fullbright[256];
+byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
@@ -318,6 +318,13 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
 		}
 
+		if (tc_fill_row && smax >= 8 && ncols == (w >> bshift) + 1)
+		{
+			// AVX2 (r_simd.c): the same pixels as the loop below
+			tc_fill_row (dest + y*w, srow, smax, soff, w, bshift, rowl[0], rowl[1], rowl[2]);
+			continue;
+		}
+
 		for (x=0, sx=soff ; x<w ; x++)
 		{
 			int			lx = x >> bshift, fx = x & (bs-1);
@@ -440,6 +447,19 @@ void D_DrawSpans16_TC_P (espan_t *pspan, const spanparams_t *p, int v0, int v1)
 					sstep = (snext - s) / (spancount - 1);
 					tstep = (tnext - t) / (spancount - 1);
 				}
+			}
+
+			if (tc_bilerp_run)
+			{
+				// SSE2 / AVX2 (r_simd.c): the same pixels as the loop below
+				tc_bilerp_run (pbase, pbase32, cw, maxx, maxy, s, t, sstep, tstep,
+					spancount, pdest, pindex8, pdest32, tag);
+				pdest += spancount;
+				pindex8 += spancount;
+				pdest32 += spancount;
+				s = snext;
+				t = tnext;
+				continue;
 			}
 
 			do
@@ -627,6 +647,11 @@ static void TC_ComposeBand (int band, void *arg)
 
 		if (!c->tc)
 		{
+			if (tc_pal_row)
+			{
+				tc_pal_row (d, s8, w, pal);
+				continue;
+			}
 			for (x=0 ; x<w ; x++)
 				d[x] = pal[s8[x]];
 			continue;
@@ -635,6 +660,13 @@ static void TC_ComposeBand (int band, void *arg)
 		{
 			const byte		*i8 = tc_index8 + y*w;
 			const unsigned	*tc = tc_buffer + y*w;
+
+			if (tc_compose_row)
+			{
+				// AVX2 (r_simd.c): the same pixels as the loop below
+				tc_compose_row (d, s8, i8, tc, w, tag, c->gr, c->gg, c->gb, c->pal8);
+				continue;
+			}
 
 			for (x=0 ; x<w ; x++)
 			{

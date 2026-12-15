@@ -162,7 +162,7 @@ def main():
             got = {ref: latest(d, demo, ref) for ref, _, _ in REFS}
             any_run = next(r for r in got.values() if r)
             row = {"machine": f"{d['system']['cpu']} ({d['system']['logical_cores']} threads)",
-                   "detail": f"{gpu_of(d)}; {demo}; {any_run['width']}x{any_run['height']}"}
+                   "detail": f"{demo}; build {any_run['build'].split()[-1]}; {any_run['width']}x{any_run['height']}; {gpu_of(d)}"}
             for ref, _, _ in REFS:
                 row[ref] = got[ref]["fps"] if got[ref] else None
             rows.append(row)
