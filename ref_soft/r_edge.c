@@ -889,6 +889,8 @@ void D_TurbulentSurf (surf_t *s)
 	cacheblock = pface->texinfo->image->pixels[0];
 	cachewidth = 64;
 	r_turb_pbase32 = r_tc_frame ? R_TC_SkinPixels (pface->texinfo->image) : NULL;
+	r_turb_reflect = r_turb_pbase32 && r_reflect_active && !s->insubmodel
+		&& R_Reflect_SurfOnPlane (pface);
 
 	if (s->insubmodel)
 	{

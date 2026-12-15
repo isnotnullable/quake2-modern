@@ -596,6 +596,48 @@ static void R_DrawSpanletTurbulentBlend_TC( void )
 	} while ( --s_spanletvars.spancount > 0 );
 }
 
+/*
+** The water on the reflection plane: R_DrawSpanletTurbulentBlend_TC, then
+** the reflection blended over it (r_mirror.c)
+*/
+static float	s_reflalpha;	// the water's opacity, for the blend weight
+
+static void R_DrawSpanletTurbulentReflect_TC( void )
+{
+	const unsigned	*p32 = r_polydesc.pixels32;
+	const int		a = s_tcalpha;
+	unsigned		btemp;
+	int				sturb, tturb, ss, tt;
+	reflspan_t		rs;
+
+	R_Reflect_SpanBegin (&rs, SPANLET_OFS, s_reflalpha);
+	do
+	{
+		ss = s_spanletvars.s + r_turb_turb[(s_spanletvars.t>>16)&(CYCLE-1)];
+		tt = s_spanletvars.t + r_turb_turb[(s_spanletvars.s>>16)&(CYCLE-1)];
+		sturb = (ss>>16)&63;
+		tturb = (tt>>16)&63;
+		btemp = *( s_spanletvars.pbase + ( sturb ) + ( tturb << 6 ) );
+
+		if ( *s_spanletvars.pz <= ( s_spanletvars.izi >> 16 ) )
+		{
+			int			ofs = SPANLET_OFS;
+			unsigned	cur = TC_CURRENT (ofs);
+			byte		out = (a < 128) ? vid.alphamap[btemp + *s_spanletvars.pdest*256]
+										: vid.alphamap[btemp*256 + *s_spanletvars.pdest];
+			*s_spanletvars.pdest = out;
+			TC_PUT (ofs, R_Reflect_Mix (&rs, TC_Lerp (cur, TC_SampleWrap64 (p32, ss, tt), a)), out);
+		}
+		else
+			R_Reflect_Skip (&rs);
+		s_spanletvars.izi += s_spanletvars.izistep;
+		s_spanletvars.pdest++;
+		s_spanletvars.pz++;
+		s_spanletvars.s += s_spanletvars.sstep;
+		s_spanletvars.t += s_spanletvars.tstep;
+	} while ( --s_spanletvars.spancount > 0 );
+}
+
 static void R_DrawSpanletConstant_TC( void )
 {
 	const unsigned	src = tc_pal[r_polyblendcolor];
@@ -1087,6 +1129,8 @@ void R_ClipAndDrawPoly ( float alpha, int isturbulent, qboolean textured )
 		{
 			if ( alpha == 1 )
 				r_polydesc.drawspanlet = R_DrawSpanletOpaque_TC;
+			else if ( isturbulent && r_polydesc.reflect )
+				r_polydesc.drawspanlet = R_DrawSpanletTurbulentReflect_TC;
 			else if ( isturbulent )
 				r_polydesc.drawspanlet = R_DrawSpanletTurbulentBlend_TC;
 			else
@@ -1356,6 +1400,12 @@ void R_DrawAlphaSurfaces( void )
 		// every translucent surface, glass included, was drawn as a 64x64
 		// flowing texture: no emblem on base1's window, and noise on small
 		// faces where it read past their surface cache)
+		// water on the reflection plane gets the reflection (r_mirror.c), at
+		// GL's weight: fresnel times 0.33 or 0.66
+		r_polydesc.reflect = r_reflect_active && (s->flags & SURF_DRAWTURB)
+			&& R_Reflect_SurfOnPlane( s );
+		s_reflalpha = (s->texinfo->flags & SURF_TRANS66) ? 0.66f : 0.33f;
+
 		if (s->texinfo->flags & SURF_TRANS66)
 			R_ClipAndDrawPoly( 0.60f, (s->texinfo->flags & (SURF_WARP|SURF_FLOWING)), true );
 		else
@@ -1365,6 +1415,7 @@ void R_DrawAlphaSurfaces( void )
 
 		s = s->nextalphasurface;
 	}
+	r_polydesc.reflect = false;
 	
 	r_alpha_surfaces = NULL;
 }
