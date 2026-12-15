@@ -514,7 +514,13 @@ rebuilds this part from all of them. See
 
 | Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
 |---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x |
 | AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x |
+
+![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+
+![AMD Ryzen Threadripper 2990WX 32-Core Processor, stress: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
 
 ![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
