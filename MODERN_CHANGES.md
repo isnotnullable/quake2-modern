@@ -284,8 +284,8 @@ All rendering work comes first, then the other features.
   - Off in "Pure Q2", and the classic and current AI videos stay selectable.
 
 - **64-bit Windows build with a 32-bit mod compatibility layer.** (First
-  version done in PR #65; what's left is a 64-bit Windows release once it has
-  been played on real hardware.) Run legacy
+  version done in PR #65 and checked on the owner's PC; what's left is
+  shipping 64-bit Windows release builds.) Run legacy
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
   API calls are thunked across the 32/64-bit boundary.
@@ -444,8 +444,8 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   the last difference between native and bridged runs.
 * **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
   bad configstring index and the like) jumps out of the emulator without
-  unwinding it; mods that use threads or other Win32 APIs bridge32 doesn't
-  have yet stop with the missing function's name.
+  unwinding it; bridge32 runs a guest single-threaded, so a mod that starts its
+  own threads isn't supported.
 
 `gamebench <frames> [file [dumpfrom]]` (any build, dedicated server) measures the game
 code: it puts a scripted player in client slot 1 (no network), gives it god
@@ -1212,9 +1212,15 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 
 ## Known limitations
 
-* Windows release builds are 32-bit (for mod compatibility); the 64-bit build
-  that runs 32-bit mods through bridge32 is experimental and hasn't been played
-  on real hardware yet.
+* Windows release builds are still 32-bit. The 64-bit Windows build runs on
+  real hardware (the owner's 2990WX ran the software renderer's thread sweep
+  with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
+  for frame, PR #65), but it is built only with MinGW and isn't shipped as a
+  release yet.
+* Bridged 32-bit mods: an engine error raised in the middle of a game call
+  (a bad configstring index and the like; `gi.error` itself is handled) leaves
+  the emulator without unwinding it. Mods that start their own threads aren't
+  supported, because bridge32 runs a guest single-threaded.
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
 * macOS is built in CI but untested on real hardware.
@@ -1335,7 +1341,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #69
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
+  Known limitations: the 64-bit Windows build has run on real hardware
+  (bridged mods matched native frame for frame); the bridged-mod limits are
+  stated exactly.
+  - `ef55e11` isnotnullable (Opus 5.5): Docs: known limitations for the 64-bit build and bridged mods
+  - `014fb1d` isnotnullable (Opus 5.5): Changelog: PR #70
+
+- **`c5e22b8`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #69
   Documentation pass: the README is a short overview (what it is, highlights,
   how to get and play it), the specifics move to a new detailed guide,
   `docs/DETAILS.md`; stale text fixed (open pull requests, settings menus
