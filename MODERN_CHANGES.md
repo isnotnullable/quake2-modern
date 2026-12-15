@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Software renderer: AVX2 surface-cache fill ([PR #54](https://github.com/isnotnullable/quake2-modern/pull/54))
 
 ## Plan
 
@@ -156,8 +156,10 @@ All rendering work comes first, then the other features.
      4 threads, 2560x1440, demo1) AVX2 cut the render time from 17.5 to
      12.9 ms a frame; SSE2 was no faster than C on that 64-bit build.
      The frame compose (true colour through the gamma tables) has an
-     AVX2 version too, used with the AVX2 span drawer. Next: the
-     surface-cache fill and model skins.
+     AVX2 version too, used with the AVX2 span drawer, and so has the
+     surface-cache fill (each texel's colour times the lightmap,
+     [PR #54](https://github.com/isnotnullable/quake2-modern/pull/54)).
+     Next: model skins.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -1032,7 +1034,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
+  Software renderer SIMD pass, part 2: the true-colour surface-cache fill
+  in AVX2, bit-identical to C.
+  - `13506e3` isnotnullable (Opus 5.5): ref_soft: AVX2 surface-cache fill
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #54 in the changelog
+
+- **`5418ac2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
   Software renderer SIMD pass, first part: the true-colour world span
   drawer in SSE2 and AVX2 and the frame compose in AVX2, bit-identical to
   C; `sw_simd` picks the fastest at start-up by timing each (or forces C,
@@ -1040,7 +1048,7 @@ they were re-authored in UTC with the same content.)
   - `fbcda4a` isnotnullable (Opus 5.5): ref_soft: SSE2 and AVX2 true-colour span drawer (sw_simd)
   - `a091829` isnotnullable (Opus 5.5): Docs: PR #53 in the changelog
   - `6ab3de7` isnotnullable (Opus 5.5): ref_soft: AVX2 frame compose
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #53 merged
+  - `a9dcab5` isnotnullable (Opus 5.5): Docs: PR #53 merged
 
 - **`c2d68a4`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #52
   Software renderer: every model triangle's setup (edge table, gradients,
