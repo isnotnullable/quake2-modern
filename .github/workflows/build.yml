@@ -77,6 +77,38 @@ jobs:
           name: quake2-windows-x86-mingw
           path: build/release/
 
+  windows-mingw64:
+    name: Windows (64-bit with bridge32, MinGW cross build, experimental)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # full history: the build id counts commits
+
+      - name: Install MinGW
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build
+
+      - name: Get SDL3
+        run: |
+          curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-devel-${SDL_VERSION}-mingw.tar.gz"
+          mkdir deps && tar xzf sdl3.tar.gz -C deps
+
+      # bridge32 (32-bit gamex86.dll mods in the 64-bit engine) is fetched
+      # at the commit pinned in CMakeLists.txt
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake
+          -DSDL3_DIR=$PWD/deps/SDL3-${SDL_VERSION}/x86_64-w64-mingw32/lib/cmake/SDL3
+
+      - name: Build
+        run: cmake --build build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quake2-windows-x64-mingw-bridge32
+          path: build/release/
+
   macos:
     name: macOS (universal, untested)
     # Intel runner: the arm64 pool has had no capacity for this repo; the

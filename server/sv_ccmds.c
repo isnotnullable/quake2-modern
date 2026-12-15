@@ -1021,9 +1021,12 @@ void SV_ServerCommand_f (void)
 SV_InitOperatorCommands
 ==================
 */
+void SV_GameBench_f (void);
+
 void SV_InitOperatorCommands (void)
 {
 	Cmd_AddCommand ("heartbeat", SV_Heartbeat_f);
+	Cmd_AddCommand ("gamebench", SV_GameBench_f);
 	Cmd_AddCommand ("kick", SV_Kick_f);
 	Cmd_AddCommand ("status", SV_Status_f);
 	Cmd_AddCommand ("serverinfo", SV_Serverinfo_f);
