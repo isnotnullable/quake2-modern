@@ -23,6 +23,9 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Per-player railgun trail colours in multiplayer, off (id's blue) in Pure Q2
 * Subtitles for spoken lines and cinematics, made on your own PC
   ([tools/subtitles](tools/subtitles)), off by default
+* A mod installer (Modern only) that downloads a mod, checks its SHA-256
+  and unpacks it into its own folder; the first ten mods' links are still
+  being filled in
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 * A benchmark kit ([tools/benchmark](tools/benchmark)) that times every
   renderer and writes a results file, charted in

@@ -785,6 +785,12 @@ void	Sys_AppActivate (void);
 void	Sys_UnloadGame (void);
 void	*Sys_GetGameAPI (void *parms);
 const char *Sys_GameLibraryName (void);	// gamex86.dll, game.so, ...
+
+// sdl/http_sdl.c: downloads and worker threads, for the mod installer
+qboolean Sys_HttpDownload (const char *url, const char *path, volatile int *received,
+	volatile int *cancel, char *err, int errsize);
+void	*Sys_StartThread (int (*fn) (void *), void *arg);
+int		Sys_WaitThread (void *thread);
 // loads the game dll and calls the api init function
 
 char	*Sys_ConsoleInput (void);

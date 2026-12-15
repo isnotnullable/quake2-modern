@@ -1079,17 +1079,22 @@ static void M_StartMenu( menuframework_s *m )
 }
 
 // a settings page: the options banner with the page's name under it
-static void M_DrawPage( menuframework_s *m, const char *title )
+static void M_DrawPageAt( menuframework_s *m, const char *title, int yoffset )
 {
 	// placed on every frame: the menu and HUD size can change under it
 	m->x = viddef.width / 2;
-	m->y = viddef.height / 2 - 58;
+	m->y = viddef.height / 2 - 58 + yoffset;
 
 	M_Banner( "m_banner_options" );
 	if ( title )
 		Menu_DrawString( viddef.width / 2 - ( int ) strlen( title ) * 4, viddef.height / 2 - 76, title );
 	Menu_AdjustCursor( m, 1 );
 	Menu_Draw( m );
+}
+
+static void M_DrawPage( menuframework_s *m, const char *title )
+{
+	M_DrawPageAt( m, title, 0 );
 }
 
 static float ClampCvar( float min, float max, float value )
@@ -1584,6 +1589,166 @@ static void M_Menu_Interface_f( void )
 /*
 =======================================================================
 
+MODS PAGE (the mod installer, cl_mods.c)
+
+=======================================================================
+*/
+#define MAX_MOD_ROWS	32
+static menuframework_s	s_mods_menu;
+static menuaction_s		s_mods_rows[MAX_MOD_ROWS];
+static menuaction_s		s_mods_back_action;
+static menuseparator_s	s_mods_gap;
+
+static menuframework_s	s_mod_menu;		// one mod
+static menuaction_s		s_mod_install_action;
+static menuaction_s		s_mod_use_action;
+static menuaction_s		s_mod_remove_action;
+static int				s_mod_index;
+static char				s_mod_message[128];
+
+static void M_Menu_Mod_f( int index );
+
+static void ModRowStatus( void *self )
+{
+	char desc[128];
+
+	CL_Mods_Describe( ( menuaction_s * ) self - s_mods_rows, desc, sizeof( desc ) );
+	Menu_DrawStatusBar( desc );
+}
+
+static void ModRowFunc( void *self )
+{
+	M_Menu_Mod_f( ( menuaction_s * ) self - s_mods_rows );
+}
+
+static void ModsBackFunc( void *unused )
+{
+	CL_Mods_Use( -1 );
+}
+
+static void Mods_MenuInit( void )
+{
+	int i, n = CL_Mods_Count(), y = 0;
+
+	M_StartMenu( &s_mods_menu );
+	if ( n > MAX_MOD_ROWS )
+		n = MAX_MOD_ROWS;
+	for ( i = 0; i < n; i++, y += 10 )
+	{
+		M_InitAction( &s_mods_rows[i], CL_Mods_Name( i ), y, ModRowFunc, NULL );
+		s_mods_rows[i].generic.statusbarfunc = ModRowStatus;
+		Menu_AddItem( &s_mods_menu, &s_mods_rows[i] );
+	}
+	if ( !n )
+		Menu_SetStatusBar( &s_mods_menu, "no modlist.txt next to the game" );
+
+	// back from a mod to id's game
+	if ( CL_GameCode() == PRESET_CUSTOM )
+	{
+		M_InitSeparator( &s_mods_gap, "", y );
+		Menu_AddItem( &s_mods_menu, &s_mods_gap );
+		M_InitAction( &s_mods_back_action, "back to Quake 2", y + 10, ModsBackFunc,
+			"applies when you next start or join a game" );
+		Menu_AddItem( &s_mods_menu, &s_mods_back_action );
+	}
+}
+
+static void Mods_MenuDraw( void )
+{
+	M_DrawPage( &s_mods_menu, "mods" );
+}
+
+static const char *Mods_MenuKey( int key )
+{
+	return Default_MenuKey( &s_mods_menu, key );
+}
+
+static void M_Menu_Mods_f( void )
+{
+	Mods_MenuInit();
+	M_PushMenu( Mods_MenuDraw, Mods_MenuKey );
+}
+
+static void ModInstallFunc( void *unused )
+{
+	if ( CL_Mods_Busy() )
+	{
+		CL_Mods_Cancel();
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "cancelling" );
+		return;
+	}
+	if ( CL_Mods_Install( s_mod_index, s_mod_message, sizeof( s_mod_message ) ) )
+		s_mod_message[0] = 0;
+}
+
+static void ModUseFunc( void *unused )
+{
+	if ( !CL_Mods_IsInstalled( s_mod_index ) )
+	{
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "install it first" );
+		return;
+	}
+	CL_Mods_Use( s_mod_index );
+	Com_sprintf( s_mod_message, sizeof( s_mod_message ), "%s is used from the next game", CL_Mods_Name( s_mod_index ) );
+}
+
+static void ModRemoveFunc( void *unused )
+{
+	if ( CL_Mods_Remove( s_mod_index, s_mod_message, sizeof( s_mod_message ) ) )
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "removed" );
+	else if ( s_mod_message[0] )
+	{
+		char why[128];
+
+		Com_sprintf( why, sizeof( why ), "can't remove: %s", s_mod_message );
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "%s", why );
+	}
+}
+
+static void Mod_MenuInit( void )
+{
+	M_StartMenu( &s_mod_menu );
+	M_InitAction( &s_mod_install_action, "install", 0, ModInstallFunc, NULL );
+	M_InitAction( &s_mod_use_action, "play this mod", 10, ModUseFunc,
+		"applies when you next start or join a game" );
+	M_InitAction( &s_mod_remove_action, "remove", 20, ModRemoveFunc,
+		"deletes only the files the installer wrote" );
+	Menu_AddItem( &s_mod_menu, &s_mod_install_action );
+	Menu_AddItem( &s_mod_menu, &s_mod_use_action );
+	Menu_AddItem( &s_mod_menu, &s_mod_remove_action );
+}
+
+static void Mod_MenuDraw( void )
+{
+	char	status[128];
+	int		y = viddef.height / 2 - 58;
+
+	s_mod_install_action.generic.name = CL_Mods_Busy() ? "cancel" : "install";
+	M_DrawPageAt( &s_mod_menu, CL_Mods_Name( s_mod_index ), 30 );	// the mod's lines above
+
+	CL_Mods_Describe( s_mod_index, status, sizeof( status ) );
+	Menu_DrawString( viddef.width / 2 - ( int ) strlen( CL_Mods_About( s_mod_index ) ) * 4, y, CL_Mods_About( s_mod_index ) );
+	Menu_DrawString( viddef.width / 2 - ( int ) strlen( status ) * 4, y + 10, status );
+	if ( s_mod_message[0] )
+		Menu_DrawString( viddef.width / 2 - ( int ) strlen( s_mod_message ) * 4, y + 70, s_mod_message );
+}
+
+static const char *Mod_MenuKey( int key )
+{
+	return Default_MenuKey( &s_mod_menu, key );
+}
+
+static void M_Menu_Mod_f( int index )
+{
+	s_mod_index = index;
+	s_mod_message[0] = 0;
+	Mod_MenuInit();
+	M_PushMenu( Mod_MenuDraw, Mod_MenuKey );
+}
+
+/*
+=======================================================================
+
 OPTIONS MENU (the hub)
 
 =======================================================================
@@ -1597,6 +1762,7 @@ static menuaction_s		s_options_controls_action;
 static menuaction_s		s_options_video_action;
 static menuaction_s		s_options_cinematics_action;
 static menuaction_s		s_options_interface_action;
+static menuaction_s		s_options_mods_action;
 static menuaction_s		s_options_console_action;
 static qboolean			s_options_restart;	// the renderer restarts when the menu closes
 
@@ -1656,6 +1822,7 @@ static void ControlsPageFunc( void *unused )	{ M_Menu_Controls_f(); }
 static void VideoPageFunc( void *unused )		{ M_Menu_Video_f(); }
 static void CinematicsPageFunc( void *unused )	{ M_Menu_Cinematics_f(); }
 static void InterfacePageFunc( void *unused )	{ M_Menu_Interface_f(); }
+static void ModsPageFunc( void *unused )		{ M_Menu_Mods_f(); }
 
 static void ConsoleFunc( void *unused )
 {
@@ -1720,6 +1887,15 @@ void Options_MenuInit( void )
 		"HUD size, widescreen, fps, rail colour, subtitles, compass" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
+
+	// the mod installer is a Modern option: not offered in Pure Q2
+	if ( CL_PresetCurrent() != PRESET_PURE )
+	{
+		M_InitAction( &s_options_mods_action, "mods", y, ModsPageFunc,
+			"install, play and remove mods" );
+		Menu_AddItem( &s_options_menu, &s_options_mods_action );
+		y += 10;
+	}
 
 	M_InitSeparator( &s_options_gap[1], "", y );
 	Menu_AddItem( &s_options_menu, &s_options_gap[1] );

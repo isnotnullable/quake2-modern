@@ -1505,6 +1505,7 @@ void CL_InitLocal (void)
 	Cmd_AddCommand ("snd_restart", CL_Snd_Restart_f);
 	CL_Preset_Init ();
 	CL_Subtitles_Init ();
+	CL_Mods_Init ();
 	// Modern game only: the objective compass (read by game_modern from userinfo)
 	Cvar_Get ("cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE);
 	// per-player railgun colours: our own, and the engine extensions this
@@ -1728,6 +1729,7 @@ static void CL_FrameEnd (qboolean draw)
 	CL_RunDLights ();
 	CL_RunLightStyles ();
 	SCR_RunCinematic ();
+	CL_Mods_Frame ();
 	SCR_RunConsole ();
 
 	cls.framecount++;
@@ -2007,6 +2009,7 @@ void CL_Shutdown(void)
 
 	CL_WriteConfiguration (); 
 
+	CL_Mods_Shutdown ();
 	CDAudio_Shutdown ();
 	S_Shutdown();
 	IN_Shutdown ();

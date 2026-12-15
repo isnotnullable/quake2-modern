@@ -32,10 +32,11 @@ README.md, this file and every other .md file for stale text.
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [Settings menus](#settings-menus)
 17. [Modern game](#modern-game)
-18. [New and changed cvars](#new-and-changed-cvars)
-19. [Known limitations](#known-limitations)
-20. [History](#history)
-21. [Changelog](#changelog)
+18. [Mod installer](#mod-installer)
+19. [New and changed cvars](#new-and-changed-cvars)
+20. [Known limitations](#known-limitations)
+21. [History](#history)
+22. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -96,7 +97,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus, Modern game, objective compass, railgun colours, subtitles | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: first-run setup asks the Pure Q2 / Modern question |
+| Full settings menus, Modern game, objective compass, railgun colours, subtitles, mod installer | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer). Next: each mod's links and checksums (on the owner's PC), the backup mirror (owner's call), first-run setup asks the Pure Q2 / Modern question |
 
 ### Open pull requests
 
@@ -104,8 +105,9 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): full
   settings menus with the Pure Q2 / Modern preset, the Modern game and its
-  objective compass, per-player railgun colours, subtitles (see
-  [Settings menus](#settings-menus) and [Modern game](#modern-game)).
+  objective compass, per-player railgun colours, subtitles and the mod
+  installer (see [Settings menus](#settings-menus),
+  [Modern game](#modern-game) and [Mod installer](#mod-installer)).
 
 ## Plan
 
@@ -154,30 +156,20 @@ All rendering work comes first, then the other features.
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **Modern only.**
-     Design (not started; the mod list and the mirror are the owner's
-     call):
-     - A manifest in this repository (`mods/mods.json`): for each mod its
-       name, game folder, original download URLs, backup mirror URLs,
-       every file's size and SHA-256, the archive format, dependencies
-       (another mod, a newer version of a library) and which expansion it
-       needs (The Reckoning, Ground Zero), and its licence. Only files whose
-       hashes match are installed, so a changed or tampered download is
-       refused: the installer runs code (a mod's game library) from the
-       internet, and this is what keeps that to the exact files reviewed.
-     - The engine downloads over HTTPS (WinHTTP on Windows, libcurl
-       elsewhere), unpacks `.zip` and `.pak` (miniz, MIT, in `third_party`),
-       and installs into the mod's own game folder; nothing outside it is
-       written. Old self-extracting `.exe` installers are not run: such a
-       mod is installed only if a plain archive of it exists.
-     - A Mods page in the menus: installed and available mods, size, what
-       each needs (and whether you have it), install, remove, play (sets
-       `game`). Hidden in Pure Q2.
-     - Nothing is hosted by this project unless a mod's licence allows it;
-       the backup mirror for the rest is a public archive's copy.
-     - First list (to be confirmed, ten of): id's Capture the Flag
-       (in the 3.21 source; needs no download), Rocket Arena 2, Action
-       Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom, Jailbreak,
-       Dday: Normandy, Zaero (single player), Digital Paint: Paintball 2.
+     Engine side done in
+     [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), see
+     [Mod installer](#mod-installer). Still to do: each mod's links and
+     checksums in `mods/modlist.txt` (checked on the owner's PC with
+     `tools/mods/hash_mod.py`), and the backup mirror, which waits on the
+     owner's call between public archive copies, hosting where a mod's
+     licence allows, or original sources only. Nothing is hosted by this
+     project unless a mod's licence allows it. Old self-extracting `.exe`
+     installers are not run: such a mod is installed only if a plain archive
+     of it exists.
+     First list (confirmed by the owner): id's Capture the Flag, Rocket
+     Arena 2, Action Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom,
+     Jailbreak, Dday: Normandy, Zaero (single player), Digital Paint:
+     Paintball 2.
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -303,6 +295,10 @@ Notes:
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
+* The mod installer's zip code is miniz 3.0.2 (MIT, `third_party/miniz`).
+  Windows downloads use WinHTTP (linked); macOS and Linux load the system's
+  libcurl at run time, so the game still starts without it (installs then
+  say downloads need libcurl).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
@@ -1030,6 +1026,38 @@ never stored here.
   bottom while it plays, classic, HD or AI version alike.
 * `subtitles_reload` reads the files again after you edit them.
 
+## Mod installer
+
+Installs multiplayer and single-player mods from the Mods page (Options,
+then mods; hidden in Pure Q2) or the console. **Modern only.**
+
+* The list is `mods/modlist.txt`, copied next to the game when it is
+  built. For each mod: its name, game folder, a line about it, its licence,
+  which expansion it needs (`needs xatrix` or `rogue`), other mods it
+  depends on, and its files. Each file has up to four original links, one
+  backup mirror, its size and SHA-256, and whether it is a zip (with the
+  folder inside it that becomes the mod's game folder) or a single file. A
+  mod with no checksummed file shows as "not available yet".
+* Downloads run in the background over HTTPS (WinHTTP on Windows, the
+  system's libcurl loaded at run time elsewhere), trying each link and then
+  the mirror. A file whose SHA-256 doesn't match is refused, because the
+  installer runs code (a mod's game library) from the internet and this
+  keeps it to the exact files checked.
+* Zips are unpacked with miniz (MIT, in `third_party/miniz`) into the
+  mod's own game folder only: names that leave the folder, absolute paths
+  and anything outside the chosen root are skipped. What was written is
+  recorded in `<game>/q2m-installed.txt`; remove deletes only those files
+  and refuses while the mod is being played.
+* The Mods page lists every mod with its state (installed, not installed,
+  needs The Reckoning or Ground Zero, not available yet); each mod's page
+  has install (or cancel, with progress), play this mod (sets `game` and
+  starts a new game), remove, and a way back to Quake 2.
+* Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
+  `mod_cancel`.
+* [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod, prints
+  its size, SHA-256 and zip contents, and the `file { }` block to paste
+  into the list.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -1079,7 +1107,7 @@ All are saved to `config.cfg` unless noted.
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
 
 ## Known limitations
 
@@ -1172,13 +1200,17 @@ they were re-authored in UTC with the same content.)
   objective compass, pointing at the nearest exit to an unvisited level.
   Per-player railgun trail colours, relayed by the engine's server only to
   clients that announce `cl_extensions`. Subtitles for spoken sounds and
-  cinematics, made locally by `tools/subtitles`.
+  cinematics, made locally by `tools/subtitles`. The mod installer: a
+  Mods page and console commands that download a mod in the background over
+  HTTPS, check its SHA-256 and unpack it into its own game folder; the list
+  of ten mods is in, their links and checksums are not yet.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
   - `b8b522e` isnotnullable (Opus 5.5): Per-player railgun trail colours
   - `e394880` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
-  - `pending` isnotnullable (Opus 5.5): Plan: mod installer design
+  - `63b983d` isnotnullable (Opus 5.5): Plan: mod installer design
+  - `pending` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

@@ -597,6 +597,22 @@ void x86_TimerInit( unsigned long smallest, unsigned longest );
 unsigned long *x86_TimerGetHistogram( void );
 #endif
 
+// cl_mods.c: the mod installer
+void		CL_Mods_Init (void);
+void		CL_Mods_Frame (void);
+void		CL_Mods_Shutdown (void);
+int			CL_Mods_Count (void);
+const char	*CL_Mods_Name (int i);
+const char	*CL_Mods_Game (int i);
+const char	*CL_Mods_About (int i);
+void		CL_Mods_Describe (int i, char *out, int size);
+qboolean	CL_Mods_IsInstalled (int i);
+qboolean	CL_Mods_Busy (void);
+qboolean	CL_Mods_Install (int i, char *err, int errsize);
+qboolean	CL_Mods_Remove (int i, char *err, int errsize);
+void		CL_Mods_Cancel (void);
+void		CL_Mods_Use (int i);
+
 // cl_subs.c: subtitles
 void CL_Subtitles_Init (void);
 void CL_SubtitleSound (const char *name, vec3_t origin, int entnum, float attenuation, int msec);
