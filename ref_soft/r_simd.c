@@ -42,6 +42,7 @@ int			r_simd_cpu;				// the most this CPU can run
 tc_bilerp_fn_t	tc_bilerp_run;		// NULL: the C loop in D_DrawSpans16_TC_P
 tc_compose_fn_t	tc_compose_row;		// NULL: the C loops in TC_ComposeBand
 tc_pal_fn_t		tc_pal_row;
+tc_fillrow_fn_t	tc_fill_row;		// NULL: the C loop in R_TC_FillSurface
 
 #ifdef SIMD_X86
 
@@ -289,6 +290,103 @@ static void TC_PalRow_AVX2 (unsigned *d, const byte *s8, int w, const unsigned *
 		d[x] = pal[s8[x]];
 }
 
+/*
+=================
+TC_FillRow_AVX2
+
+One texel row of R_TC_FillSurface (r_tc.c), eight texels a step: the
+palette colour times the light, interpolated across the row's lightmap
+columns (rowr/g/b), as the C loop does it.  Fullbright colours keep the
+palette colour.  Needs smax >= 8.
+=================
+*/
+TARGET_AVX2
+static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx, int w, int bshift,
+	const int *rowr, const int *rowg, const int *rowb)
+{
+	const __m256i	lane = _mm256_setr_epi32 (0, 1, 2, 3, 4, 5, 6, 7);
+	const __m256i	ff = _mm256_set1_epi32 (0xFF);
+	const __m256i	v255 = _mm256_set1_epi32 (255);
+	const __m256i	one = _mm256_set1_epi32 (1);
+	const __m256i	fmask = _mm256_set1_epi32 ((1 << bshift) - 1);
+	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	int				x = 0;
+
+	for ( ; x + 8 <= w ; x += 8)
+	{
+		__m256i		vx = _mm256_add_epi32 (_mm256_set1_epi32 (x), lane);
+		__m256i		lx = _mm256_srl_epi32 (vx, vbshift);
+		__m256i		fx = _mm256_and_si256 (vx, fmask);
+		__m256i		lx1 = _mm256_add_epi32 (lx, one);
+		__m256i		tex, p, r, g, b, l0, l1, fb;
+		byte		t8[8];
+		const byte	*ts;
+
+		if (sx + 8 <= smax)
+			ts = srow + sx;
+		else
+		{
+			int k, j = sx;
+			for (k=0 ; k<8 ; k++)
+			{
+				t8[k] = srow[j];
+				if (++j >= smax)
+					j = 0;
+			}
+			ts = t8;
+		}
+		sx += 8;
+		if (sx >= smax)
+			sx -= smax;
+
+		tex = _mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)ts));
+		p = _mm256_i32gather_epi32 ((const int *)d_8to24table, tex, 4);
+		r = _mm256_and_si256 (p, ff);
+		g = _mm256_and_si256 (_mm256_srli_epi32 (p, 8), ff);
+		b = _mm256_and_si256 (_mm256_srli_epi32 (p, 16), ff);
+
+		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		l0 = _mm256_i32gather_epi32 (rowr, lx, 4);	l1 = _mm256_i32gather_epi32 (rowr, lx1, 4);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (r, l0), 8), v255);
+		fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_fullbright, tex, 1), ff), one);
+		r = _mm256_blendv_epi8 (l0, r, fb);
+
+		l0 = _mm256_i32gather_epi32 (rowg, lx, 4);	l1 = _mm256_i32gather_epi32 (rowg, lx1, 4);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (g, l0), 8), v255);
+		g = _mm256_blendv_epi8 (l0, g, fb);
+
+		l0 = _mm256_i32gather_epi32 (rowb, lx, 4);	l1 = _mm256_i32gather_epi32 (rowb, lx1, 4);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (b, l0), 8), v255);
+		b = _mm256_blendv_epi8 (l0, b, fb);
+
+		_mm256_storeu_si256 ((__m256i *)(dest + x), _mm256_or_si256 (_mm256_or_si256 (
+			_mm256_slli_epi32 (r, 16), _mm256_slli_epi32 (g, 8)), b));
+	}
+	for ( ; x<w ; x++)
+	{
+		int			lx = x >> bshift, fx = x & ((1 << bshift) - 1);
+		int			tex = srow[sx];
+		unsigned	p = d_8to24table[tex];
+		int			r = p & 0xFF, g = (p >> 8) & 0xFF, b = (p >> 16) & 0xFF;
+
+		if (!tc_fullbright[tex])
+		{
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
+			r = (r * lr) >> 8;	if (r > 255) r = 255;
+			g = (g * lg) >> 8;	if (g > 255) g = 255;
+			b = (b * lb) >> 8;	if (b > 255) b = 255;
+		}
+		dest[x] = (r << 16) | (g << 8) | b;
+		if (++sx >= smax)
+			sx = 0;
+	}
+}
+
 /* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
 static int R_SimdDetect (void)
 {
@@ -429,6 +527,7 @@ void R_SimdInit (void)
 	tc_bilerp_run = NULL;
 	tc_compose_row = NULL;
 	tc_pal_row = NULL;
+	tc_fill_row = NULL;
 	r_simd_level = 0;
 	r_simd_cpu = 0;
 
@@ -488,6 +587,7 @@ void R_SimdInit (void)
 		tc_bilerp_run = TC_BilerpRun_AVX2;
 		tc_compose_row = TC_ComposeRow_AVX2;
 		tc_pal_row = TC_PalRow_AVX2;
+		tc_fill_row = TC_FillRow_AVX2;
 	}
 #else
 	(void)want;
