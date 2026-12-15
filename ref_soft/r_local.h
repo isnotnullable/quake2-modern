@@ -596,8 +596,8 @@ extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma
 
 static inline unsigned TC_Lerp (unsigned a, unsigned b, int f)	// f/256 of b
 {
-	unsigned rb = (((a & 0xFF00FF) * (256 - f) + (b & 0xFF00FF) * f) >> 8) & 0xFF00FF;
-	unsigned g  = (((a & 0x00FF00) * (256 - f) + (b & 0x00FF00) * f) >> 8) & 0x00FF00;
+	unsigned rb = (((a & 0xFF00FF) * (256 - f) + (b & 0xFF00FF) * f + 0x800080) >> 8) & 0xFF00FF;
+	unsigned g  = (((a & 0x00FF00) * (256 - f) + (b & 0x00FF00) * f + 0x008000) >> 8) & 0x00FF00;
 	return rb | g;
 }
 

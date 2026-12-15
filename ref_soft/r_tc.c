@@ -632,9 +632,9 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
 				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
 				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
-				r = (r * lr) >> 8;	if (r > 255) r = 255;
-				g = (g * lg) >> 8;	if (g > 255) g = 255;
-				b = (b * lb) >> 8;	if (b > 255) b = 255;
+				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 			}
 			dest[y*w2 + x] = (r << 16) | (g << 8) | b;
 			if (++sx >= smax2)
@@ -706,9 +706,9 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
 				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
 				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
-				r = (r * lr) >> 8;	if (r > 255) r = 255;
-				g = (g * lg) >> 8;	if (g > 255) g = 255;
-				b = (b * lb) >> 8;	if (b > 255) b = 255;
+				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 			}
 			dest[y*w + x] = (r << 16) | (g << 8) | b;
 			if (++sx >= smax)
@@ -862,12 +862,12 @@ TC_INLINE void D_DrawSpans16_TC_Sh (espan_t *pspan, const spanparams_t *p, int v
 				c00 = pbase32[y0*cw32 + x0];	c01 = pbase32[y0*cw32 + x1];
 				c10 = pbase32[y1*cw32 + x0];	c11 = pbase32[y1*cw32 + x1];
 
-				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-				rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-				g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-				rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
-				g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+				rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+				g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+				rb  = ((rb0 * (256 - fy) + rb1 * fy + 0x800080) >> 8) & 0xFF00FF;
+				g   = ((g0  * (256 - fy) + g1  * fy + 0x008000) >> 8) & 0x00FF00;
 
 				*pdest32++ = rb | g | tag;
 
