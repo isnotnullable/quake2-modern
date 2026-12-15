@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Documentation stale pass and the first benchmark results ([PR #45](https://github.com/isnotnullable/quake2-modern/pull/45))
 
 ## Plan
 
@@ -980,6 +980,12 @@ are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
+
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #45
+  Documentation stale pass and the first benchmark results: the 2990WX and
+  GTX 1080 Ti on demo1 at 2560x1440 (software 73 fps, OpenGL 1,621,
+  Vulkan 960), with the fps and per-frame charts.
+  - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
 
 - **`42b68d5`** · 2026-12-15 01:31 · isnotnullable (Opus 5.5) · merge of PR #43
   Benchmark results split each frame's time into the 3D view, presenting
