@@ -633,6 +633,13 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
   (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
   ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+* Particles are round discs like OpenGL's. OpenGL draws them as smooth
+  `GL_POINTS` when the driver has point parameters (every current one), and
+  Vulkan has no smooth points, so it draws a quad facing the viewer with a
+  disc texture at the same size (`gl_particle_size`, `gl_particle_att_*`,
+  min and max, scaled with the view height). Before this, Vulkan used id's
+  fallback 8x8 dot on a triangle, which looked like small square blobs
+  ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)).
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
   work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
   through the same `gl_image.c`, and the options are on the same video menu
@@ -931,7 +938,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #35
+  Vulkan particles are round discs at OpenGL's point size, instead of id's
+  8x8 dot on a triangle, which looked like square blobs.
+  - `pending` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
+- **`e7bc3b7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
   Benchmark mode for other machines: a timedemo with `bench_out` writes a
   results file (system, renderers, fps, every frame's time, nothing
   personal); `tools/benchmark` runs every renderer, can open a pull request
