@@ -114,7 +114,6 @@ These are not on `main` yet. Each one updates this file when it merges.
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
 - [PR #71](https://github.com/isnotnullable/quake2-modern/pull/71): upscale-cinematics: any output size, desktop resolution by default
-- [PR #74](https://github.com/isnotnullable/quake2-modern/pull/74): software renderer: true-colour models lit as OpenGL lights them
 
 ## Plan
 
@@ -1593,7 +1592,8 @@ they were re-authored in UTC with the same content.)
   Pixel-identical renderers, step 2: true-colour models lit as OpenGL
   lights them; software against OpenGL on demo1 3.04 -> 2.61 of 255.
   - `0f35425` isnotnullable (Opus 5.5): ref_soft: true-colour models lit as OpenGL lights them (sw_lightcurve 1)
-  - `pending` isnotnullable (Opus 5.5): Docs: models lit as OpenGL
+  - `d4f7766` isnotnullable (Opus 5.5): Docs: models lit as OpenGL
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #74 ready to merge
 
 - **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
   Pixel-identical renderers, step 1: the software renderer's true-colour
