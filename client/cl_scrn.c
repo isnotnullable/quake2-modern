@@ -1663,6 +1663,7 @@ void SCR_UpdateScreen (void)
 
 			SCR_DrawNet ();
 			SCR_CheckDrawCenterString ();
+			SCR_DrawPortMapNotice ();
 
 			if (scr_timegraph->value)
 				SCR_DebugGraph (cls.frametime*300, 0);
@@ -1675,6 +1676,8 @@ void SCR_UpdateScreen (void)
 			SCR_DrawPause ();
 
 			SCR_DrawFPS ();
+
+			CL_Discord_Draw ();
 
 			SCR_DrawConsole ();
 

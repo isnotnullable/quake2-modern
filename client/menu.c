@@ -1665,6 +1665,7 @@ static menulist_s		s_ui_compass_box;
 static menulist_s		s_ui_railcolor_box;
 static menulist_s		s_ui_subtitles_box;
 static menulist_s		s_ui_spin_box;
+static menulist_s		s_ui_discord_box;
 
 static void UIScaleFunc( void *unused )
 {
@@ -1695,6 +1696,11 @@ static void SubtitlesFunc( void *unused )
 static void SpinFunc( void *unused )
 {
 	Cvar_SetValue( "m_smoothspin", s_ui_spin_box.curvalue );
+}
+
+static void DiscordFunc( void *unused )
+{
+	Cvar_SetValue( "cl_discord", s_ui_discord_box.curvalue );
 }
 
 static void CompassFunc( void *unused )
@@ -1751,10 +1757,20 @@ static void Interface_MenuInit( void )
 		Menu_AddItem( &s_ui_menu, &s_ui_spin_box );
 	}
 
+	{
+		static const char *discord_names[] = { "off", "what I play", "and Join", 0 };
+		int d = ( int ) Cvar_Get( "cl_discord", "0", CVAR_ARCHIVE )->value;
+
+		M_InitSpin( &s_ui_discord_box, "Discord", 60, discord_names, DiscordFunc,
+			"shown on your profile; Join shares the server's address" );
+		s_ui_discord_box.curvalue = ( d >= 0 && d <= 2 ) ? d : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_discord_box );
+	}
+
 	// the Modern game draws it; offered once that game is installed
 	if ( CL_ModernGameInstalled() )
 	{
-		M_InitSpin( &s_ui_compass_box, "objective compass", 60, offon_names, CompassFunc,
+		M_InitSpin( &s_ui_compass_box, "objective compass", 70, offon_names, CompassFunc,
 			"Modern game: points to the next unvisited exit" );
 		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
 		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
@@ -2075,7 +2091,7 @@ void Options_MenuInit( void )
 	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
 	y += 10;
 	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
-		"HUD size, widescreen, fps, rail colour, subtitles, logo, compass" );
+		"HUD size, widescreen, fps, rail colour, subtitles, logo, Discord" );
 	Menu_AddItem( &s_options_menu, &s_options_interface_action );
 	y += 10;
 
@@ -3172,6 +3188,12 @@ static menufield_s	s_hostname_field;
 static menulist_s	s_startmap_list;
 static menulist_s	s_mapkind_list;
 static menulist_s	s_rules_box;
+static menulist_s	s_upnp_box;
+
+static void UpnpFunc( void *self )
+{
+	Cvar_SetValue( "net_upnp", s_upnp_box.curvalue );
+}
 
 static int StartMaps_Find( const char *file )
 {
@@ -3604,11 +3626,24 @@ void StartServer_MenuInit( void )
 		Com_sprintf( s_hostname_field.buffer, s_hostname_field.length + 1, "%s",
 			Cvar_VariableString( "name" ) );
 
+	// open the server port on the router (UPnP / NAT-PMP, net_portmap.c)
+	{
+		static const char *upnp_names[] = { "no", "yes", 0 };
+		s_upnp_box.generic.type = MTYPE_SPINCONTROL;
+		s_upnp_box.generic.x	= 0;
+		s_upnp_box.generic.y	= 108;
+		s_upnp_box.generic.name	= "open router port";
+		s_upnp_box.generic.statusbar = "lets players outside your home join without port forwarding";
+		s_upnp_box.generic.callback = UpnpFunc;
+		s_upnp_box.itemnames = upnp_names;
+		s_upnp_box.curvalue = Cvar_VariableValue( "net_upnp" ) != 0;
+	}
+
 	s_startserver_dmoptions_action.generic.type = MTYPE_ACTION;
 	s_startserver_dmoptions_action.generic.name	= " match rules";
 	s_startserver_dmoptions_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_dmoptions_action.generic.x	= 24;
-	s_startserver_dmoptions_action.generic.y	= 108;
+	s_startserver_dmoptions_action.generic.y	= 128;
 	s_startserver_dmoptions_action.generic.statusbar = NULL;
 	s_startserver_dmoptions_action.generic.callback = DMOptionsFunc;
 
@@ -3616,7 +3651,7 @@ void StartServer_MenuInit( void )
 	s_startserver_start_action.generic.name	= " start the server";
 	s_startserver_start_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_start_action.generic.x	= 24;
-	s_startserver_start_action.generic.y	= 128;
+	s_startserver_start_action.generic.y	= 148;
 	s_startserver_start_action.generic.callback = StartServerActionFunc;
 
 	Menu_AddItem( &s_startserver_menu, &s_rules_box );
@@ -3626,6 +3661,7 @@ void StartServer_MenuInit( void )
 	Menu_AddItem( &s_startserver_menu, &s_fraglimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_maxclients_field );
 	Menu_AddItem( &s_startserver_menu, &s_hostname_field );
+	Menu_AddItem( &s_startserver_menu, &s_upnp_box );
 	Menu_AddItem( &s_startserver_menu, &s_startserver_dmoptions_action );
 	Menu_AddItem( &s_startserver_menu, &s_startserver_start_action );
 
