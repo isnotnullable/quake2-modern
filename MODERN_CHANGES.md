@@ -1210,7 +1210,8 @@ they were re-authored in UTC with the same content.)
   - `b8b522e` isnotnullable (Opus 5.5): Per-player railgun trail colours
   - `e394880` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
   - `63b983d` isnotnullable (Opus 5.5): Plan: mod installer design
-  - `pending` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
+  - `ba00d1c` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
+  - `pending` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
