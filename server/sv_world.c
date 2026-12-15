@@ -37,6 +37,8 @@ FIXME: this use of "area" is different from the bsp file use
 
 #define	EDICT_FROM_AREA(l) STRUCT_FROM_LINK(l,edict_t,area)
 
+void (*sv_edict_touch) (edict_t *ent);
+
 typedef struct areanode_s
 {
 	int		axis;		// -1 = leaf node
@@ -369,6 +371,8 @@ void SV_AreaEdicts_r (areanode_t *node)
 	{
 		next = l->next;
 		check = EDICT_FROM_AREA(l);
+		if (sv_edict_touch)
+			sv_edict_touch (check);	// a bridged game may have changed it
 
 		if (check->solid == SOLID_NOT)
 			continue;		// deactivated

@@ -465,6 +465,10 @@ void SV_Map (qboolean attractloop, char *levelstring, qboolean loadgame)
 		SV_SendClientMessages ();
 		SV_SpawnServer (level, spawnpoint, ss_game, attractloop, loadgame);
 		Cbuf_CopyToDefer ();
+		// a client's "begin" runs the rest of the command line; a dedicated
+		// server has no client, so run it now ("+map base1 +gamebench 1000")
+		if (dedicated->value)
+			Cbuf_InsertFromDefer ();
 	}
 
 	SV_BroadcastCommand ("reconnect\n");

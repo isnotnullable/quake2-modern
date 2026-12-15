@@ -307,6 +307,11 @@ void SV_ShutdownGameProgs (void)
 	if (!ge)
 		return;
 	ge->Shutdown ();
+#ifdef USE_BRIDGE32
+	if (SV_Bridge32_Active ())
+		SV_Bridge32_Unload ();
+	else
+#endif
 	Sys_UnloadGame ();
 	ge = NULL;
 }
@@ -383,7 +388,18 @@ void SV_InitGameProgs (void)
 	import.SetAreaPortalState = CM_SetAreaPortalState;
 	import.AreasConnected = CM_AreasConnected;
 
+#ifdef USE_BRIDGE32
+	// sv_bridge32 1 runs gamex86.dll (a 32-bit game) through bridge32 even
+	// when a native game library is there; 0 uses it only when none is
+	sv_bridge32 = Cvar_Get ("sv_bridge32", "0", CVAR_LATCH);
+	ge = NULL;
+	if (!sv_bridge32->value)
+		ge = (game_export_t *)Sys_GetGameAPI (&import);
+	if (!ge)
+		ge = SV_Bridge32_GetGameAPI (&import);
+#else
 	ge = (game_export_t *)Sys_GetGameAPI (&import);
+#endif
 
 	if (!ge)
 		Com_Error (ERR_DROP, "failed to load game DLL");
@@ -392,5 +408,9 @@ void SV_InitGameProgs (void)
 		GAME_API_VERSION);
 
 	ge->Init ();
+#ifdef USE_BRIDGE32
+	if (SV_Bridge32_Active ())
+		SV_Bridge32_InitGame ();
+#endif
 }
 

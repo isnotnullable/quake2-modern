@@ -20,8 +20,8 @@ function Get-Mappings {
 }
 
 "before: $(Get-Mappings)"
-# The dedicated server stops on a hidden "Error getting # of console events"
-# message box when its stdin is redirected, so no redirection: it runs hidden
+# Builds before PR #65 stop on a hidden "Error getting # of console events"
+# message box when stdin is redirected, so no redirection: it runs hidden
 # and appends its console to baseq2\qconsole.log (logfile 3), which is cut back
 # to its old length afterwards.
 $qlog = Join-Path $main 'baseq2\qconsole.log'

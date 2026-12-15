@@ -11,7 +11,9 @@ This is the project's one living document: the scope rule, what's done, in
 progress and planned, every change on `main` by topic, and a per-commit
 changelog. Every pull request updates it in the same change, and checks
 README.md, this file and every other .md file for stale text.
-[README.md](README.md) covers what this is, game data and the licence.
+[README.md](README.md) is the short overview (what this is, how to get it, the
+licence), and [docs/DETAILS.md](docs/DETAILS.md) the detailed guide to building,
+every feature's settings and the tools; both link here for the full story.
 
 ## Contents
 
@@ -20,7 +22,7 @@ README.md, this file and every other .md file for stale text.
 3. [Plan](#plan): [planned, in order](#planned-in-this-order), [backlog](#backlog-not-soon)
 4. [Building](#building)
 5. [Base version: 3.21](#base-version-321)
-6. [Platforms and 64-bit](#platforms-and-64-bit)
+6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
 8. [High-resolution UI](#high-resolution-ui)
 9. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
@@ -86,8 +88,10 @@ Ground rules for everything below:
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in [docs/DETAILS.md](docs/DETAILS.md#water-reflections) (first in the README, [PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
+- 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 
 ### In progress
 
@@ -95,22 +99,17 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
-| Full settings menus | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Settings menus, Pure Q2 / Modern preset, Modern game DLL: open, awaiting review |
-| Hosting without port forwarding | [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68) | UPnP and NAT-PMP port opening built and tested against a mock router. On the owner's Xfinity gateway (UPnP off) it correctly reports that the router didn't answer; a test with UPnP on is still to do. See [Hosting a multiplayer game](#hosting-a-multiplayer-game) |
+| Full settings menus, Pure Q2 / Modern preset | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Open |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-| PR | what |
-|---|---|
-| [#42](https://github.com/isnotnullable/quake2-modern/pull/42) | Render tests: deterministic demo screenshots and stress-test demos |
-| [#48](https://github.com/isnotnullable/quake2-modern/pull/48) | Discord integration: Rich Presence, Join and Ask to Join without the SDK |
-| [#49](https://github.com/isnotnullable/quake2-modern/pull/49) | Settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles |
-| [#64](https://github.com/isnotnullable/quake2-modern/pull/64) | AI menu font with sharp outlines; fix white Video banner in OpenGL |
-| [#65](https://github.com/isnotnullable/quake2-modern/pull/65) | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
-| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos |
-| [#68](https://github.com/isnotnullable/quake2-modern/pull/68) | Hosting without port forwarding: the router opens the port by itself (UPnP / NAT-PMP) |
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48): Discord integration (Rich Presence, Join and Ask to Join) without the SDK
+- [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles
+- [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
+- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 
 ## Plan
 
@@ -210,7 +209,7 @@ All rendering work comes first, then the other features.
    - Join friends through invite links.
    - Hosting without port forwarding: the game asks the router to open
      the server's port (UPnP IGD, NAT-PMP) and says where others can join
-     ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)).
+     (done, [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)).
      Later, maybe: NAT hole punching through the Discord integration for
      routers that refuse, and a relay as the last resort.
    - Server browser.
@@ -290,7 +289,9 @@ All rendering work comes first, then the other features.
   - The generative model's own licence and training data are checked too.
   - Off in "Pure Q2", and the classic and current AI videos stay selectable.
 
-- **64-bit Windows build with a 32-bit mod compatibility layer.** Run legacy
+- **64-bit Windows build with a 32-bit mod compatibility layer.** (First
+  version done in PR #65; what's left is a 64-bit Windows release once it has
+  been played on real hardware.) Run legacy
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
   API calls are thunked across the 32/64-bit boundary.
@@ -299,6 +300,8 @@ All rendering work comes first, then the other features.
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
   - Until this lands, the Windows build stays 32-bit so every existing mod works.
+  - First version: [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), merged; see
+    [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
 ## Building
 
@@ -315,7 +318,14 @@ tree but are not maintained.
           -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
     cmake --build build
 
+    # 64-bit Windows from Linux (experimental): runs 32-bit gamex86.dll mods
+    # through bridge32, fetched at the pinned commit (or -DBRIDGE32_DIR=<checkout>)
+    cmake -S . -B build64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
+          -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
+    cmake --build build64
+
     # macOS (brew install sdl3) or Linux with SDL3 installed
+    # (add -DQ2_BRIDGE32=ON to run 32-bit gamex86.dll mods through bridge32)
     cmake -S . -B build && cmake --build build
 
 Everything lands in `build/release/`, laid out like an install. Copy the files
@@ -329,7 +339,8 @@ Notes:
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
-* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW)
+* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
+  32-bit, and an experimental 64-bit MinGW build with bridge32)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
   The built files are under each run's Artifacts. A newer push cancels the
@@ -387,7 +398,10 @@ tree but are no longer built.
 | `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
-* **Windows** stays 32-bit and keeps `gamex86.dll`, so existing mods still load.
+* **Windows** release builds stay 32-bit and keep `gamex86.dll`, so existing mods
+  still load. A 64-bit Windows build (MinGW in CI, experimental) loads a 64-bit
+  `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32 (next
+  section).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
   `offsetof` instead of pointer-to-int casts in the save-game field tables and
   the server's entity links, a 32-bit MD4 word, a fixed vertex stride in the
@@ -398,6 +412,88 @@ tree but are no longer built.
   virtual display with both renderers (Mesa), including a map, transparent
   surfaces, a cinematic and sound. macOS builds in CI but has not been run on
   real hardware.
+
+### 32-bit mods in a 64-bit engine (bridge32)
+
+[bridge32](https://github.com/isnotnullable/bridge32) is a separate MIT-licensed
+library that loads a 32-bit x86 Windows DLL into a 64-bit process and runs its
+code (an x86-32 JIT on x86-64 hosts, an interpreter elsewhere), with a built-in
+kernel32 and C runtime. `server/sv_bridge32.c` is the Quake 2 side: it gives
+the guest DLL a 32-bit `game_import_t` and gives the server a normal
+`game_export_t`.
+
+* **When it's used:** 64-bit builds with bridge32 compiled in (on by default
+  for 64-bit Windows, `-DQ2_BRIDGE32=ON` on 64-bit Linux and macOS) load the
+  native `game.dll`/`game.so` first and fall back to `gamex86.dll`;
+  `sv_bridge32 1` uses `gamex86.dll` even when a native game is there.
+* **Edicts:** the game's edicts stay in guest memory in the 32-bit layout. The
+  server works on a host-layout mirror of the part it knows about (entity state,
+  the client's player state, bounds, solidity, links), written to the guest
+  before each game call and read back after it, and read back mid-call for each
+  edict a trace or area search touches, so collision always sees the game's
+  latest values. Pointer fields (client, owner) are translated, and the
+  server's area links stay in the mirror.
+* **Everything else:** cvars handed to the game are guest copies kept in step
+  before each call; `TagMalloc`/`FreeTags` use the guest heap; `trace_t`
+  surfaces point at a guest copy of the map's surfaces; `Pmove` runs in the
+  engine and calls back into the game's own trace; `gi.error` ends the game
+  call and then drops the server as usual; save games go to the same files,
+  through the guest's C runtime, confined to `basedir`.
+* **rand():** a native `gamex86.dll` shares the C runtime's `rand()` state with
+  the engine, which stirs it every server frame, so the bridged game's `rand`
+  and `srand` call the engine's own C runtime too. Without that the two drew
+  different numbers and parted ways within a few frames.
+* **Clip brushes:** id pointed brush sides with no texture (clip brushes) at
+  `map_surfaces[-1]`, so a trace that hit one gave the game whatever memory
+  lay before the array as its surface (here, contents bits that read as
+  surface flags). They now get the empty `nullsurface`, natively too. This was
+  the last difference between native and bridged runs.
+* **Not covered yet:** an engine `Com_Error` raised inside a game call (rare:
+  bad configstring index and the like) jumps out of the emulator without
+  unwinding it; mods that use threads or other Win32 APIs bridge32 doesn't
+  have yet stop with the missing function's name.
+
+`gamebench <frames> [file [dumpfrom]]` (any build, dedicated server) measures the game
+code: it puts a scripted player in client slot 1 (no network), gives it god
+mode, runs, turns, jumps and fires on a fixed script so monsters wake and
+fight, and times each frame's `ClientThink` + `RunFrame`. After every frame it
+checksums every edict in use, so the same DLL must give the same checksums
+natively and bridged; from frame `dumpfrom` on, the file also gets every
+edict, to find where two runs part ways. A `-` ends a `+` command on the
+command line, so keep dashes out of the file name. For example:
+
+    quake2 +set dedicated 1 +set coop 1 +set sv_bridge32 1 +map base1 +gamebench 1000 bench.txt +quit
+
+(A dedicated server now runs the rest of the command line after `+map`; it used
+to wait for a client that never came. On Windows it also no longer stops with
+"Error getting # of console events" when a script starts it with stdin
+redirected or closed: it just reads no console input then.)
+
+Results, 1,000 scripted frames per map:
+
+* **Same world, frame for frame.** On the owner's Threadripper 2990WX, the
+  installed `gamex86.dll` in the 32-bit build and the same file bridged in the
+  64-bit build give identical checksums every frame on base1, base2 and jail1
+  (base1 used to part ways at frame 118, where the player lands on a clip
+  brush; see "Clip brushes" above). They also match frame for frame in a cloud
+  container between the 64-bit native `game.so` and the 32-bit SSE2
+  `gamex86.dll` bridged. bridge32's JIT and interpreter always
+  agree. An x87 build of the same sources differs for a while (80-bit
+  intermediates), as it would natively.
+* **Speed.** Game code per 100 ms server frame, median of each run (the PC
+  ran each three times; they agree within a few percent):
+
+| map | native 32-bit | bridged (JIT) | ratio |
+|---|---:|---:|---:|
+| base1 | 63 µs | 166 µs | 2.6x |
+| base2 | 88 µs | 244 µs | 2.8x |
+| jail1 | 82 µs | 257 µs | 3.1x |
+| base1, bridge32's interpreter (`BRIDGE32_JIT=0`) | | 666 µs | 10.6x |
+
+  That is 0.2 to 0.3% of a server frame, so single player and small servers
+  don't notice it; a 32-player server with bots would want the native 64-bit
+  `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
+  64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
 
 ## Display
 
@@ -1116,9 +1212,9 @@ taken, permanent leases only, chunked replies on a PPP router, NAT-PMP, no
 router), plus lease renewal; `tools/portmap-test/run.sh` on Linux.
 `tools/portmap-test/router-test.ps1` checks a real router from Windows: it
 runs a dedicated server and reads the mapping back through Windows' own UPnP
-client. (A dedicated server started with its stdin redirected stops on a
-hidden "Error getting # of console events" message box, an old id quirk, so
-the script runs it hidden and reads its log instead.)
+client. It runs the server hidden and reads its `qconsole.log`, cut back
+afterwards (it was written before PR #65 fixed the dedicated server stopping
+when its stdin isn't a console).
 
 ## New and changed cvars
 
@@ -1166,15 +1262,18 @@ All are saved to `config.cfg` unless noted.
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `net_upnp` | 1 | when hosting for more than one player, ask the router to open the server's port (UPnP / NAT-PMP); 0 = never (see [Hosting a multiplayer game](#hosting-a-multiplayer-game)) |
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 
 ## Known limitations
 
-* Windows builds are 32-bit only (for mod compatibility).
+* Windows release builds are 32-bit (for mod compatibility); the 64-bit build
+  that runs 32-bit mods through bridge32 is experimental and hasn't been played
+  on real hardware yet.
 * The weapon model uses the wider Hor+ FOV, so it looks a little smaller on 21:9.
 * No CD audio, no controller support yet.
 * Hosting: the router port is opened by UPnP or NAT-PMP only (IPv4). Behind
@@ -1270,10 +1369,13 @@ nothing more landed until the owner was back.
 | PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 | PR #58 | software: AI-upscaled walls and skins at 2x |
 | PR #59 | docs: AI-upscaled texture examples (screenshots) |
+| PR #60 | benchmark charts: clear titles, captions and order |
 | PR #61 | AI menu art: smooth lettering; software: 4x model skins |
 | PR #62 | AI walls and skins with lettering: text-safe |
 | PR #63 | software: thread-scaling chart; 64-bit Windows fixes |
+| PR #65 | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
 | PR #67 | software: AI menu, HUD and console art in true colour |
+| PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 | PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
 
 Commits made with an AI model are authored as
@@ -1304,14 +1406,36 @@ they were re-authored in UTC with the same content.)
   or what to do when the router can't help (UPnP off, refused, port taken,
   CGNAT). `net_upnp` and an "open router port" start-server option;
   `portmap` command; tests against a mock router in `tools/portmap-test`.
-  Docs: open pull requests and the menus row brought up to date.
+  Tested on the owner's Xfinity gateway with UPnP off: reported correctly.
   - `3102042` isnotnullable (Opus 5.5): Hosting: open the server port on the router (UPnP / NAT-PMP)
   - `3e3bbb4` isnotnullable (Opus 5.5): Merge main (PR #67) into the hosting branch
   - `bae3d26` isnotnullable (Opus 5.5): Docs: PR #67 off the open pull requests list
   - `b49bf03` isnotnullable (Opus 5.5): portmap-test: real-router check script for Windows; changelog hashes
-  - `pending` isnotnullable (Opus 5.5): portmap-test: router-test.ps1 runs the server without redirected stdin
+  - `475f737` isnotnullable (Opus 5.5): portmap-test: router-test.ps1 runs the server without redirected stdin
+  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #65, #69) into the hosting branch; PR #68 ready to merge
 
-- **`163d445`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
+- **`c5e22b8`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #69
+  Documentation pass: the README is a short overview (what it is, highlights,
+  how to get and play it), the specifics move to a new detailed guide,
+  `docs/DETAILS.md`; stale text fixed (open pull requests, settings menus
+  status, the software renderer's AI menu art in the texture tool's README,
+  changelog hashes for PRs #65 and #67).
+  - `ffdf0e8` isnotnullable (Opus 5.5): Docs: short README, detailed guide in docs/DETAILS.md; stale pass
+
+- **`ebdfa8b`** · 2026-12-15 18:13 · isnotnullable (Opus 5.5) · merge of PR #65
+  32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;
+  dedicated servers run the command line after `+map` and start without a
+  console on stdin; clip brushes no longer hand the game a surface read from
+  before `map_surfaces`; experimental 64-bit Windows build in CI.
+  - `d668abe` isnotnullable (Opus 5.5): bridge32: run 32-bit gamex86.dll mods in a 64-bit engine; gamebench
+  - `0cb8d30` isnotnullable (Opus 5.5): Changelog: PR #65
+  - `23ff91d` isnotnullable (Opus 5.5): Dedicated server on Windows: no console input when stdin isn't a console
+  - `63b4979` isnotnullable (Opus 5.5): bridge32: share the engine's rand(); gamebench edict dumps
+  - `be29bc0` isnotnullable (Opus 5.5): Clip brushes trace as nullsurface instead of map_surfaces[-1]
+  - `0f7dd24` isnotnullable (Opus 5.5): Merge main into claude/project-thread-crenbz; bridge32 results
+  - `e46ae39` isnotnullable (Opus 5.5): Docs: bridge32 matches native on all three maps on the 2990WX
+
+- **`163d445`** · 2026-12-15 17:58 · isnotnullable (Opus 5.5) · merge of PR #67
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
   in true colour, shrunk files area-averaged so thin font strokes stay whole.
   - `a36d486` isnotnullable (Opus 5.5): ref_soft: AI-upscaled menu, HUD and console pics in true colour
