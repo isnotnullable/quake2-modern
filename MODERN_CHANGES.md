@@ -94,14 +94,14 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass started (PR #53). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
+| Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Software renderer: AVX2 surface-cache fill ([PR #54](https://github.com/isnotnullable/quake2-modern/pull/54))
+None right now.
 
 ## Plan
 
@@ -157,9 +157,16 @@ All rendering work comes first, then the other features.
      12.9 ms a frame; SSE2 was no faster than C on that 64-bit build.
      The frame compose (true colour through the gamma tables) has an
      AVX2 version too, used with the AVX2 span drawer, and so has the
-     surface-cache fill (each texel's colour times the lightmap,
-     [PR #54](https://github.com/isnotnullable/quake2-modern/pull/54)).
-     Next: model skins.
+     surface-cache fill (each texel's colour times the lightmap) and
+     opaque true-colour model skins
+     ([PR #54](https://github.com/isnotnullable/quake2-modern/pull/54)).
+   - On the 2990WX (Zen+, 32 threads, 2560x1440) the start-up timing
+     picks SSE2 (C 313, SSE2 203, AVX2 238 us: Zen+ gathers are slow).
+     With PRs #52 and #53, software went from 80.5 to 89.3 fps on demo1
+     and from 75.3 to 82.7 on the 32-player stress demo (`sw_simd 0`
+     against the default), up from 73 fps on demo1 before PR #52. Next:
+     SSE2 versions of the surface-cache fill and model skins for Zen+
+     and Bulldozer.
 5. **Multiplayer**
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
@@ -1036,9 +1043,12 @@ they were re-authored in UTC with the same content.)
 
 - **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
   Software renderer SIMD pass, part 2: the true-colour surface-cache fill
-  in AVX2, bit-identical to C.
+  and opaque model skins in AVX2, bit-identical to C. First 2990WX timings
+  of the SIMD pass in the plan.
   - `13506e3` isnotnullable (Opus 5.5): ref_soft: AVX2 surface-cache fill
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #54 in the changelog
+  - `cc28233` isnotnullable (Opus 5.5): Docs: PR #54 in the changelog
+  - `455443a` isnotnullable (Opus 5.5): ref_soft: AVX2 model skins
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #54 merged
 
 - **`5418ac2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
   Software renderer SIMD pass, first part: the true-colour world span
