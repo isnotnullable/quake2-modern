@@ -167,6 +167,11 @@ typedef struct
 
 	clientinfo_t	clientinfo[MAX_CLIENTS];
 	clientinfo_t	baseclientinfo;
+
+	// per-player railgun trail colours (cl_railcolor), relayed by servers
+	// that support it (svc_railcolor)
+	byte		railcolor[MAX_CLIENTS];
+	qboolean	railcolors_relayed;
 } client_state_t;
 
 extern	client_state_t	cl;
@@ -386,7 +391,10 @@ void CL_ClearEffects (void);
 void CL_ClearTEnts (void);
 void CL_BlasterTrail (vec3_t start, vec3_t end);
 void CL_QuadTrail (vec3_t start, vec3_t end);
-void CL_RailTrail (vec3_t start, vec3_t end);
+extern cvar_t *cl_railcolor;
+void CL_RailTrail (vec3_t start, vec3_t end, int color);
+int CL_RailColor (vec3_t start);
+#define NUM_RAILCOLORS	9	// cl_railcolor: 0 classic ... 8 white
 void CL_BubbleTrail (vec3_t start, vec3_t end);
 void CL_FlagTrail (vec3_t start, vec3_t end, float color);
 
@@ -596,6 +604,42 @@ void x86_TimerStop( void );
 void x86_TimerInit( unsigned long smallest, unsigned longest );
 unsigned long *x86_TimerGetHistogram( void );
 #endif
+
+// cl_mods.c: the mod installer
+void		CL_Mods_Init (void);
+void		CL_Mods_Frame (void);
+void		CL_Mods_Shutdown (void);
+int			CL_Mods_Count (void);
+const char	*CL_Mods_Name (int i);
+const char	*CL_Mods_Game (int i);
+const char	*CL_Mods_About (int i);
+void		CL_Mods_Describe (int i, char *out, int size);
+qboolean	CL_Mods_IsInstalled (int i);
+qboolean	CL_Mods_Busy (void);
+qboolean	CL_Mods_Install (int i, char *err, int errsize);
+qboolean	CL_Mods_Remove (int i, char *err, int errsize);
+void		CL_Mods_Cancel (void);
+void		CL_Mods_Use (int i);
+
+// cl_subs.c: subtitles
+void CL_Subtitles_Init (void);
+void CL_SubtitleSound (const char *name, vec3_t origin, int entnum, float attenuation, int msec);
+void CL_DrawSubtitles (void);
+void CL_DrawCinematicSubtitles (const char *name, int msec);
+const char *SCR_CinematicName (void);
+void SCR_DrawPicSqueezed (int x, int y, float xscale, float centre, char *name);
+
+// cl_preset.c: the Pure Q2 / Modern preset
+#define PRESET_PURE		0
+#define PRESET_MODERN	1
+#define PRESET_CUSTOM	2
+void		CL_Preset_Init (void);
+int			CL_PresetCurrent (void);
+qboolean	CL_PresetApply (int which, qboolean restart_now);
+const char	*CL_PresetName (int which);
+qboolean	CL_ModernGameInstalled (void);
+int			CL_GameCode (void);
+void		CL_SetGameCode (int which);
 
 // cl_bench.c: benchmark results files
 void CL_Bench_Init (void);

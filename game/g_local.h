@@ -291,6 +291,14 @@ typedef struct
 	int			num_items;
 
 	qboolean	autosaved;
+
+#ifdef Q2_MODERN
+	// Modern game only (game_modern/g_modern.c): the levels this game has
+	// been to, for the objective compass
+#define MODERN_MAX_VISITED	64
+	char		modern_visited[MODERN_MAX_VISITED][MAX_QPATH];
+	int			modern_numvisited;
+#endif
 } game_locals_t;
 
 
@@ -647,6 +655,13 @@ float	*tv (float x, float y, float z);
 char	*vtos (vec3_t v);
 
 float vectoyaw (vec3_t vec);
+
+#ifdef Q2_MODERN
+// game_modern/g_modern.c
+void Modern_InitGame (void);
+void Modern_SpawnEntities (void);
+void Modern_SetStats (edict_t *ent);
+#endif
 void vectoangles (vec3_t vec, vec3_t angles);
 
 //
