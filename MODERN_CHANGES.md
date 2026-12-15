@@ -96,7 +96,7 @@ Ground rules for everything below:
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Settings menus, Pure Q2 / Modern preset, Modern game DLL: open, awaiting review |
-| Hosting without port forwarding | [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68) | UPnP and NAT-PMP port opening built and tested against a mock router; waiting for a test on a real router. See [Hosting a multiplayer game](#hosting-a-multiplayer-game) |
+| Hosting without port forwarding | [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68) | UPnP and NAT-PMP port opening built and tested against a mock router. On the owner's Xfinity gateway (UPnP off) it correctly reports that the router didn't answer; a test with UPnP on is still to do. See [Hosting a multiplayer game](#hosting-a-multiplayer-game) |
 
 ### Open pull requests
 
@@ -1116,7 +1116,9 @@ taken, permanent leases only, chunked replies on a PPP router, NAT-PMP, no
 router), plus lease renewal; `tools/portmap-test/run.sh` on Linux.
 `tools/portmap-test/router-test.ps1` checks a real router from Windows: it
 runs a dedicated server and reads the mapping back through Windows' own UPnP
-client.
+client. (A dedicated server started with its stdin redirected stops on a
+hidden "Error getting # of console events" message box, an old id quirk, so
+the script runs it hidden and reads its log instead.)
 
 ## New and changed cvars
 
@@ -1306,7 +1308,8 @@ they were re-authored in UTC with the same content.)
   - `3102042` isnotnullable (Opus 5.5): Hosting: open the server port on the router (UPnP / NAT-PMP)
   - `3e3bbb4` isnotnullable (Opus 5.5): Merge main (PR #67) into the hosting branch
   - `bae3d26` isnotnullable (Opus 5.5): Docs: PR #67 off the open pull requests list
-  - `pending` isnotnullable (Opus 5.5): portmap-test: real-router check script for Windows; changelog hashes
+  - `b49bf03` isnotnullable (Opus 5.5): portmap-test: real-router check script for Windows; changelog hashes
+  - `pending` isnotnullable (Opus 5.5): portmap-test: router-test.ps1 runs the server without redirected stdin
 
 - **`163d445`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #67
   Software renderer: AI-upscaled menu, HUD and console art (`r_upscaled_pics`)
