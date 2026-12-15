@@ -14,7 +14,7 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       conback in the middle of a 1024x576 (16:9) canvas and writes the mask
       of the two side strips for an AI inpainting model to fill.
 
-  q2texprep wide-finish <filled.png> <conback.png> <out.png>
+  q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]
       Scales the filled canvas to 16:9 at the conback's height and puts the
       full-resolution conback back in the middle, blended at the seams.
 
@@ -1625,7 +1625,8 @@ static int WidePrep (const char *conback, const char *canvaspath, const char *ma
 }
 
 /*
-The painted strips don't quite match the original: Stable Diffusion's
+With --ai-sides, the painted strips are kept and matched.  They don't quite
+match the original: Stable Diffusion's
 colours drift (the owner's sides came out redder, or with another seed
 almost black), there is a step in brightness at the 4:3 edge, the sides are
 smoother than the grainy original, and the first and last rows can carry a
@@ -1815,6 +1816,67 @@ static void WideMatchSide (byte *wide, int ow, int h, const byte *pic, int w, in
 	free (sm2);
 }
 
+/*
+Mirrored sides (the default): the console background's outer bands are
+plain stone, and Stable Diffusion paints them as smeared horizontal streaks
+that no colour or grain matching hides (the owner's PC run after PR #47).
+So each side is the original's own outer band, reflected about its edge:
+same grain, same colour, and no seam at all.  The original's outermost
+columns can be a darker rim (from the 4:3 art's border); those are found
+per side and reflected over as well, so the rim doesn't show as a line.
+*/
+static int WideDarkRim (const byte *pic, int w, int h, int right)
+{
+	double	col[64], m = 0;
+	int		x, y, k = 0;
+
+	for (x = 0 ; x < 64 && x < w ; x++)
+	{
+		int	sx = right ? w - 1 - x : x;
+
+		col[x] = 0;
+		for (y = 0 ; y < h ; y++)
+		{
+			const byte *p = pic + (y*w + sx)*4;
+			col[x] += 0.299*p[0] + 0.587*p[1] + 0.114*p[2];
+		}
+		col[x] /= h;
+		if (x >= 16)
+			m += col[x];
+	}
+	m /= 48;
+	for (x = 0 ; x < 16 ; x++)
+		if (col[x] < 0.9 * m)
+			k = x + 1;
+	return k;
+}
+
+static void WideMirrorSides (byte *wide, int ow, int h, const byte *pic, int w, int left, int report)
+{
+	int		kl = WideDarkRim (pic, w, h, 0), kr = WideDarkRim (pic, w, h, 1);
+	int		x, y;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < ow ; x++)
+		{
+			int	rel = x - left, src;
+
+			if (rel < kl)
+				src = 2*kl - rel;				// left: reflect about column kl
+			else if (rel > w - 1 - kr)
+				src = 2*(w - 1 - kr) - rel;		// right: about column w-1-kr
+			else
+				continue;
+			if (src < 0) src = 0;
+			if (src > w - 1) src = w - 1;
+			memcpy (wide + (y*ow + x)*4, pic + (y*w + src)*4, 4);
+		}
+	if (report)
+		printf ("mirrored sides: dark rim %i px left, %i px right\n", kl, kr);
+}
+
+static int wide_ai_sides;	// --ai-sides: keep the painted strips (matched)
+
 static int WideFinish (const char *filledpath, const char *conback, const char *outpath)
 {
 	int		fw, fh, w, h, comp, x, y, c, ow, left;
@@ -1832,7 +1894,7 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 	ow = (h * 16 / 9 + 3) & ~3;	// 16:9 at the conback's height, a multiple of 4
 	left = (ow - w) / 2;
 	wide = Resize (filled, fw, fh, ow, h);
-	if (left > 8)
+	if (left > 8 && wide_ai_sides)
 	{
 		WideMatchSide (wide, ow, h, pic, w, left, 0);
 		WideMatchSide (wide, ow, h, pic, w, left, 1);
@@ -1842,12 +1904,14 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 		{
 			// the original, fading into the generated strips at its edges
 			int		edge = x < w - 1 - x ? x : w - 1 - x;
-			double	a = edge >= WIDE_FEATHER ? 1.0 : (double)edge / WIDE_FEATHER;
+			double	a = edge >= WIDE_FEATHER || !wide_ai_sides ? 1.0 : (double)edge / WIDE_FEATHER;
 			byte	*s = pic + (y*w + x)*4, *d = wide + (y*ow + left + x)*4;
 
 			for (c = 0 ; c < 3 ; c++)
 				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
 		}
+	if (left > 8 && !wide_ai_sides)
+		WideMirrorSides (wide, ow, h, pic, w, left, 1);	// no feather needed: it continues the original
 	for (x = 0 ; x < ow * h ; x++)
 		wide[x*4 + 3] = 255;
 	MakeDirs (outpath);
@@ -1877,12 +1941,15 @@ int main (int argc, char **argv)
 	}
 	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
 		return WidePrep (argv[2], argv[3], argv[4]);
-	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
+	if ((argc == 5 || argc == 6) && !strcmp (argv[1], "wide-finish"))
+	{
+		wide_ai_sides = argc == 6 && !strcmp (argv[5], "--ai-sides");
 		return WideFinish (argv[2], argv[3], argv[4]);
+	}
 	fprintf (stderr,
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
 		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]\n"
 		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
-		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
+		"       q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]\n");
 	return 1;
 }
