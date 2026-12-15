@@ -7,11 +7,12 @@
 **   sw_simd -1  auto (default): the fastest version this CPU has, timed at
 **               start-up on a short synthetic run
 **   sw_simd 0   C only
-**   sw_simd 1   SSE2 (every x86 CPU the game runs on, Bulldozer included)
+**   sw_simd 1   SSE2 (every x86 CPU the game runs on, Bulldozer included),
+**               with the fill and model skins in SSE4.1 where the CPU has it
 **   sw_simd 2   AVX2 (Haswell / Zen and newer); falls back to SSE2 without it
 **
 ** The builds target SSE2, so the SSE2 code needs nothing at run time; the
-** AVX2 code is compiled for AVX2 function by function and only called when
+** AVX2 and SSE4.1 code is compiled for them function by function and only called when
 ** the CPU and the OS support it.
 */
 
@@ -850,6 +851,12 @@ static double R_SimdTime (tc_bilerp_fn_t fn, const byte *p8, const unsigned *p32
 
 static const char *simd_names[3] = { "C", "SSE2", "AVX2" };
 
+/* level 1 also runs the SSE4.1 fill and model skins where the CPU has it */
+static const char *R_SimdName (int level)
+{
+	return level == 1 && r_simd_sse41 ? "SSE2 + SSE4.1" : simd_names[level];
+}
+
 /*
 =================
 R_SimdInit
@@ -906,7 +913,7 @@ void R_SimdInit (void)
 				if (ok[i] && t[i] < t[level] * 0.97)
 					level = i;
 			ri.Con_Printf (PRINT_ALL, "SIMD: %s (timed: C %.0f, SSE2 %.0f%s, AVX2 %s us)\n",
-				simd_names[level], t[0], t[1], ok[1] ? "" : " wrong",
+				R_SimdName (level), t[0], t[1], ok[1] ? "" : " wrong",
 				r_simd_cpu >= 2 ? va ("%.0f%s", t[2], ok[2] ? "" : " wrong") : "none");
 			free (p8);
 			free (p32);
@@ -915,7 +922,7 @@ void R_SimdInit (void)
 	else
 	{
 		level = want > r_simd_cpu ? r_simd_cpu : want;
-		ri.Con_Printf (PRINT_ALL, "SIMD: %s (sw_simd %d)\n", simd_names[level], want);
+		ri.Con_Printf (PRINT_ALL, "SIMD: %s (sw_simd %d)\n", R_SimdName (level), want);
 	}
 
 	r_simd_level = level;
