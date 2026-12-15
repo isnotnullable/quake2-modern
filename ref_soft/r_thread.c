@@ -413,7 +413,7 @@ semaphore would not do: a fast worker could finish the batch, go back to
 sleep and take the token meant for a slow one.
 */
 static long			rt_gen_start;		// rt_gen when the pool was made: a new worker's first wait
-static volatile int	rt_spin_us = 300;	// sw_threadspin
+static volatile int	rt_spin_us = 0;	// sw_threadspin
 static cvar_t		*sw_threadspin;
 
 static void RT_Work (void)
@@ -510,7 +510,7 @@ void R_ThreadsFrame (void)
 		sw_threads = ri.Cvar_Get ("sw_threads", "0", CVAR_ARCHIVE);
 		sw_threadaffinity = ri.Cvar_Get ("sw_threadaffinity", "0", CVAR_ARCHIVE);
 		sw_maincore = ri.Cvar_Get ("sw_maincore", "-1", CVAR_ARCHIVE);
-		sw_threadspin = ri.Cvar_Get ("sw_threadspin", "300", 0);	// us a worker spins between batches; 0 = sleep at once
+		sw_threadspin = ri.Cvar_Get ("sw_threadspin", "0", 0);	// us a worker spins between batches; 0 = sleep at once (fastest on the 2990WX)
 		sw_threads->modified = true;
 	}
 	rt_spin_us = (int)sw_threadspin->value;
