@@ -1384,6 +1384,9 @@ static double	grain_strength = GRAIN_STRENGTH;
 
 // finish options (upscale-textures.ps1 -Gui / -Preview)
 static const char	*ai_dir = "out";	// the AI's outputs under the work folder
+#define MAX_AI_MAP	16
+static const char	*ai_map_glob[MAX_AI_MAP], *ai_map_dir[MAX_AI_MAP];	// --ai-dir-for: per kind of art
+static int			ai_map_count;
 static int			out_scale = SCALE;	// 4, or 2: area-averaged down
 static double		sharpen_amount;		// unsharp mask on the AI surface, 0 = off
 static int			text_safe = 1;		// 0: AI everywhere, even on lettering
@@ -1884,7 +1887,23 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 		if (sscanf (line, "%15s %d %d %d %255s", kind, &w, &h, &pad, name) != 5)
 			continue;
 		WorkName (work, sizeof(work), name);
-		snprintf (path, sizeof(path), "%s/%s/%s.png", workdir, ai_dir, work);
+		{
+			const char	*dir = ai_dir;
+			char		base[256];
+			int			m, bl = (int)(strrchr (name, '.') ? strrchr (name, '.') - name : (int)strlen (name));
+
+			if (bl >= (int)sizeof(base))
+				bl = sizeof(base) - 1;
+			memcpy (base, name, bl);
+			base[bl] = 0;
+			for (m = 0 ; m < ai_map_count ; m++)
+				if (Glob (ai_map_glob[m], base))
+				{
+					dir = ai_map_dir[m];
+					break;
+				}
+			snprintf (path, sizeof(path), "%s/%s/%s.png", workdir, dir, work);
+		}
 		up = stbi_load (path, &uw, &uh, &comp, 3);
 		if (!up)
 		{
@@ -2515,6 +2534,11 @@ int main (int argc, char **argv)
 				grain_strength = atof (argv[++i]);
 			else if (!strcmp (argv[i], "--ai-dir") && i + 1 < argc)
 				ai_dir = argv[++i];
+			else if (!strcmp (argv[i], "--ai-dir-for") && i + 2 < argc && ai_map_count < MAX_AI_MAP)
+			{
+				ai_map_glob[ai_map_count] = argv[++i];
+				ai_map_dir[ai_map_count++] = argv[++i];
+			}
 			else if (!strcmp (argv[i], "--scale") && i + 1 < argc)
 				out_scale = atoi (argv[++i]) == 2 ? 2 : SCALE;
 			else if (!strcmp (argv[i], "--sharpen") && i + 1 < argc)
@@ -2545,6 +2569,7 @@ int main (int argc, char **argv)
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics] [--redo]\n"
 		"       q2texprep smooth <indir> <outdir>\n"
 		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain] [--ai-dir <dir>]\n"
+		"                 [--ai-dir-for <pattern> <dir>]...\n"
 		"                 [--scale 2|4] [--sharpen <n>] [--text safe|ai] [--no-restore]\n"
 		"       q2texprep originals <workdir> <outdir>\n"
 		"       q2texprep fit <png> <height>\n"

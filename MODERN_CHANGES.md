@@ -1312,6 +1312,10 @@ real Real-ESRGAN previews found the models wash out the original's speckles
 of colour (e1u1's blue-grey flecks on brown rust came out an even brown);
 walls and skins left with under 70% of the original's colour spread now get
 the colour back-projected the way the contrast check restores brightness.
+Game-texture models can be picked too: three ONNX models trained on GTA V's
+textures (4xTextures_GTAV_rgt-s, its dither variant, 4xTextureDAT2), run
+with ONNX Runtime on the GPU (DirectML), and each kind of art (walls,
+weapons, players and monsters, items, menu art) can use its own model.
 
 ### Examples
 
@@ -1846,7 +1850,8 @@ they were re-authored in UTC with the same content.)
   the originals; the console background at the desktop's height by default.
   - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
   - `pending` isnotnullable (Opus 5.5): Changelog: PR #75
-  - `pending` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
+  - `5dce822` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
+  - `pending` isnotnullable (Opus 5.5): Upscale textures: game-texture ONNX models; a model per kind of art
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,

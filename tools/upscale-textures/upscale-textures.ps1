@@ -26,7 +26,12 @@ that downloads about 4.3 GB (the model) on first use.  -NoWide skips it.
 
 Options:
   -Model      realesrgan-x4plus (default), realesrgan-x4plus-anime,
-              realesr-animevideov3, or lanczos (no AI, for comparison)
+              realesr-animevideov3, the game-texture models gtav-rgt-s,
+              gtav-rgt-s-dither and texture-dat2 (trained on GTA V's
+              textures; need Python, see below), or lanczos (no AI)
+  -ModelWorld, -ModelWeapons, -ModelCharacters, -ModelItems, -ModelPics
+              a different model for walls/skies/sprites, weapons, players
+              and monsters, other models, or the menu art ("same" = -Model)
   -Scale      4 (default) or 2: files at 2x are a quarter of the size
   -Sharpen    0-2, unsharp mask on the AI surface (0 = off)
   -Grain      0-3, fine grain on walls and skins (default 1, 0 = off)
@@ -39,7 +44,12 @@ Changing an option re-finishes everything from the kept AI outputs; a new
 resumes where it stopped.
 
 Real-ESRGAN is downloaded into tools\upscale-textures\bin on first run (or
-reused from tools\upscale-cinematics\bin).  The outputs are derived from id
+reused from tools\upscale-cinematics\bin).  The game-texture models are ONNX
+files from openmodeldb.info (Philip Hofmann's, CC BY 4.0), run by
+onnx-upscale.py with ONNX Runtime on the GPU through DirectML: they need
+Python 3.9 or newer (python.org, or: winget install Python.Python.3.12);
+the first use makes a virtual environment in bin\onnx-venv and installs
+onnxruntime-directml, numpy and pillow into it, and downloads the model.  The outputs are derived from id
 Software's data: keep them on your own machine, never commit or share them.
 #>
 param(
@@ -48,6 +58,11 @@ param(
 	[switch]$Pics,
 	[switch]$NoWide,
 	[string]$Model = "realesrgan-x4plus",
+	[string]$ModelWorld = "same",			# per kind of art: "same" = -Model
+	[string]$ModelWeapons = "same",
+	[string]$ModelCharacters = "same",
+	[string]$ModelItems = "same",
+	[string]$ModelPics = "same",
 	[int]$Scale = 4,
 	[double]$Sharpen = 0,
 	[double]$Grain = 1,
@@ -115,6 +130,57 @@ function Get-RealEsrgan {
 	return $found.FullName
 }
 
+# ONNX game-texture models: file name and where it comes from
+$OnnxModels = @{
+	"gtav-rgt-s"        = "https://github.com/Phhofm/models/releases/download/4xTextures_GTAV_rgt-s/4xTextures_GTAV_rgt-s_fp32_opset17.onnx"
+	"gtav-rgt-s-dither" = "https://github.com/Phhofm/models/releases/download/4xTextures_GTAV_rgt-s_dither/4xTextures_GTAV_rgt-s_dither_fp32_opset17.onnx"
+	"texture-dat2"      = "https://github.com/Phhofm/models/releases/download/4xTextureDAT2_otf/4xTextureDAT2_otf_fp32_opset17.onnx"
+}
+
+# kinds of art, first match wins (pak paths without the extension)
+$Kinds = @(
+	@{ Name = "Weapons"; Globs = @("models/weapons/*", "players/*/w_*", "players/*/weapon") },
+	@{ Name = "Characters"; Globs = @("players/*", "models/monsters/*") },
+	@{ Name = "Items"; Globs = @("models/*") },
+	@{ Name = "World"; Globs = @("textures/*", "env/*", "sprites/*") },
+	@{ Name = "Pics"; Globs = @("pics/*") }
+)
+
+function Get-OnnxPython {
+	$venv = Join-Path $Bin "onnx-venv"
+	$py = Join-Path $venv "Scripts\python.exe"
+	if (-not (Test-Path $py)) { $py = Join-Path $venv "bin/python" }
+	if (Test-Path $py) { return $py }
+	$sys = $null
+	foreach ($cand in @("py", "python", "python3")) {
+		$cmd = Get-Command $cand -ErrorAction SilentlyContinue
+		if ($cmd) { $sys = $cmd.Source; break }
+	}
+	if (-not $sys) { throw "The game-texture models need Python 3.9 or newer: install it from python.org (or: winget install Python.Python.3.12) and run again" }
+	Write-Host "Setting up $venv (onnxruntime, numpy, pillow)"
+	Invoke-Native { & $sys -m venv $venv }
+	if ($LASTEXITCODE -ne 0) { throw "python -m venv failed" }
+	$py = Join-Path $venv "Scripts\python.exe"
+	if (-not (Test-Path $py)) { $py = Join-Path $venv "bin/python" }
+	$ort = if ($env:OS -eq "Windows_NT") { "onnxruntime-directml" } else { "onnxruntime" }
+	Invoke-Native { & $py -m pip install --disable-pip-version-check -q $ort numpy pillow }
+	if ($LASTEXITCODE -ne 0) { throw "pip install $ort numpy pillow failed" }
+	return $py
+}
+
+function Get-OnnxModel([string]$name) {
+	$dir = Join-Path $Bin "onnx"
+	New-Item -ItemType Directory -Force -Path $dir | Out-Null
+	$url = $OnnxModels[$name]
+	$file = Join-Path $dir ([IO.Path]::GetFileName($url))
+	if (-not (Test-Path $file)) {
+		Write-Host "Downloading $url"
+		Invoke-WebRequest -Uri $url -OutFile "$file.part" -UseBasicParsing
+		Move-Item -Force "$file.part" $file
+	}
+	return $file
+}
+
 # ---- options (the window, previews and full runs all use these) ----
 
 $Defs = @(
@@ -123,8 +189,16 @@ $Defs = @(
 			@{ Value = "realesrgan-x4plus"; Label = "x4plus: most texture detail (default)" },
 			@{ Value = "realesrgan-x4plus-anime"; Label = "x4plus-anime: flat, clean shading" },
 			@{ Value = "realesr-animevideov3"; Label = "animevideov3: softer, fast" },
+			@{ Value = "gtav-rgt-s"; Label = "GTAV rgt-s: trained on game textures (needs Python)" },
+			@{ Value = "gtav-rgt-s-dither"; Label = "GTAV rgt-s dither: game textures, handles dithering (needs Python)" },
+			@{ Value = "texture-dat2"; Label = "TextureDAT2: game textures, cleaner (needs Python)" },
 			@{ Value = "lanczos"; Label = "no AI (smooth scaling only), for comparison" })
-		Help = "Real-ESRGAN model for the 4x upscale. Each model's results are kept, so switching back is quick." },
+		Help = "The model for the 4x upscale, for everything a model below doesn't override. Each model's results are kept, so switching back is quick." },
+	@{ Name = "ModelWorld"; Label = "Walls, skies, sprites"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
+	@{ Name = "ModelWeapons"; Label = "Weapons"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
+	@{ Name = "ModelCharacters"; Label = "Players and monsters"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
+	@{ Name = "ModelItems"; Label = "Items and other models"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
+	@{ Name = "ModelPics"; Label = "Menu, HUD and console art"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
 	@{ Name = "Scale"; Label = "File size"; Type = "choice"; Group = "Upscale"; Default = "4"
 		Choices = @(@{ Value = "4"; Label = "4x (default)" }, @{ Value = "2"; Label = "2x: a quarter of the memory" })
 		Help = "Size of the finished files. 2x is averaged down from the 4x result." },
@@ -143,7 +217,11 @@ $Defs = @(
 	@{ Name = "NoWide"; Label = "Skip the 16:9 console background"; Type = "switch"; Group = "Menu art"; Default = $false; NoSweep = $true
 		Help = "The 16:9 version needs Stable Diffusion (4.3 GB download) and a few minutes of GPU time." }
 )
-$FinishOpts = @("Model", "Scale", "Sharpen", "Grain", "Text", "NoRestore")
+# the per-kind choices: "same as above" and every model
+$same = @(@{ Value = "same"; Label = "same as AI model" }) + ($Defs[0].Choices)
+foreach ($d in $Defs) { if ($d.Name -like "Model?*") { $d.Choices = $same } }
+$KindOpts = @("ModelWorld", "ModelWeapons", "ModelCharacters", "ModelItems", "ModelPics")
+$FinishOpts = @("Model") + $KindOpts + @("Scale", "Sharpen", "Grain", "Text", "NoRestore")
 
 function Get-CurrentValues {
 	$v = @{}
@@ -198,42 +276,78 @@ function Get-AiDir([string]$model) {
 	if ($model -eq "realesrgan-x4plus") { return "out" } else { return "out-$model" }
 }
 
-# runs the AI (or smooth scaling) on every image of <work>\in without a result in <work>\<aidir>
-function Invoke-Upscale([string]$work, [string]$model) {
-	$in = Join-Path $work "in"; $up = Join-Path $work (Get-AiDir $model); $todo = Join-Path $work "todo"
-	New-Item -ItemType Directory -Force -Path $up | Out-Null
-	if (Test-Path $todo) { Remove-Item -Recurse -Force $todo }
-	New-Item -ItemType Directory -Force -Path $todo | Out-Null
-	$pending = 0
-	foreach ($f in Get-ChildItem $in -Filter *.png) {
-		$done = Join-Path $up $f.Name
-		if (-not ((Test-Path $done) -and (Get-Item $done).Length -gt 0)) {
-			Copy-Item $f.FullName (Join-Path $todo $f.Name)
-			$pending++
-		}
+# the model for one kind of art
+function Get-KindModel([hashtable]$c, [string]$kind) {
+	$m = [string]$c["Model$kind"]
+	if (-not $m -or $m -eq "same") { return [string]$c.Model }
+	return $m
+}
+
+# "textures~e1u1~floor1_1.png" -> the kind of art it is
+function Get-Kind([string]$file) {
+	$n = [IO.Path]::GetFileNameWithoutExtension($file) -replace '~', '/'
+	foreach ($k in $Kinds) { foreach ($g in $k.Globs) { if ($n -like $g) { return $k.Name } } }
+	return "World"
+}
+
+# runs each model on the images of <work>\in of its kinds that have no result yet
+function Invoke-Upscale([string]$work, [hashtable]$c) {
+	$in = Join-Path $work "in"
+	$files = @(Get-ChildItem $in -Filter *.png)
+	$byModel = @{}
+	foreach ($f in $files) {
+		$m = Get-KindModel $c (Get-Kind $f.Name)
+		if (-not $byModel.ContainsKey($m)) { $byModel[$m] = @() }
+		$byModel[$m] += $f
 	}
-	if ($pending -gt 0) {
-		if ($model -eq "lanczos") {
-			Write-Host "Smoothly scaling $pending images (no AI)"
-			Invoke-Native { & $Prep smooth $todo $up }
-			if ($LASTEXITCODE -ne 0) { throw "q2texprep smooth failed" }
-		} else {
-			Write-Host "Upscaling $pending images with $model"
-			$re = Get-RealEsrgan
-			$gpuArgs = @()
-			if ($Gpu -ne "auto") { $gpuArgs += @("-g", $Gpu) }
-			if ($Tile -gt 0) { $gpuArgs += @("-t", $Tile) }
-			# model paths are resolved from the current directory unless given with -m
-			Invoke-Native { & $re -i $todo -o $up -n $model -s 4 -f png -m (Join-Path (Split-Path $re) "models") @gpuArgs }
-			if ($LASTEXITCODE -ne 0) { throw "realesrgan failed" }
+	foreach ($model in $byModel.Keys) {
+		$up = Join-Path $work (Get-AiDir $model); $todo = Join-Path $work "todo"
+		New-Item -ItemType Directory -Force -Path $up | Out-Null
+		if (Test-Path $todo) { Remove-Item -Recurse -Force $todo }
+		New-Item -ItemType Directory -Force -Path $todo | Out-Null
+		$pending = 0
+		foreach ($f in $byModel[$model]) {
+			$done = Join-Path $up $f.Name
+			if (-not ((Test-Path $done) -and (Get-Item $done).Length -gt 0)) {
+				Copy-Item $f.FullName (Join-Path $todo $f.Name)
+				$pending++
+			}
 		}
+		if ($pending -gt 0) {
+			if ($model -eq "lanczos") {
+				Write-Host "Smoothly scaling $pending images (no AI)"
+				Invoke-Native { & $Prep smooth $todo $up }
+				if ($LASTEXITCODE -ne 0) { throw "q2texprep smooth failed" }
+			} elseif ($OnnxModels.ContainsKey($model)) {
+				Write-Host "Upscaling $pending images with $model"
+				$py = Get-OnnxPython
+				$onnx = Get-OnnxModel $model
+				$tileArgs = @()
+				if ($Tile -gt 0) { $tileArgs = @("--tile", $Tile) }
+				Invoke-Native { & $py (Join-Path $PSScriptRoot "onnx-upscale.py") $onnx $todo $up @tileArgs }
+				if ($LASTEXITCODE -ne 0) { throw "onnx-upscale.py failed with $model (try -Tile 128 if the GPU ran out of memory)" }
+			} else {
+				Write-Host "Upscaling $pending images with $model"
+				$re = Get-RealEsrgan
+				$gpuArgs = @()
+				if ($Gpu -ne "auto") { $gpuArgs += @("-g", $Gpu) }
+				if ($Tile -gt 0) { $gpuArgs += @("-t", $Tile) }
+				# model paths are resolved from the current directory unless given with -m
+				Invoke-Native { & $re -i $todo -o $up -n $model -s 4 -f png -m (Join-Path (Split-Path $re) "models") @gpuArgs }
+				if ($LASTEXITCODE -ne 0) { throw "realesrgan failed" }
+			}
+		}
+		Remove-Item -Recurse -Force $todo
 	}
-	Remove-Item -Recurse -Force $todo
 }
 
 function Get-FinishArgs([hashtable]$c) {
 	$inv = [Globalization.CultureInfo]::InvariantCulture
 	$a = @("--ai-dir", (Get-AiDir $c.Model), "--scale", [string]$c.Scale, "--text", $c.Text)
+	foreach ($k in $Kinds) {
+		$m = Get-KindModel $c $k.Name
+		foreach ($g in $k.Globs) { $a += @("--ai-dir-for", $g, (Get-AiDir $m)) }
+	}
 	if ([double]$c.Grain -le 0) { $a += "--no-grain" } else { $a += @("--grain", ([double]$c.Grain).ToString($inv)) }
 	if ([double]$c.Sharpen -gt 0) { $a += @("--sharpen", ([double]$c.Sharpen).ToString($inv)) }
 	if ($c.NoRestore) { $a += "--no-restore" }
@@ -290,7 +404,7 @@ function Invoke-Preview([object[]]$sets) {
 		$id = (Get-Key $c) -replace '[^A-Za-z0-9.=-]+', '_'
 		$sd = Join-Path $pdir "sets\$id"
 		Write-Host "Preview: $(Format-UpscaleSummary ($Defs | Where-Object { $FinishOpts -contains $_.Name }) $c)"
-		Invoke-Upscale $pw $c.Model
+		Invoke-Upscale $pw $c
 		if (-not (Test-Path $sd)) {
 			$fa = Get-FinishArgs $c
 			Invoke-Native { & $Prep finish $pw $sd @fa }
@@ -338,7 +452,7 @@ function Invoke-Full([hashtable]$c) {
 	if ($LASTEXITCODE -ne 0) { throw "q2texprep export failed" }
 
 	# 2. upscale what is not done yet (resume)
-	Invoke-Upscale $WorkDir $c.Model
+	Invoke-Upscale $WorkDir $c
 
 	# 3. crop, put back transparency, finish, write <Mod>\upscaled\...
 	$fa = Get-FinishArgs $c
@@ -417,12 +531,14 @@ if ($Gui) {
 		Set-CurrentValues $r.Options
 		$Sweep = $r.Sweep
 		Test-Choice "Model" $Model; Test-Choice "Text" $Text; Test-Choice "Scale" ([string]$Scale)
+		foreach ($k in $KindOpts) { Test-Choice $k (Get-Variable -Name $k -ValueOnly) }
 		if ($r.Action -eq "preview") { Invoke-Preview $r.Sets; continue }
 		Invoke-Full (Get-CurrentValues)
 		break
 	}
 } else {
 	Test-Choice "Model" $Model; Test-Choice "Text" $Text; Test-Choice "Scale" ([string]$Scale)
+		foreach ($k in $KindOpts) { Test-Choice $k (Get-Variable -Name $k -ValueOnly) }
 	if ($Preview) {
 		if ($Sweep -and -not ($Defs | Where-Object { $_.Name -eq $Sweep })) { throw "-Sweep must name an option, e.g. Model, Sharpen, Grain" }
 		Invoke-Preview @(Expand-UpscaleSweep $Defs (Get-CurrentValues) $(if ($Sweep) { $Sweep } else { $null }))
