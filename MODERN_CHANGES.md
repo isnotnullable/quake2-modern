@@ -1855,7 +1855,8 @@ they were re-authored in UTC with the same content.)
   Pixel-identical renderers, step 4: wall light sampled at texel centres
   as OpenGL's lightmap is; demo1 world only 0.64 -> 0.55 of 255.
   - `d511168` isnotnullable (Opus 5.5): ref_soft: wall light sampled at texel centres, as OpenGL's lightmap
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #78
+  - `1f1aafa` isnotnullable (Opus 5.5): Changelog: PR #78
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #78 ready to merge
 
 - **`362c274`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
   Pixel-identical renderers, step 3: true colour rounds to nearest in
