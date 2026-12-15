@@ -1820,11 +1820,16 @@ static void CL_FrameAsync (int msec)
 	if (packettime < 1000/cl_maxfps->value)
 		packetframe = false;
 
-	// pictures: vid_maxfps
+	// pictures: vid_maxfps.  With fixedtime (scripted test scenes) every
+	// frame is drawn: game time no longer follows the clock, so a real-time
+	// pace would draw only now and then, and a screenshot would read a
+	// picture taken many game frames earlier
 	now = Sys_Microseconds ();
 	maxfps = vid_maxfps->value;
 	if (maxfps < 0)
 		maxfps = VID_GetRefreshRate ();
+	if (Cvar_VariableValue ("fixedtime"))
+		maxfps = 0;
 	drawframe = true;
 	if (maxfps > 0)
 	{
