@@ -905,9 +905,12 @@ and everything with `r_upscaled 0` draw exactly as before. The surface cache
 is sized at 80 bytes per screen pixel instead of 40 while it is on, and turning
 it on or off rebuilds the cache, with no renderer restart. An animated texture
 keeps its 2x block between frames; a frame without an upscaled copy fills it
-from its 8-bit texels. Cost, `timedemo demo1` at 2560x1440 on a 4-thread
-cloud machine (Xvfb, stand-in textures): 51.7 fps off (51.5 on `main`, and
-the picture is identical), 42 fps on.
+from its 8-bit texels. The map's walls and skins are loaded and scaled
+when the map loads (about 1.2 s more on base1), not on first sight, which
+had tripled the 99th-percentile frame time. Cost, `timedemo demo1` at
+2560x1440: on a 4-thread cloud machine (Xvfb, stand-in textures) 52 fps off
+(51.5 on `main`, and the picture is identical) and 46 on; on the owner's
+2990WX, before loading moved to map load, 75 fps off and 58 on.
 
 ## Sound
 

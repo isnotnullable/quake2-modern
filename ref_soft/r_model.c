@@ -1217,6 +1217,7 @@ void R_EndRegistration (void)
 	}
 
 	R_FreeUnusedImages ();
+	R_TC_PreloadUpscaled ();
 }
 
 

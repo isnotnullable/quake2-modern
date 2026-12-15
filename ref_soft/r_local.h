@@ -572,6 +572,7 @@ extern int		tc_fac[1024];
 extern byte		tc_fullbright[256+4];
 unsigned *R_TC_SkinPixels (struct image_s *image);
 unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
+void R_TC_PreloadUpscaled (void);	// end of registration: load them all now
 extern unsigned	*r_aliasskinup;		// r_aliasskin32's upscaled copy, or NULL
 extern cvar_t	*r_upscaled;
 #define TC_UP_MAXBYTES	(1 << 20)	// biggest upscaled surface cache plane

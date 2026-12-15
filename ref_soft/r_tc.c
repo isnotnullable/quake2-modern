@@ -343,6 +343,33 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 
 /*
 =================
+R_TC_PreloadUpscaled
+
+At the end of map loading: load the upscaled copies of the map's walls and
+the registered skins now, so the first look at each doesn't hitch (the PC
+benchmark's p99 frame time tripled when they loaded during play).
+=================
+*/
+void R_TC_PreloadUpscaled (void)
+{
+	extern image_t	r_images[];
+	extern int		numr_images;
+	extern int		registration_sequence;
+	image_t			*image;
+	int				i, n = 0;
+
+	if (!r_upscaled->value || sw_texfilter->value != 1)
+		return;
+	for (i=0, image=r_images ; i<numr_images ; i++, image++)
+		if (image->registration_sequence == registration_sequence
+			&& (image->type == it_wall || image->type == it_skin)
+			&& R_TC_UpscaledPixels (image))
+			n++;
+	ri.Con_Printf (PRINT_DEVELOPER, "%i upscaled textures loaded\n", n);
+}
+
+/*
+=================
 R_TC_FillSurfaceUp
 
 R_TC_FillSurface for a 2x plane (cache->tcshift 1, mip 0 only): colour
