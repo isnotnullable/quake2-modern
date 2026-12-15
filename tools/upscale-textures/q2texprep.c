@@ -18,7 +18,7 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
       Scales the filled canvas to 16:9 at the conback's height and puts the
       full-resolution conback back in the middle, blended at the seams.
 
-  q2texprep finish <workdir> <outdir> [--no-grain]
+  q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]
       Takes the 4x upscaled <workdir>/out/<name>.png, crops the padding,
       puts back the original transparency and writes
       <outdir>/<original path>.png, e.g. upscaled/textures/e1u1/floor1_1.png.
@@ -1137,7 +1137,8 @@ where the original had grain and the result lost it:
 
 * amplitude: the original's local grain (luma minus its 3x3 median; the
   median of its size over 5x5, so drawn lines and edges don't count) times
-  GRAIN_STRENGTH, less what the result still has at that
+  the grain strength (1.6 by default: the median reads lower than an RMS,
+  and the owner asked for more grit than 0.8 gave), less what the result still has at that
   spot, so already-detailed areas get nothing and flat paint stays flat;
 * texture: noise at the upscaled resolution, softened by a [1 2 1] blur to
   a fine, 2-3 pixel grit, the same every run (seeded from the name) and
@@ -1146,7 +1147,9 @@ where the original had grain and the result lost it:
   grit, not grey.
 */
 
-#define GRAIN_STRENGTH	0.8
+#define GRAIN_STRENGTH	1.6		// default; finish --grain <n> sets it (0 = none)
+
+static double	grain_strength = GRAIN_STRENGTH;
 
 static unsigned GrainHash (const char *name)
 {
@@ -1241,7 +1244,7 @@ static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, c
 					e += v * v;
 				}
 			e = sqrtf (e / (SCALE*SCALE));
-			t = used && !used[y*w + x] ? 0 : (float)(amp[y*w + x] * GRAIN_STRENGTH);
+			t = used && !used[y*w + x] ? 0 : (float)(amp[y*w + x] * grain_strength);
 			tmp[y*w + x] = t > e ? sqrtf (t*t - e*e) : 0;
 		}
 	memcpy (amp, tmp, w * h * sizeof(float));
@@ -1648,15 +1651,24 @@ int main (int argc, char **argv)
 {
 	if (argc >= 5 && !strcmp (argv[1], "export"))
 		return Export (argv[2], argv[3], argv[4], argc >= 6 && !strcmp (argv[5], "--pics"));
-	if ((argc == 4 || argc == 5) && !strcmp (argv[1], "finish"))
-		return Finish (argv[2], argv[3], !(argc == 5 && !strcmp (argv[4], "--no-grain")));
+	if (argc >= 4 && !strcmp (argv[1], "finish"))
+	{
+		int		i;
+
+		for (i = 4 ; i < argc ; i++)
+			if (!strcmp (argv[i], "--no-grain"))
+				grain_strength = 0;
+			else if (!strcmp (argv[i], "--grain") && i + 1 < argc)
+				grain_strength = atof (argv[++i]);
+		return Finish (argv[2], argv[3], grain_strength > 0);
+	}
 	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
 		return WidePrep (argv[2], argv[3], argv[4]);
 	if (argc == 5 && !strcmp (argv[1], "wide-finish"))
 		return WideFinish (argv[2], argv[3], argv[4]);
 	fprintf (stderr,
 		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
-		"       q2texprep finish <workdir> <outdir> [--no-grain]\n"
+		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]\n"
 		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
 		"       q2texprep wide-finish <filled.png> <conback.png> <out.png>\n");
 	return 1;

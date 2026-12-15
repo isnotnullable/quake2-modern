@@ -950,7 +950,8 @@ they were re-authored in UTC with the same content.)
   aren't darkened by the black gutter.
   - `af1c129` isnotnullable (Opus 5.5): AI textures: synthesised fine grain; skins padded along their UV islands
   - `67a1d16` isnotnullable (Opus 5.5): Changelog: PR #37
-  - `pending` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
+  - `b34ac21` isnotnullable (Opus 5.5): Grain: none on drawn lines or outside UV islands; pad skins with transparent gutters
+  - `pending` isnotnullable (Opus 5.5): Grain: twice as strong by default, and adjustable
 - **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
   renderers, from the owner's PC.
