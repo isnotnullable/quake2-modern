@@ -22,19 +22,26 @@ there. Nothing about how the game plays is changed.
 * **Optional extras, off by default.** Water reflections in every renderer,
   AI-upscaled textures and menu art, and HD or AI-upscaled cinematics, all
   made on your own PC from your own game files.
+* **Pure Q2 or Modern, one switch.** Settings menus for every option, and a
+  preset that turns every modern extra off (Pure Q2) or on (Modern).
+* **Modern extras, off in Pure Q2.** A separate Modern game (id's game code
+  stays untouched) with an objective compass, per-player railgun colours,
+  subtitles made on your own PC, and a mod installer that checks every
+  download.
 * **Fixes.** id's final 3.21 fixes, the long-missing sound effects, a sound
   device choice, WASD and mouselook defaults.
 * **Old mods in a 64-bit engine.** An experimental 64-bit Windows build still
   runs 32-bit `gamex86.dll` mods, through the
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
+* **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
+  to Join, off by default; not yet checked against the real Discord app.
 * **Windows, macOS and Linux** on SDL3, built with CMake.
 * **Tools** to benchmark every renderer, script test scenes and make the
   AI-upscaled art.
 
-On the way, in open pull requests: settings menus with a one-switch
-**Pure Q2 / Modern** preset, Discord Rich Presence and invites, hosting
-without port forwarding, and automated renderer tests. After that come a mod
-installer, a server browser and controller support. See
+On the way, in open pull requests: hosting without port forwarding, and automated renderer tests. After that
+come the mod installer's download links, a server browser and controller
+support. See
 [Status](MODERN_CHANGES.md#status) and [Plan](MODERN_CHANGES.md#plan).
 
 ## Getting it and playing
@@ -45,9 +52,11 @@ installer, a server browser and controller support. See
    or [build it yourself](docs/DETAILS.md#building).
 2. **Add your game data.** This repository holds source code only. Copy the
    build next to the `baseq2` folder of a copy of Quake 2 that you own (the
-   game library goes into `baseq2/`).
+   game library goes into `baseq2/`, and the build's `modern/` and `ctf/`
+   folders next to it).
 3. **Play.** Start `quake2.exe` (`quake2` on macOS and Linux). Pick the
-   renderer and the optional extras in the Video and Options menus.
+   renderer in the Video menu, and Pure Q2 or Modern and the optional extras
+   in Options.
 
 ## Documentation
 

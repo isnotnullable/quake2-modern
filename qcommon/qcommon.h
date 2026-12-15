@@ -28,6 +28,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 char *Com_VersionString (void);	// "3.21 modern r<count> <hash>"
 
 #define	BASEDIRNAME	"baseq2"
+// the Modern game code, a game directory next to baseq2 (see client/cl_preset.c)
+#define	MODERN_GAMEDIR	"modern"
 
 #if defined _WIN32
 #define BUILDSTRING "Win32 SDL"
@@ -205,7 +207,11 @@ enum svc_ops_e
 	svc_playerinfo,				// variable
 	svc_packetentities,			// [...]
 	svc_deltapacketentities,	// [...]
-	svc_frame
+	svc_frame,
+
+	// engine extensions, sent only to clients that announce them in their
+	// userinfo (see sv_main.c); id's clients never receive these
+	svc_railcolor			// [byte] player number [byte] colour (cl_railcolor)
 };
 
 //==============================================
@@ -678,6 +684,7 @@ void	FS_InitFilesystem (void);
 void	FS_SetGamedir (char *dir);
 char	*FS_Gamedir (void);
 char	*FS_NextPath (char *prevpath);
+void	FS_ListMaps (void (*callback) (const char *name));
 void	FS_ExecAutoexec (void);
 
 int		FS_FOpenFile (char *filename, FILE **file);
@@ -778,6 +785,13 @@ void	Sys_AppActivate (void);
 
 void	Sys_UnloadGame (void);
 void	*Sys_GetGameAPI (void *parms);
+const char *Sys_GameLibraryName (void);	// gamex86.dll, game.so, ...
+
+// sdl/http_sdl.c: downloads and worker threads, for the mod installer
+qboolean Sys_HttpDownload (const char *url, const char *path, volatile int *received,
+	volatile int *cancel, char *err, int errsize);
+void	*Sys_StartThread (int (*fn) (void *), void *arg);
+int		Sys_WaitThread (void *thread);
 // loads the game dll and calls the api init function
 
 char	*Sys_ConsoleInput (void);

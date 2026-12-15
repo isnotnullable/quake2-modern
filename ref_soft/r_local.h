@@ -573,6 +573,8 @@ extern unsigned	tc_tag;
 extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
 extern byte		tc_fullbright[256+4];
+extern unsigned	tc_wallpal[256];		// wall texels for the surface cache fill, as d_8to24table (sw_lightcurve 1: OpenGL's intensity 2)
+extern byte		tc_wallfb[256+4];		// wall texels left unlit (sw_lightcurve 0: the colormap's fullbrights; 1: none, as OpenGL)
 unsigned *R_TC_SkinPixels (struct image_s *image);
 unsigned *R_TC_UpscaledPixels (struct image_s *image);	// 2x mip 0, or NULL
 void R_TC_PreloadUpscaled (void);	// end of registration: load them all now
@@ -705,6 +707,8 @@ qboolean R_ComposeFrame32 (unsigned *dst, int dstpitch, const unsigned *pal32);
 extern struct surfcache_s *sc_base;
 void R_InitCaches (void);
 extern cvar_t *sw_texfilter;
+extern cvar_t *sw_lightcurve;
+extern cvar_t *gl_modulate_sw;
 
 /* r_simd.c: SIMD versions of the hottest loops, the same pixels as the C */
 typedef void (*tc_bilerp_fn_t) (const byte *pbase, const unsigned *pbase32, int cw, int maxx, int maxy,
