@@ -20,13 +20,16 @@
 #if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
 #define SIMD_X86 1
 #include <emmintrin.h>
+#include <smmintrin.h>
 #include <immintrin.h>
 #ifdef _MSC_VER
 #include <intrin.h>
 #define TARGET_AVX2
+#define TARGET_SSE41
 #else
 #include <cpuid.h>
 #define TARGET_AVX2 __attribute__((target("avx2")))
+#define TARGET_SSE41 __attribute__((target("sse4.1")))
 #endif
 #endif
 
@@ -516,7 +519,209 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 	}
 }
 
+/*
+=================
+TC_FillRow_SSE41 / TC_AliasRun_SSE41
+
+TC_FillRow_AVX2 and TC_AliasRun_AVX2 four pixels a step, for CPUs without
+AVX2 or with slow gathers (Zen 1, Zen+, Bulldozer): the table reads are
+plain loads, the arithmetic the same.  SSE4.1 for the 32-bit multiplies,
+blends and min/max; every x86 CPU since 2008 has it.
+=================
+*/
+TARGET_SSE41
+static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx, int w, int bshift,
+	const int *rowr, const int *rowg, const int *rowb)
+{
+	const __m128i	ff = _mm_set1_epi32 (0xFF);
+	const __m128i	v255 = _mm_set1_epi32 (255);
+	const __m128i	fmask = _mm_set1_epi32 ((1 << bshift) - 1);
+	const __m128i	lane = _mm_setr_epi32 (0, 1, 2, 3);
+	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	int				x = 0;
+
+	for ( ; x + 4 <= w ; x += 4)
+	{
+		int			t0, t1, t2, t3, l0, l1, l2, l3;
+		__m128i		fx, p, r, g, b, a0, a1, fb;
+
+		t0 = srow[sx];	if (++sx >= smax) sx = 0;
+		t1 = srow[sx];	if (++sx >= smax) sx = 0;
+		t2 = srow[sx];	if (++sx >= smax) sx = 0;
+		t3 = srow[sx];	if (++sx >= smax) sx = 0;
+		l0 = x >> bshift;	l1 = (x+1) >> bshift;	l2 = (x+2) >> bshift;	l3 = (x+3) >> bshift;
+		fx = _mm_and_si128 (_mm_add_epi32 (_mm_set1_epi32 (x), lane), fmask);
+		p = _mm_setr_epi32 ((int)d_8to24table[t0], (int)d_8to24table[t1], (int)d_8to24table[t2], (int)d_8to24table[t3]);
+		fb = _mm_cmpgt_epi32 (_mm_setr_epi32 (tc_fullbright[t0], tc_fullbright[t1], tc_fullbright[t2], tc_fullbright[t3]), _mm_setzero_si128 ());
+		r = _mm_and_si128 (p, ff);
+		g = _mm_and_si128 (_mm_srli_epi32 (p, 8), ff);
+		b = _mm_and_si128 (_mm_srli_epi32 (p, 16), ff);
+
+		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		a0 = _mm_setr_epi32 (rowr[l0], rowr[l1], rowr[l2], rowr[l3]);
+		a1 = _mm_setr_epi32 (rowr[l0+1], rowr[l1+1], rowr[l2+1], rowr[l3+1]);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		r = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (r, a0), 8), v255), r, fb);
+
+		a0 = _mm_setr_epi32 (rowg[l0], rowg[l1], rowg[l2], rowg[l3]);
+		a1 = _mm_setr_epi32 (rowg[l0+1], rowg[l1+1], rowg[l2+1], rowg[l3+1]);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		g = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (g, a0), 8), v255), g, fb);
+
+		a0 = _mm_setr_epi32 (rowb[l0], rowb[l1], rowb[l2], rowb[l3]);
+		a1 = _mm_setr_epi32 (rowb[l0+1], rowb[l1+1], rowb[l2+1], rowb[l3+1]);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		b = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (b, a0), 8), v255), b, fb);
+
+		_mm_storeu_si128 ((__m128i *)(dest + x), _mm_or_si128 (_mm_or_si128 (
+			_mm_slli_epi32 (r, 16), _mm_slli_epi32 (g, 8)), b));
+	}
+	for ( ; x<w ; x++)
+	{
+		int			lx = x >> bshift, fx = x & ((1 << bshift) - 1);
+		int			tex = srow[sx];
+		unsigned	p = d_8to24table[tex];
+		int			r = p & 0xFF, g = (p >> 8) & 0xFF, b = (p >> 16) & 0xFF;
+
+		if (!tc_fullbright[tex])
+		{
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
+			r = (r * lr) >> 8;	if (r > 255) r = 255;
+			g = (g * lg) >> 8;	if (g > 255) g = 255;
+			b = (b * lb) >> 8;	if (b > 255) b = 255;
+		}
+		dest[x] = (r << 16) | (g << 8) | b;
+		if (++sx >= smax)
+			sx = 0;
+	}
+}
+
+TARGET_SSE41
+static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, short *pz,
+	const byte *ptex, int sfrac, int tfrac, int light, int zi)
+{
+	const __m128i	lane = _mm_setr_epi32 (0, 1, 2, 3);
+	const __m128i	zero = _mm_setzero_si128 ();
+	const __m128i	w256 = _mm_set1_epi16 (256);
+	const __m128i	ff = _mm_set1_epi32 (0xFF);
+	const __m128i	ffff = _mm_set1_epi32 (0xFFFF);
+	const __m128i	v255 = _mm_set1_epi32 (255);
+	const __m128i	vlast = _mm_set1_epi32 (a->skinlast);
+	const __m128i	vsw = _mm_set1_epi32 (a->skinwidth);
+	const __m128i	one = _mm_set1_epi32 (1);
+	const __m128i	vtag = _mm_set1_epi32 ((int)(tc_tag << 24));
+	const __m128i	t0 = _mm_set1_epi32 (a->tint[0]), t1 = _mm_set1_epi32 (a->tint[1]), t2 = _mm_set1_epi32 (a->tint[2]);
+	const int		base = (int)(ptex - a->skin8);
+	const unsigned	*skin32 = a->skin32;
+	int				i;
+
+	for (i=0 ; i<count ; i+=4)
+	{
+		int			m = count - i < 4 ? count - i : 4, k, mm = 0;
+		__m128i		vk = _mm_add_epi32 (_mm_set1_epi32 (i), lane);
+		__m128i		sacc, tacc, off, vl, i0, i1, i2, i3, fx, fy, fb, fac;
+		int			o[4], ln[4], j0[4], j1[4], j2[4], j3[4], fbv[4], fv[4];
+		unsigned	c[4][4];
+		int			cc[4];
+		byte		*d = pdest + i;
+		short		*z = pz + i;
+		int			ofs = (int)(d - a->viewbuffer);
+
+		// the z test, one pixel at a time (as C)
+		for (k=0 ; k<m ; k++)
+			if (((zi + (i + k) * a->zistepx) >> 16) >= z[k])
+				mm |= 1 << k;
+		if (!mm)
+			continue;
+
+		sacc = _mm_add_epi32 (_mm_set1_epi32 (sfrac), _mm_mullo_epi32 (vk, _mm_set1_epi32 (a->sstepxfrac)));
+		tacc = _mm_add_epi32 (_mm_set1_epi32 (tfrac), _mm_mullo_epi32 (vk, _mm_set1_epi32 (a->tstepxfrac)));
+		off = _mm_add_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (vk, _mm_set1_epi32 (a->ststepxwhole)),
+			_mm_srli_epi32 (sacc, 16)), _mm_mullo_epi32 (_mm_srli_epi32 (tacc, 16), vsw));
+		vl = _mm_add_epi32 (_mm_set1_epi32 (light), _mm_mullo_epi32 (vk, _mm_set1_epi32 (a->lstepx)));
+		fac = _mm_and_si128 (_mm_srai_epi32 (vl, 4), _mm_set1_epi32 (1023));
+		_mm_storeu_si128 ((__m128i *)o, off);
+		_mm_storeu_si128 ((__m128i *)ln, vl);
+		_mm_storeu_si128 ((__m128i *)fv, fac);
+
+		// the skin texels, clamped to the skin as the C code does
+		i0 = _mm_add_epi32 (_mm_set1_epi32 (base), off);
+		i0 = _mm_max_epi32 (_mm_min_epi32 (i0, vlast), zero);
+		i1 = _mm_min_epi32 (_mm_add_epi32 (i0, one), vlast);
+		i2 = _mm_min_epi32 (_mm_add_epi32 (i0, vsw), vlast);
+		i3 = _mm_min_epi32 (_mm_add_epi32 (i2, one), vlast);
+		_mm_storeu_si128 ((__m128i *)j0, i0);	_mm_storeu_si128 ((__m128i *)j1, i1);
+		_mm_storeu_si128 ((__m128i *)j2, i2);	_mm_storeu_si128 ((__m128i *)j3, i3);
+
+		for (k=0 ; k<4 ; k++)
+		{
+			if (k < m && (mm & (1 << k)))
+			{
+				int tex8 = ptex[o[k]];
+				cc[k] = a->colormap[tex8 + (ln[k] & 0xFF00)];
+				d[k] = (byte)cc[k];
+				z[k] = (short)((zi + (i + k) * a->zistepx) >> 16);
+				fbv[k] = tc_fullbright[tex8];
+				c[0][k] = skin32[j0[k]];	c[1][k] = skin32[j1[k]];
+				c[2][k] = skin32[j2[k]];	c[3][k] = skin32[j3[k]];
+				fv[k] = tc_fac[fv[k]];
+			}
+			else
+			{
+				cc[k] = fbv[k] = fv[k] = 0;
+				c[0][k] = c[1][k] = c[2][k] = c[3][k] = 0;
+			}
+		}
+
+		fx = _mm_and_si128 (_mm_srli_epi32 (_mm_and_si128 (sacc, ffff), 8), ff);
+		fy = _mm_and_si128 (_mm_srli_epi32 (_mm_and_si128 (tacc, ffff), 8), ff);
+		{
+			__m128i	c00 = _mm_loadu_si128 ((const __m128i *)c[0]);
+			__m128i	c01 = _mm_loadu_si128 ((const __m128i *)c[1]);
+			__m128i	c10 = _mm_loadu_si128 ((const __m128i *)c[2]);
+			__m128i	c11 = _mm_loadu_si128 ((const __m128i *)c[3]);
+			__m128i	fx16 = _mm_packs_epi32 (fx, fx), fy16 = _mm_packs_epi32 (fy, fy);
+			__m128i	fxa = _mm_unpacklo_epi16 (fx16, fx16), fya = _mm_unpacklo_epi16 (fy16, fy16);
+			__m128i	fxl = _mm_unpacklo_epi32 (fxa, fxa), fxh = _mm_unpackhi_epi32 (fxa, fxa);
+			__m128i	fyl = _mm_unpacklo_epi32 (fya, fya), fyh = _mm_unpackhi_epi32 (fya, fya);
+			__m128i	ifxl = _mm_sub_epi16 (w256, fxl), ifxh = _mm_sub_epi16 (w256, fxh);
+			__m128i	ifyl = _mm_sub_epi16 (w256, fyl), ifyh = _mm_sub_epi16 (w256, fyh);
+			__m128i	lo, hi, top, bot, cv, r, g, b;
+			unsigned	out[4];
+
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), 8);
+			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), 8);
+			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), 8);
+			cv = _mm_packus_epi16 (lo, hi);
+			r = _mm_and_si128 (_mm_srli_epi32 (cv, 16), ff);
+			g = _mm_and_si128 (_mm_srli_epi32 (cv, 8), ff);
+			b = _mm_and_si128 (cv, ff);
+
+			fb = _mm_cmpgt_epi32 (_mm_loadu_si128 ((const __m128i *)fbv), zero);
+			fac = _mm_loadu_si128 ((const __m128i *)fv);
+			r = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (r, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t0), 8)), 8), v255), r, fb);
+			g = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (g, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t1), 8)), 8), v255), g, fb);
+			b = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (b, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t2), 8)), 8), v255), b, fb);
+			cv = _mm_or_si128 (_mm_or_si128 (_mm_slli_epi32 (r, 16), _mm_slli_epi32 (g, 8)), _mm_or_si128 (b, vtag));
+			_mm_storeu_si128 ((__m128i *)out, cv);
+			for (k=0 ; k<m ; k++)
+				if (mm & (1 << k))
+				{
+					tc_buffer[ofs + k] = out[k];
+					tc_index8[ofs + k] = (byte)cc[k];
+				}
+		}
+	}
+}
+
 /* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
+static int	r_simd_sse41;			// the CPU has SSE4.1 (for the four-pixel fill and model skins)
+
 static int R_SimdDetect (void)
 {
 	unsigned	a, b, c, d;
@@ -524,6 +729,8 @@ static int R_SimdDetect (void)
 
 #ifdef _MSC_VER
 	int			r[4];
+	__cpuid (r, 1);
+	r_simd_sse41 = (r[2] >> 19) & 1;
 	__cpuid (r, 0);
 	if (r[0] >= 7)
 	{
@@ -540,6 +747,8 @@ static int R_SimdDetect (void)
 		}
 	}
 #else
+	if (__get_cpuid (1, &a, &b, &c, &d))
+		r_simd_sse41 = (c >> 19) & 1;
 	if (__get_cpuid_max (0, NULL) >= 7 && __get_cpuid (1, &a, &b, &c, &d)
 		&& (c & (1u << 27)) && (c & (1u << 28)))
 	{
@@ -711,7 +920,15 @@ void R_SimdInit (void)
 
 	r_simd_level = level;
 	if (level == 1)
+	{
+		// the CPU's gathers lost to SSE2 or it has no AVX2: four pixels at a time
 		tc_bilerp_run = TC_BilerpRun_SSE2;
+		if (r_simd_sse41)
+		{
+			tc_fill_row = TC_FillRow_SSE41;
+			tc_alias_run = TC_AliasRun_SSE41;
+		}
+	}
 	else if (level == 2)
 	{
 		tc_bilerp_run = TC_BilerpRun_AVX2;
