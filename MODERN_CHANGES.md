@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Benchmark fixes from the first Windows run: no quit at map start, pixel size, all CPUs, saves kept, failed runs reported ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35))
+- Benchmark fixes from the first Windows run: no quit at map start, pixel size, all CPUs, saves kept, failed runs reported ([PR #36](https://github.com/isnotnullable/quake2-modern/pull/36))
 
 ## Plan
 
@@ -938,7 +938,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #35
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #36
   Benchmark fixes from the first run on Windows: `bench_quit` no longer
   ends the run as the map starts (only an error quits); results record the
   window's pixel size and every logical CPU; demos run with `demomap`, so
