@@ -93,7 +93,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run: software in the cloud (frame hashes) and all three renderers on the owner's PC (GTX 1080 Ti) |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools done and checked in the cloud (software also against Mesa's OpenGL and Vulkan). Full run under way: software in the cloud (frame hashes, 12 of 20 demos done) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each, roughly 11 hours) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
@@ -103,8 +103,9 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
-- [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65): bridge32: 32-bit `gamex86.dll` mods in a 64-bit engine; game-logic benchmark
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite (frame-exact `capture`, `rtcompare`, 20 demos); software renderer: models at the right screen edge no longer race between threads
+- [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding: open the port on the router (UPnP / NAT-PMP)
+- Older and still open: [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (render tests: deterministic demo screenshots and stress-test demos), [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48) (Discord integration), [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) (settings menus, Pure Q2 / Modern preset)
 
 ## Plan
 
@@ -1213,7 +1214,7 @@ All are saved to `config.cfg` unless noted.
 | `capture_send` | "" | `capture`: host:port of `rtcompare`, which compares the renderers frame by frame |
 | `capture_cmd` | "" | `capture`: a command (an encoder such as ffmpeg) to pipe the raw RGB frames into |
 | `capture_frames` | 0 | `capture`: stop after this many frames (0 = the whole demo) |
-| `capture_quit` | 0 | 1 = quit when the capture ends |
+| `capture_quit` | 0 | 1 = quit when the capture ends, also when an error ends it (a missing demo or map) |
 | `capture_seed` | 1 | `capture`: seed of the client effects' random numbers |
 | `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
@@ -1361,7 +1362,8 @@ they were re-authored in UTC with the same content.)
   - `d245044` isnotnullable (Opus 5.5): Renderer test suite: frame-exact capture and frame-by-frame comparison
   - `931e39d` isnotnullable (Opus 5.5): Docs: PR #66 number, open pull requests
   - `349614b` isnotnullable (Opus 5.5): Vulkan readback for capture: one host-cached buffer, read in one copy; run-suite.ps1 under PowerShell 5.1
-  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #65 and #67) into claude/project-thread-nc7d8s
+  - `b4bccfa` isnotnullable (Opus 5.5): Merge main (PRs #65 and #67) into claude/project-thread-nc7d8s
+  - `pending` isnotnullable (Opus 5.5): capture: an error (missing demo or map) ends the capture and quits with capture_quit; docs
 
 - **`ebdfa8b`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #65
   32-bit `gamex86.dll` mods in a 64-bit engine through bridge32; `gamebench`;

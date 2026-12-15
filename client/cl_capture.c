@@ -388,6 +388,12 @@ void CL_CaptureFrame (void)
 	}
 }
 
+/* an error (such as a missing demo or map), from Com_Error */
+void CL_CaptureError (void)
+{
+	Capture_Stop ("an error ended it");
+}
+
 /* the demo ended (or anything else disconnected), from CL_Disconnect */
 void CL_CaptureDisconnect (void)
 {

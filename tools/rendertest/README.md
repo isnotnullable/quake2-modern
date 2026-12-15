@@ -84,5 +84,5 @@ from your own game files with `sp-body1.cfg` and `sp-body2.cfg`.
 | `capture_send` | "" | host:port of `rtcompare` |
 | `capture_cmd` | "" | a command to pipe the raw RGB frames into (an encoder such as ffmpeg; `%w %h %r %o` = width, height, fps, out prefix) |
 | `capture_frames` | 0 | stop after this many frames (0: the whole demo) |
-| `capture_quit` | 0 | 1 = quit when the capture ends |
+| `capture_quit` | 0 | 1 = quit when the capture ends, also when an error ends it (a missing demo or map) |
 | `capture_seed` | 1 | seed of the effects' random numbers |

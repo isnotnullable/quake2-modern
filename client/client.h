@@ -604,6 +604,7 @@ int CL_CaptureRealtime (int msec);
 void CL_CaptureViewDrawn (void);
 void CL_CaptureFrame (void);
 void CL_CaptureDisconnect (void);
+void CL_CaptureError (void);
 
 // The client's effects (particles, trails, explosions) draw their random
 // numbers from a private generator that capture seeds, so neither the
