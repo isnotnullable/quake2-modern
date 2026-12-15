@@ -1010,7 +1010,8 @@ they were re-authored in UTC with the same content.)
   (colour, the brightness step at the seam, grain) and the stripe in their
   outer rows is gone.
   - `e2f652a` isnotnullable (Opus 5.5): 16:9 console: match the painted sides to the original
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #47
+  - `547c7c6` isnotnullable (Opus 5.5): Changelog: PR #47
+  - `pending` isnotnullable (Opus 5.5): 16:9 console: gentler colour match (block stats, gain 0.67–1.5)
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
   `r_mirror.c` called three `r_main.c` functions without prototypes; they
