@@ -1,7 +1,7 @@
 # AI-upscaled textures
 
 Makes the textures for **Video > world graphics: AI upscaled** (`r_upscaled 1`) and
-**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`) from the original game
+**Video > menu and HUD art: AI upscaled** (`r_upscaled_pics 1`; software renderer: in true colour) from the original game
 files only. Both options are off by default; with them off, or for any texture that has
 no upscaled version, the game uses the original pixel-sharp textures.
 
@@ -86,5 +86,6 @@ code), and in the software renderer when its texture filter (true colour, `sw_te
 is on: there "world graphics" draws walls near the camera at twice the original
 resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`), and model skins
 (view weapons included) at the files' own 4x.
-Farther walls (smaller mips), water, translucent surfaces, sprites, skies and the menu and
-HUD art stay original in the software renderer.
+The menu, HUD and console art (`-Pics`, `r_upscaled_pics 1`) is drawn in true colour there
+too. Farther walls (smaller mips), water, translucent surfaces, sprites and skies stay
+original in the software renderer.

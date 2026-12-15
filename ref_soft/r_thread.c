@@ -375,7 +375,8 @@ static int RT_NumCPUs (void)
 }
 #endif
 
-#define MAX_RTHREADS	32
+#define MAX_RTHREADS	64		// sw_threads N
+#define AUTO_RTHREADS	32		// sw_threads 0 (every logical CPU) stops here, as before
 
 int					r_numthreads = 1;		// total, including the caller
 
@@ -590,6 +591,8 @@ void R_ThreadsFrame (void)
 #endif
 	if (sw_threads->value > 0)
 		want = (int)sw_threads->value;
+	else if (want > AUTO_RTHREADS)
+		want = AUTO_RTHREADS;
 	if (want > MAX_RTHREADS)
 		want = MAX_RTHREADS;
 	if (want < 1)

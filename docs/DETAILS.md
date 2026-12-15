@@ -1,0 +1,265 @@
+# quake2-modern in detail
+
+The specifics behind the [README](../README.md): how to build and install it,
+what each feature does and which settings control it, and the tools that come
+with it. For the design notes behind each change, benchmark results, status,
+plan and the per-commit changelog, see
+[MODERN_CHANGES.md](../MODERN_CHANGES.md), the project's living document. Each
+section below links to its full write-up there.
+
+## Contents
+
+1. [Building](#building)
+2. [Installing and game data](#installing-and-game-data)
+3. [Choosing a renderer](#choosing-a-renderer)
+4. [Display and frame rate](#display-and-frame-rate)
+5. [Software renderer](#software-renderer)
+6. [Vulkan renderer](#vulkan-renderer)
+7. [Water reflections](#water-reflections)
+8. [AI-upscaled textures](#ai-upscaled-textures)
+9. [Cinematics](#cinematics)
+10. [Sound, input and modern defaults](#sound-input-and-modern-defaults)
+11. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
+12. [Tools](#tools)
+13. [Testing and CI](#testing-and-ci)
+14. [Known limitations](#known-limitations)
+
+## Building
+
+CMake builds everything: the engine, the three renderers, the game library
+and `q2texprep` (the texture tool). It needs SDL3. The full list of build
+commands for every platform, cross-builds included, is in
+[MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building). In short:
+
+* **Windows (32-bit, Visual Studio 2019/2022):** unpack
+  `SDL3-devel-<ver>-VC.zip` from the
+  [SDL releases](https://github.com/libsdl-org/SDL/releases), then
+  `cmake -S . -B build -A Win32 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake` and
+  `cmake --build build --config Release`.
+* **macOS or Linux** with SDL3 installed (`brew install sdl3` on macOS):
+  `cmake -S . -B build && cmake --build build`.
+* **Windows from Linux** with MinGW-w64, 32-bit, or the experimental 64-bit
+  build with bridge32: use the toolchain files in `cmake/`.
+
+The output lands in `build/release/`, laid out like an install. You don't
+have to build it yourself: CI builds every push to `main`, and the zips are
+under the Artifacts of each
+[build run](https://github.com/isnotnullable/quake2-modern/actions/workflows/build.yml?query=branch%3Amain).
+
+## Installing and game data
+
+This repository holds source code only. To play you need the game data
+(`baseq2/pak0.pak` and so on) from a copy of Quake 2 that you own.
+
+* Copy the build next to the `baseq2` folder of your copy of the game. The
+  game library (`gamex86.dll`, `game.dll`, `game.so` or `game.dylib`) goes
+  into `baseq2/`. On Windows, `SDL3.dll` sits next to `quake2.exe`.
+* The first start applies the modern defaults (WASD, mouselook, borderless
+  fullscreen at desktop resolution) on top of any existing config. After that
+  they are ordinary settings.
+* HD cinematics are read from your own copy of the 2023 remaster. AI-upscaled
+  cinematics and textures are made on your own PC from your own game files
+  with the tools below. None of these are stored in this repository, and the
+  files you make should stay on your machine.
+
+## Choosing a renderer
+
+Video > driver, or `vid_ref` in the console: `soft`, `gl` or `vk`.
+
+| Renderer | Best for | Notes |
+|---|---|---|
+| Software (`soft`) | the original 1997 look, or a GL-like look on the CPU | Multithreaded across every core. `sw_texfilter 1` gives the true-colour look. |
+| OpenGL (`gl`) | most PCs | The reference look for the other two. |
+| Vulkan (`vk`) | GPUs with a Vulkan 1.1 driver | OpenGL's own scene code on Vulkan, so it looks the same. Falls back to OpenGL without a driver. |
+
+The same frame (base1) at 2560x1440 in each renderer, software with the
+true-colour look:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, true colour](compare/base1-soft.jpg)](compare/base1-soft.jpg) | [![OpenGL renderer](compare/base1-gl.jpg)](compare/base1-gl.jpg) | [![Vulkan renderer](compare/base1-vk.jpg)](compare/base1-vk.jpg) |
+
+These shots were taken before
+[PR #27](https://github.com/isnotnullable/quake2-modern/pull/27): in them the
+software renderer's glass panel on the right is missing its emblem, which it
+now shows like OpenGL and Vulkan.
+
+## Display and frame rate
+
+Full write-up: [Display](../MODERN_CHANGES.md#display) and
+[High-resolution UI](../MODERN_CHANGES.md#high-resolution-ui).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `vid_fullscreen` | 2 | 0 windowed, 1 exclusive fullscreen, 2 borderless. Alt+Enter switches between windowed and the last fullscreen style. |
+| `sw_mode` / `gl_mode` | 25 | Modes 10 to 24 are widescreen (16:9, 16:10, 21:9), 25 is the desktop size, -1 is `r_customwidth` x `r_customheight`. Modes 0 to 9 are unchanged. |
+| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive. One setting for every renderer. |
+| `vid_maxfps` | -1 | Frames drawn per second: -1 the monitor's refresh rate, 0 no limit, or a number. |
+| `cl_async` | 1 | Draws frames apart from the moves sent to the server, which still go at id's rate, so movement physics are unchanged. 0 is id's behaviour. |
+| `scr_showfps` | 0 | Frame rate counter in the top right corner. |
+| `cl_horplus` | 1 | `fov` is the horizontal FOV of a 4:3 view; wider screens see more at the sides. |
+| `scr_uiscale` | 0 | Menus, HUD and console scaled by a whole number (1080p 2x, 1440p 3x, 2160p 4x), pixel-sharp. 0 automatic, N forces a scale. |
+| `sw_keepaspect` | 1 | Software renderer: bars instead of stretching when the frame is scaled to the window. |
+
+## Software renderer
+
+Full write-up: [Software renderer](../MODERN_CHANGES.md#software-renderer),
+with its [performance numbers](../MODERN_CHANGES.md#software-renderer-performance).
+
+* **Crash fixes** in id's software renderer, and a resolution limit raised
+  from 1600x1200 to 5120x2880.
+* **True-colour look** (`sw_texfilter 1`, Options > Video > texture filter):
+  coloured lighting, bilinear textures, soft round particles, blended
+  translucency, 24-bit skies and true-colour screenshots, like OpenGL. The
+  menus, HUD and console stay pixel-sharp. 0 is the classic 8-bit look,
+  2 the older ordered-dither smoothing.
+* **Multithreading** across every logical CPU, aware of the CPU's layout
+  (core types, L3 groups, NUMA nodes), with the main thread on the fastest
+  core:
+
+  | Setting | Default | What it does |
+  |---|---|---|
+  | `sw_threads` | 0 | 0 every logical CPU (up to 32), 1 single-threaded, N threads (up to 64) |
+  | `sw_threadaffinity` | 0 | Thread placement on Windows 10+: 0 auto, 1 unpinned, 2 one L3 group, 3 one NUMA node, 4 physical cores, 5 every logical CPU |
+  | `sw_maincore` | -1 | Main thread's core: -1 the fastest, -2 not pinned, N a logical CPU |
+  | `sw_simd` | -1 | SIMD for the hottest loops, the same pixels as C: -1 the fastest this CPU has, timed at start-up; 0 C; 1 SSE2 (with SSE4.1 where present); 2 AVX2 |
+
+* **Profiler:** `sw_profile [seconds]` writes `swprof.txt` with samples from
+  every thread, and `+set sw_profile_auto N` profiles the first N seconds of a
+  map.
+
+## Vulkan renderer
+
+Full write-up: [Vulkan renderer](../MODERN_CHANGES.md#vulkan-renderer).
+
+* `ref_vk` builds OpenGL's scene code a second time on a Vulkan back end, so
+  it has everything OpenGL has, the AI-upscaled textures and water
+  reflections included. It was checked pixel for pixel against OpenGL on six
+  maps.
+* It needs a Vulkan 1.1 driver (GeForce 600, Radeon HD 7000, recent Intel and
+  newer). No Vulkan SDK is needed to build or run it.
+* `vk_device N` picks a GPU from the console list (-1 prefers a discrete GPU),
+  `vk_validation 1` turns on the Khronos validation layer (needs the Vulkan
+  SDK), and `vk_speeds 1` prints a frame time breakdown every 200 frames.
+
+## Water reflections
+
+Full write-up: [Water reflections](../MODERN_CHANGES.md#water-reflections).
+
+`r_reflect 1` (off by default) makes water mirror the room above it in every
+renderer; the software renderer needs the true-colour look on. One water
+level a frame reflects, blended with a fresnel term and rippled with the
+water's own warp. `r_reflect_scale` (0.5) sets the reflection image's size as
+a share of the view. base2, the same frame in each renderer:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, water reflection](compare/water-reflect-soft.jpg)](compare/water-reflect-soft.jpg) | [![OpenGL renderer, water reflection](compare/water-reflect-gl.jpg)](compare/water-reflect-gl.jpg) | [![Vulkan renderer, water reflection](compare/water-reflect-vk.jpg)](compare/water-reflect-vk.jpg) |
+
+## AI-upscaled textures
+
+Full write-up, with before and after examples:
+[AI-upscaled textures](../MODERN_CHANGES.md#ai-upscaled-textures).
+How to make them: [tools/upscale-textures](../tools/upscale-textures).
+
+Two options in the Video menu, both off by default:
+
+* **world graphics** (`r_upscaled 1`): wall textures, skies, model and player
+  skins and sprites at 4x in OpenGL and Vulkan. In the software renderer, with
+  the true-colour look on, walls near the camera at 2x and model skins at 4x.
+* **menu and HUD art** (`r_upscaled_pics 1`): menus, HUD and console art in
+  every renderer (software: true colour). Lettering is drawn from the
+  original, smoothly scaled, so it is never misspelt or smeared; the console
+  and menu font is the original's glyphs with sharp, smooth outlines. Signs
+  and other lettering on walls and skins keep the original's letters too. On wide
+  screens the console background is a 16:9 version instead of a stretched one.
+
+The files are made on your own PC from your own pak files with Real-ESRGAN
+and `q2texprep`, and read from `baseq2/upscaled/`. Anything without an
+upscaled version keeps the original. Where the AI invents detail or loses the
+original's grain, the tool keeps or restores the original.
+
+## Cinematics
+
+Full write-up: [Cinematics](../MODERN_CHANGES.md#cinematics).
+How to make the AI versions: [tools/upscale-cinematics](../tools/upscale-cinematics).
+
+Options > cinematics (`cin_mode`) picks which version plays:
+
+* **classic** (0, default): the original 320x240 videos, at the right aspect
+  ratio, smoothly scaled (`cin_smooth`) and cross-faded between frames to
+  soften the 14 fps judder (`cin_blend`).
+* **HD remaster** (1): the 2023 remaster's 1080p videos, played straight from
+  your own Steam install (or `cin_hdpath`), nothing copied.
+* **AI upscaled** (2): 1280x960 at 28 fps, made from the original videos
+  only, on your own PC.
+
+When the chosen version is missing, the classic video plays.
+
+## Sound, input and modern defaults
+
+Full write-up: [Sound](../MODERN_CHANGES.md#sound) and
+[Input and modern defaults](../MODERN_CHANGES.md#input-and-modern-defaults).
+
+* The long-missing sound effects are back (a bug in id's C mixer silenced
+  every effect), menu sounds no longer drop out on modern Windows, and
+  `s_khz 44` and `48` work.
+* Options > sound device picks the output device (`s_devices` lists them,
+  `s_device` sets one). "default" follows the system's default.
+* Keys are read by position, so the console key is the one under Esc on any
+  layout. The mouse uses raw input, and mouse buttons 4 and 5 can be bound.
+* Modern defaults: WASD, Space jumps, Ctrl or C crouches, Shift walks, mouse
+  1 fires, wheel switches weapons, mouselook and always run on, crosshair on,
+  `fov 90` with Hor+. `moderndefaults` in the console applies them again.
+
+## 32-bit mods in a 64-bit engine
+
+Full write-up: [32-bit mods in a 64-bit engine](../MODERN_CHANGES.md#32-bit-mods-in-a-64-bit-engine-bridge32).
+
+Windows release builds stay 32-bit so every existing mod loads. The
+experimental 64-bit build loads a native 64-bit `game.dll` first and falls
+back to a mod's 32-bit `gamex86.dll`, which it runs through
+[bridge32](https://github.com/isnotnullable/bridge32), a separate
+MIT-licensed x86-32 emulator. `sv_bridge32 1` uses the `gamex86.dll` even when
+a native game is there (from the next map).
+
+The bridged game matches the native one frame for frame on base1, base2 and
+jail1, at 2.6x to 3.1x the game code's cost, about 0.2 ms a server frame.
+`gamebench <frames> [file]` on a dedicated server measures that on a scripted
+run and checksums the world every frame.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| [tools/benchmark](../tools/benchmark) | One command times every renderer on the benchmark demos and writes a results file (no personal data). `-Upload` opens a pull request with it, and `charts.py` draws the charts in [MODERN_CHANGES.md](../MODERN_CHANGES.md#other-machines). |
+| [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
+| [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
+| [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos. |
+
+Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
+`bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
+automated runs from taking focus; the `setviewpos`, `viewpos`, `hurt`,
+`wait N` and `waitready` commands drive the scripted scenes. Every new and
+changed cvar and command is listed in
+[MODERN_CHANGES.md: New and changed cvars](../MODERN_CHANGES.md#new-and-changed-cvars).
+
+## Testing and CI
+
+* CI (`.github/workflows/build.yml`) builds Windows with Visual Studio and
+  MinGW (32-bit, plus the experimental 64-bit build with bridge32) for every
+  pull request and push to `main`, and a universal macOS build for pushes to
+  `main`. The built files are under each run's Artifacts.
+* Windows is played on real hardware. Linux has been run-tested in a virtual
+  display (Mesa). macOS builds in CI but hasn't been run on a
+  real Mac.
+* The renderers are compared with the scripted scenes and with timedemo
+  screenshots at fixed frames (`bench_shots`), which show the same picture on
+  every run and machine.
+
+## Known limitations
+
+The main ones: Windows release builds are 32-bit for mod compatibility (the
+64-bit build is experimental), there is no CD audio or controller support yet,
+and macOS hasn't been run on a real Mac. The current list is kept in
+[MODERN_CHANGES.md: Known limitations](../MODERN_CHANGES.md#known-limitations).
