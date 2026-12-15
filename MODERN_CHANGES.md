@@ -77,7 +77,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47))
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -93,7 +93,7 @@ Ground rules for everything below:
 | Item | Where | Status |
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
+| AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Full settings menus | not started | Next |
 
@@ -861,7 +861,8 @@ by default:
   is found by its cluster of fainter steps and drawn the same way. On
   screens wider than 4:3 the console background is a 16:9 version
   (`pics/conback_wide.png`) whose sides were painted by AI (Stable Diffusion
-  1.5 inpainting) around the original, so it isn't stretched; with the option
+  1.5 inpainting) around the original and then matched to it (colour, the
+  brightness step at the seam, grain), so it isn't stretched; with the option
   off the original stretched background is kept.
 
 When an option is on, each texture of that kind is replaced by
@@ -1068,6 +1069,18 @@ stress demo. The last of them merged at 06:03 UTC.
 | PR #40 | software: translucent water and models on every thread |
 | PR #41 | software: the sky on every thread |
 | PR #43 | benchmark: each frame split into view, present and threaded work |
+| PR #44 | docs: AI-upscaled textures work in Vulkan too |
+| PR #45 | docs: stale pass; first benchmark results |
+| PR #46 | macOS build fix: prototypes for `r_main.c` functions used by `r_mirror.c` |
+| PR #47 | 16:9 console background: sides mirrored from the original's own edge, no seam |
+| PR #50 | benchmark: multiplayer demos run as timedemos |
+| PR #51 | docs: commits-per-hour chart |
+| PR #52 | software: model triangle setup on every thread |
+| PR #53 | software: SSE2 and AVX2 span drawer, AVX2 frame compose |
+| PR #54 | software: AVX2 surface-cache fill and model skins |
+| PR #55 | benchmark: 2990WX results with the stress demo |
+| PR #56 | software: faster thread hand-off between job batches |
+| PR #57 | software: SSE4.1 fill and model skins for Zen+ and Bulldozer |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1091,10 +1104,25 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #47
+  16:9 console background: the sides are now the original's outer band
+  mirrored, with no seam (the AI-painted sides stayed streaky after colour
+  and grain matching; `--ai-sides` keeps them, matched to the original's
+  colour, seam brightness and grain, without the stripe in their outer rows).
+  - `e2f652a` isnotnullable (Opus 5.5): 16:9 console: match the painted sides to the original
+  - `547c7c6` isnotnullable (Opus 5.5): Changelog: PR #47
+  - `4005454` isnotnullable (Opus 5.5): 16:9 console: gentler colour match (block stats, gain 0.67–1.5)
+  - `852b167` isnotnullable (Opus 5.5): 16:9 console: mirror the original's outer band for the sides
+  - `6156d33` isnotnullable (Opus 5.5): q2texprep: describe the mirrored sides in its usage text
+  - `9b48727` isnotnullable (Opus 5.5): 16:9 console: reflect over the outer 3 columns too (no line at the axis)
+  - `7f5a901` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `3e2d2e4` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7 (PRs #52-#57)
+
+- **`eb69348`** · 2026-12-15 14:24 · isnotnullable (Opus 5.5)
   Docs: the activity chart shades the night of Dec 15 (03:04 to 13:55 UTC)
   as "Owner asleep", with a note on what landed overnight; the chart now
   extends to the end of a shaded period.
+
 - **`85a461a`** · 2026-12-15 06:03 · isnotnullable (Opus 5.5) · merge of PR #57
   Software renderer: SSE4.1 surface-cache fill and model skins, used
   where the start-up timing picks SSE2 (Zen 1, Zen+, Bulldozer); the same
@@ -1102,7 +1130,6 @@ they were re-authored in UTC with the same content.)
   - `10409a3` isnotnullable (Opus 5.5): ref_soft: SSE4.1 surface-cache fill and model skins
   - `63c2d79` isnotnullable (Opus 5.5): ref_soft: console names the SSE4.1 level
   - `86bb6aa` isnotnullable (Opus 5.5): Docs: PR #57; PR #56 merged
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #57 merged
   - `15393ce` isnotnullable (Opus 5.5): Docs: PR #57 merged
 
 - **`0d9dd1d`** · 2026-12-15 06:01 · isnotnullable (Opus 5.5) · merge of PR #56
