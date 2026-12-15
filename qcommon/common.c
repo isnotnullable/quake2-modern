@@ -1604,7 +1604,9 @@ void Qcommon_Frame (int msec)
 		}
 	}
 
-	if (fixedtime->value)
+	if (Cvar_VariableValue ("test_shots") > 0)
+		msec = 10;		// automated render tests: every frame steps 10 ms (cl_main.c)
+	else if (fixedtime->value)
 		msec = fixedtime->value;
 	else if (timescale->value)
 	{

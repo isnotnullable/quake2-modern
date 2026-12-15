@@ -692,6 +692,33 @@ static DWORD WINAPI TGA_Thread (LPVOID arg)
 }
 #endif
 
+/*
+==================
+R_ShotName
+
+"screenshot <name>" writes scrnshot/<name>.tga (or .pcx in 8-bit): a fixed
+name for automated test runs.  Only letters, digits, '-', '_' and '.' are
+kept; the extension is added by the caller.  Returns false with no name.
+==================
+*/
+static qboolean R_ShotName (char *out, int size)
+{
+	const char	*in;
+	int			n;
+
+	if (ri.Cmd_Argc () < 2)
+		return false;
+	in = ri.Cmd_Argv (1);
+	for (n = 0 ; *in && n < size - 5 ; in++)
+		if ((*in >= 'a' && *in <= 'z') || (*in >= 'A' && *in <= 'Z') || (*in >= '0' && *in <= '9')
+			|| *in == '-' || *in == '_' || *in == '.')
+			out[n++] = *in;
+	if (!n)
+		return false;
+	strcpy (out + n, ".tga");
+	return true;
+}
+
 qboolean R_TC_ScreenShot (void)
 {
 	unsigned	pal32[256];
@@ -700,6 +727,7 @@ qboolean R_TC_ScreenShot (void)
 	time_t		now;
 	struct tm	*lt;
 	static int	seq;
+	char		shot[64];
 
 	if (!r_tc_cachemode)
 		return false;
@@ -720,11 +748,19 @@ qboolean R_TC_ScreenShot (void)
 		return false;
 	}
 
+	if (ri.Cmd_Argc () >= 2 && R_ShotName (shot, sizeof(shot)))
+		Com_sprintf (j->name, sizeof(j->name), "%s/scrnshot/%s", ri.FS_Gamedir(), shot);
+	else
+	{
 	time (&now);
 	lt = localtime (&now);
 	Com_sprintf (j->name, sizeof(j->name), "%s/scrnshot/quake_%04d%02d%02d_%02d%02d%02d_%d.tga", ri.FS_Gamedir(),
 		lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday, lt->tm_hour, lt->tm_min, lt->tm_sec, seq++);
-	ri.Con_Printf (PRINT_ALL, "Wrote %s\n", j->name);
+	}
+	{
+		const char *base = strrchr (j->name, '/');
+		ri.Con_Printf (PRINT_ALL, "Wrote %s\n", base ? base + 1 : j->name);	// as GL prints it
+	}
 
 #ifdef _WIN32
 	{
@@ -760,8 +796,14 @@ void R_ScreenShot_f (void)
 // find a file name to save it to 
 // 
 	strcpy(pcxname,"quake00.pcx");
-		
-	for (i=0 ; i<=99 ; i++) 
+
+	if (R_ShotName (pcxname, sizeof(pcxname) - 4))
+	{
+		strcpy (pcxname + strlen (pcxname) - 4, ".pcx");
+		Com_sprintf (checkname, sizeof(checkname), "%s/scrnshot/%s", ri.FS_Gamedir(), pcxname);
+		i = 0;
+	}
+	else for (i=0 ; i<=99 ; i++) 
 	{ 
 		pcxname[5] = i/10 + '0'; 
 		pcxname[6] = i%10 + '0'; 

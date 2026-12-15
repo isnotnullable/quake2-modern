@@ -31,10 +31,11 @@ README.md, this file and every other .md file for stale text.
 14. [Sound](#sound)
 15. [Input and modern defaults](#input-and-modern-defaults)
 16. [New and changed cvars](#new-and-changed-cvars)
-17. [Known limitations](#known-limitations)
-18. [Project activity](#project-activity)
-19. [History](#history)
-20. [Changelog](#changelog)
+17. [Render tests](#render-tests)
+18. [Known limitations](#known-limitations)
+19. [Project activity](#project-activity)
+20. [History](#history)
+21. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -83,7 +84,7 @@ Ground rules for everything below:
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
-- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
+- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); round particles at OpenGL's size ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
@@ -96,12 +97,13 @@ Ground rules for everything below:
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
 | Full settings menus | not started | Next |
+| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; 32/48/64-player stress-test demos recorded; cloud captures of 6 community demos in all three renderers, the owner's-PC runs, and the renderer diff list in progress. Golden images checked in CI on every pull request (software, OpenGL on llvmpipe, Vulkan on lavapipe). Next: one scene per effect, weekly median-of-3 PC timedemo |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests: deterministic `test_shots` screenshots of demos and maps, `tools/rendertest` (capture, diff, contact sheets, stress-test demo recorder), golden-image CI workflow
 
 ## Plan
 
@@ -142,6 +144,10 @@ All rendering work comes first, then the other features.
      7.4 ms drawn by all threads together, 4.0 ms by the main thread alone
      (edge scan, model setup), 1.9 ms putting it on screen. OpenGL takes
      0.6 ms and Vulkan 1.05 ms a frame.
+   - Stress-test demos for the next run are ready: 32, 48 and 64 players on
+     q2dm1, 3 minutes each, recorded with `tools/rendertest/fakebots.py`
+     (not stored here). The 32-player one loses no frames and is the one to
+     index against OpenGL.
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -361,7 +367,7 @@ tree but are no longer built.
 * The window only minimizes on focus loss in exclusive mode.
 * The Windows build is DPI-aware, so display scaling (125%, 150%) does not blur
   the window or misreport the desktop size.
-* **Vsync** is one setting for both renderers, `vid_vsync`: 0 off (default),
+* **Vsync** is one setting for all three renderers, `vid_vsync`: 0 off (default),
   1 on, 2 adaptive (tears only when a frame is late; on where the driver
   lacks it). It replaces `sw_vsync` and id's `gl_swapinterval`.
 
@@ -780,7 +786,7 @@ Options > cinematics picks which version plays (`cin_mode`):
 If the chosen version is missing (the id logo has no HD version, for example),
 the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by the
 frame numbers in their Ogg granule positions (encoders, the remaster's included,
-leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
+leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by every renderer, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
@@ -889,7 +895,7 @@ All are saved to `config.cfg` unless noted.
 | `sw_mode` / `gl_mode` | 25 with modern defaults | modes 10 to 25 and -1 added (see [Widescreen modes](#widescreen-modes)) |
 | `r_customwidth`, `r_customheight` | 1920, 1080 | size for mode -1 |
 | `sw_keepaspect` | 1 | software: bars instead of stretching when scaling |
-| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (both renderers) |
+| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (all three renderers) |
 | `vid_maxfps` | -1 | frames drawn per second: -1 monitor refresh, 0 no limit, N |
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
@@ -918,13 +924,43 @@ All are saved to `config.cfg` unless noted.
 | `s_debug` | 0 | mixer diagnostics once a second (not saved) |
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
+| `test_shots` | 0 | for automated render tests (not saved): N = play a demo deterministically (every frame steps 10 ms), save `scrnshot/<test_shotname>_<sec>.tga` every N seconds of demo time, quit when the demo ends or the client reconnects (a map change); `config.cfg` is not written. See [Render tests](#render-tests) |
+| `test_shotname` | shot | file name prefix for `test_shots` |
+| `test_shotcount` | 0 | with `test_shots`: quit after this many shots (0 = when the demo ends). Needed on a map, which has no end; `+map base1` with `test_shots` gives deterministic shots at fixed game times |
+| `test_skipdraw` | 1 | with `test_shots`: draw only the frames that are saved (the client still runs every frame) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos). Test runs don't write `config.cfg` |
 | `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `screenshot [name]` (with a name, all three renderers write `scrnshot/<name>.tga`, overwriting), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`).
+
+## Render tests
+
+Renderer parity is checked by playing old community deathmatch demos
+(protocol 34, stock q2dm maps) in all three renderers and comparing
+screenshots taken at the same demo times. The demos and game data are not in
+this repository. `test_shots` makes the runs deterministic: every frame steps
+the game, client and console clocks by exactly 10 ms whatever the wall clock
+does, the client's random numbers are reseeded from the client clock every
+frame, and shots are taken exactly on server frames. Two runs of the same
+renderer give bit-identical images (on one platform: Windows and Linux
+give different random numbers, so particles differ between them). OpenGL
+test shots are read before the frame is swapped, since after the swap
+NVIDIA's back buffer holds the frame before. The scripts, the diff and contact-sheet
+tools, and `fakebots.py` (scripted crowds of 32 to 64 network players for
+stress-test demos, recorded from a flying camera) are in
+[tools/rendertest](tools/rendertest/README.md).
+
+Golden images in CI: the `rendertest` workflow runs on every pull request. It
+downloads id's free Quake 2 demo (checked by MD5, never stored here), plays a
+few seconds of base1, base2 and base3 in software, OpenGL (Mesa llvmpipe) and
+Vulkan (Mesa lavapipe) under Xvfb, and compares the shots with the last
+successful run on `main`. A renderer that drifts from its own baseline fails
+the check, and so do OpenGL and Vulkan differing from each other (they share
+their scene code); software against OpenGL is reported only. On a failure the
+run uploads side-by-side sheets of the frames that changed.
 
 ## Known limitations
 
@@ -1018,7 +1054,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
+- **`0a41674`** · 2026-12-15 03:00 · isnotnullable (Opus 5.5) · merge of PR #51
   Docs: commits-per-hour chart of `main` (`scripts/commit_rate.py`, SVG and
   CSV in `docs/`), with shaded periods from `docs/commit-markers.json`;
   redrawn with each changelog update.
@@ -1039,7 +1075,7 @@ they were re-authored in UTC with the same content.)
   - `07c9976` isnotnullable (Opus 5.5): Docs: stale pass; first benchmark results
   - `36d9ac1` isnotnullable (Opus 5.5): Docs: PR #45 in the changelog
   - `f3cc96c` isnotnullable (Opus 5.5): Docs: take in the PR #39 audit
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #45 merged
+  - `abfe760` isnotnullable (Opus 5.5): Merge main into docs-stale-pass; Docs: PR #45 merged
 
 - **`5488b6a`** · 2026-12-15 01:54 · isnotnullable (Opus 5.5) · merge of PR #44
   Docs: AI-upscaled textures are read by the Vulkan renderer too (it builds

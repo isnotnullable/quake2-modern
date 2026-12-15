@@ -13,7 +13,7 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Sound fixes, including the long-standing missing sound effects, and a
   sound output device choice
 * Uncapped frame rate (monitor refresh, a custom limit or none) with
-  unchanged movement physics, and one vsync setting for both renderers
+  unchanged movement physics, and one vsync setting for all three renderers
 * Classic, HD remaster or AI-upscaled cinematics
 * Optional AI-upscaled textures (OpenGL and Vulkan), off by default
 * WASD and mouselook defaults
@@ -54,6 +54,14 @@ each renderer:
 More scenes (water, under water, powerups, damage, railgun, rockets) are
 scripted in [tools/scenes](tools/scenes), which explains how to take them
 in every renderer.
+
+The three renderers are also compared automatically on old deathmatch demos:
+a deterministic test mode (`test_shots`) plays a demo and saves screenshots at
+fixed demo times, identical from run to run, so any difference between
+renderers is a real one. Every pull request is also checked against golden
+images of the free demo's maps in all three renderers. The same folder makes
+busy 32 to 64 player stress-test demos for profiling. See
+[tools/rendertest](tools/rendertest/README.md).
 
 ## No support
 

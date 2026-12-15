@@ -61,6 +61,10 @@ cvar_t	*cl_showclamp;
 
 cvar_t	*cl_paused;
 cvar_t	*cl_timedemo;
+cvar_t	*test_shots;	// automated render tests: demo-time screenshots
+cvar_t	*test_shotname;
+cvar_t	*test_skipdraw;
+cvar_t	*test_shotcount;
 
 cvar_t	*lookspring;
 cvar_t	*lookstrafe;
@@ -1028,7 +1032,8 @@ void CL_ReadPackets (void)
 	// check timeout
 	//
 	if (cls.state >= ca_connected
-	 && cls.realtime - cls.netchan.last_received > cl_timeout->value*1000)
+	 && cls.realtime - cls.netchan.last_received > cl_timeout->value*1000
+	 && !(test_shots && test_shots->value > 0))	// test runs: realtime is the stepped clock
 	{
 		if (++cl.timeoutcount > 5)	// timeoutcount saves debugger
 		{
@@ -1468,6 +1473,10 @@ void CL_InitLocal (void)
 	cl_timeout = Cvar_Get ("cl_timeout", "120", 0);
 	cl_paused = Cvar_Get ("paused", "0", 0);
 	cl_timedemo = Cvar_Get ("timedemo", "0", 0);
+	test_shots = Cvar_Get ("test_shots", "0", 0);			// not archived: for automated test runs
+	test_shotname = Cvar_Get ("test_shotname", "shot", 0);
+	test_skipdraw = Cvar_Get ("test_skipdraw", "1", 0);
+	test_shotcount = Cvar_Get ("test_shotcount", "0", 0);
 
 	rcon_client_password = Cvar_Get ("rcon_password", "", 0);
 	rcon_address = Cvar_Get ("rcon_address", "", 0);
@@ -1567,7 +1576,7 @@ void CL_WriteConfiguration (void)
 	if (cls.state == ca_uninitialized)
 		return;
 	// automated test and benchmark runs leave the player's settings alone
-	if (Cvar_VariableValue ("test_background"))
+	if (Cvar_VariableValue ("test_background") || (test_shots && test_shots->value))
 		return;
 
 	Com_sprintf (path, sizeof(path),"%s/config.cfg",FS_Gamedir());
@@ -1691,6 +1700,9 @@ The rest of a client frame after the move is sent and predicted: the
 screen (when "draw"), sound, and local effects.
 ==================
 */
+static void CL_TestFrameDone (qboolean drawn);
+static qboolean CL_TestSkipDraw (void);
+
 static void CL_FrameEnd (qboolean draw)
 {
 	static int  lasttimecalled;
@@ -1701,13 +1713,27 @@ static void CL_FrameEnd (qboolean draw)
 		CL_PrepRefresh ();
 
 	// update the screen
-	if (draw)
+	if (draw && CL_TestSkipDraw ())
+	{
+		// test runs draw only the frames they keep; the client side of
+		// the frame (entities, trails, particles) still runs every frame
+		extern float scr_centertime_off;
+		if (cls.state == ca_active && cl.refresh_prepped && cl.frame.valid)
+		{
+			V_ClearScene ();
+			CL_AddEntities ();
+		}
+		scr_centertime_off -= cls.frametime;
+		CL_TestFrameDone (false);
+	}
+	else if (draw)
 	{
 		if (host_speeds->value)
 			time_before_ref = Sys_Milliseconds ();
 		SCR_UpdateScreen ();
 		if (host_speeds->value)
 			time_after_ref = Sys_Milliseconds ();
+		CL_TestFrameDone (true);
 	}
 
 	// update audio
@@ -1747,6 +1773,168 @@ static void CL_FrameEnd (qboolean draw)
 
 /*
 ==================
+Render-test mode (test_shots)
+
+For comparing renderers frame by frame.  Run a demo with
+	+set test_shots 30 +set test_shotname base +demomap foo.dm2
+and every 30 seconds of demo time a screenshot scrnshot/base_0030.tga is
+written, then the game quits when the demo ends (or after test_shotcount
+shots).  It works on a map too ("+map base1"): the game's own randomness is
+covered by the same reseeding, so monsters do the same thing every run.
+Every frame steps the same 10 ms whatever the wall clock does (common.c; like
+fixedtime, which demos reset), using id's one-move-one-picture client loop,
+so each run draws the same
+frames; the client's random numbers are reseeded from the client clock every
+frame and the real-time clock (console notify lines, the HUD's blinking) is
+replaced by the same stepped clock, so particles and effects come out the
+same in every renderer.  Shots are taken on frames that sit exactly on a
+server frame (no interpolation), after the frame is finished.
+==================
+*/
+static int	test_clock;			// stepped stand-in for the real-time clock
+static int	test_firsttime = -1;	// servertime of the demo's first frame
+static int	test_lastshot = -1;
+static qboolean	test_seen;
+static int	test_lastframe, test_lastframeclock;
+static int	test_numshots;
+
+static qboolean CL_TestMode (void)
+{
+	return test_shots && test_shots->value > 0;
+}
+
+static void CL_TestFrameStart (int msec)
+{
+	if (!CL_TestMode ())
+		return;
+	test_clock += msec;
+	cls.realtime = test_clock;
+	if (cls.state == ca_active && cl.frame.valid && test_firsttime < 0)
+	{
+		// put the client clock in step with the server frames, so some
+		// frames land exactly on a server frame whatever the load time was
+		test_firsttime = cl.frame.servertime;
+		cl.time = cl.frame.servertime - 100 + msec;
+	}
+	srand ((unsigned)cl.time * 2654435761u + 12345);
+}
+
+/* the frame lands on a server frame at a shot time */
+static int CL_TestShotDue (void)
+{
+	int		rel, step;
+
+	if (cls.state != ca_active || !cl.frame.valid || !cl.refresh_prepped
+		|| test_firsttime < 0)
+		return 0;
+	if ((cl.frame.servertime - cl.time) % 100)
+		return 0;		// between server frames
+	rel = cl.time - test_firsttime;
+	step = (int)(test_shots->value * 1000);
+	if (step < 100)
+		step = 100;
+	// the first server frame at or after each multiple of the interval
+	// (demos can skip frames), named by that multiple
+	if (rel <= 0 || rel / step * step <= test_lastshot)
+		return 0;
+	return rel / step * step;
+}
+
+static qboolean CL_TestSkipDraw (void)
+{
+	if (!CL_TestMode () || !test_skipdraw->value)
+		return false;
+	if (cls.state != ca_active || !cl.refresh_prepped || test_firsttime < 0)
+		return false;
+	return !CL_TestShotDue ();
+}
+
+/*
+OpenGL reads its screenshot from the back buffer, which is undefined once the
+frame has been swapped: with page flipping (NVIDIA on Windows) it holds the
+frame before, so a shot taken after the swap is one interval late.  So OpenGL
+test shots are taken just before the swap.  Vulkan reads the last frame shown
+and the software renderer composes its own buffers, so both keep shooting
+after the frame is shown.
+*/
+static int	test_earlyshot;
+
+void CL_TestBeforePresent (void)
+{
+	int		rel;
+
+	if (!CL_TestMode () || strcmp (Cvar_VariableString ("vid_ref"), "gl"))
+		return;
+	rel = CL_TestShotDue ();
+	if (!rel)
+		return;
+	Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
+	test_earlyshot = rel;
+}
+
+static void CL_TestFrameDone (qboolean drawn)
+{
+	int		rel;
+
+	if (!CL_TestMode ())
+		return;
+
+	if (cls.state == ca_active)
+		test_seen = true;
+	if (cls.state != ca_active || !cl.frame.valid || !cl.refresh_prepped)
+	{
+		// the demo has ended (or was never started): we're done.  Once
+		// a demo has played, any drop out of ca_active ends the test,
+		// also a reconnect: some demos end with a map change, after
+		// which the local demo server plays the same demo again
+		if (cls.state != ca_active && (test_seen || (test_clock > 5000 && cls.state != ca_connected)))
+		{
+			Com_Printf ("test_shots: demo finished\n");
+			Cbuf_AddText ("quit\n");
+			test_seen = false;
+		}
+		return;
+	}
+
+	// demos that end without a next server just stop sending frames
+	if (cl.frame.servertime != test_lastframe)
+	{
+		test_lastframe = cl.frame.servertime;
+		test_lastframeclock = test_clock;
+	}
+	else if (test_clock - test_lastframeclock > 30000)
+	{
+		test_seen = true;
+		test_lastframeclock = test_clock;	// once
+		Com_Printf ("test_shots: demo finished\n");
+		Cbuf_AddText ("quit\n");
+		return;
+	}
+
+	if (test_earlyshot)
+	{
+		rel = test_earlyshot;	// taken before the frame was shown
+		test_earlyshot = 0;
+		if (!drawn)
+			return;
+	}
+	else
+	{
+		rel = drawn ? CL_TestShotDue () : 0;
+		if (!rel)
+			return;
+		Cmd_ExecuteString (va ("screenshot %s_%04d", test_shotname->string, rel / 1000));
+	}
+	test_lastshot = rel;
+	if (test_shotcount->value > 0 && ++test_numshots >= test_shotcount->value)
+	{
+		Com_Printf ("test_shots: %i shots taken\n", test_numshots);
+		Cbuf_AddText ("quit\n");
+	}
+}
+
+/*
+==================
 CL_FrameSync
 
 id's client frame: one move sent and one picture drawn per frame, at most
@@ -1759,7 +1947,7 @@ static void CL_FrameSync (int msec)
 
 	extratime += msec;
 
-	if (!cl_timedemo->value)
+	if (!cl_timedemo->value && !CL_TestMode ())
 	{
 		if (cls.state == ca_connected && extratime < 100)
 			return;			// don't flood packets out while connecting
@@ -1774,6 +1962,7 @@ static void CL_FrameSync (int msec)
 	cls.frametime = extratime/1000.0;
 	cl.time += extratime;
 	cls.realtime = curtime;
+	CL_TestFrameStart (extratime);
 
 	extratime = 0;
 	if (cls.frametime > (1.0 / 5))
@@ -1911,7 +2100,7 @@ void CL_Frame (int msec)
 	if (dedicated->value)
 		return;
 
-	if (cl_async->value && !cl_timedemo->value)
+	if (cl_async->value && !cl_timedemo->value && !CL_TestMode ())
 		CL_FrameAsync (msec);
 	else
 		CL_FrameSync (msec);
