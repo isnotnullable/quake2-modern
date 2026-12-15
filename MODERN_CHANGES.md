@@ -84,7 +84,7 @@ Ground rules for everything below:
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
-- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33)); see [Other machines](#other-machines)
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows run in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36)); see [Other machines](#other-machines)
 
 ### In progress
 
@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Benchmark fixes from the first Windows run: no quit at map start, pixel size, all CPUs, saves kept, failed runs reported ([PR #36](https://github.com/isnotnullable/quake2-modern/pull/36))
+None right now.
 
 ## Plan
 
@@ -945,6 +945,8 @@ they were re-authored in UTC with the same content.)
   saves are left alone; the script names failed runs and exits with 1.
   - `c278527` isnotnullable (Opus 5.5): Benchmark: don't quit at map start; record pixel size
   - `47f704e` isnotnullable (Opus 5.5): Benchmark: count every CPU, keep saves, report failed runs
+  - `b289506` isnotnullable (Opus 5.5): Docs: benchmark fixes (PR #35)
+  - `19c5db9` isnotnullable (Opus 5.5): Docs: the benchmark fixes are PR #36
 
 - **`dd87cc8`** · 2026-12-15 00:51 · isnotnullable (Opus 5.5) · merge of PR #34
   README and the water reflections section show the reflection in all three
