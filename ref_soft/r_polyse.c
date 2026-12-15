@@ -1296,6 +1296,27 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 			llight = pspanpackage->light;
 			lzi = pspanpackage->zi;
 
+			if (tc_alias_run && skin32 && !irmode && !st->blend && lcount > 0)
+			{
+				// AVX2 (r_simd.c): the same pixels as the loop below
+				tc_aliasrun_t	ar;
+				ar.colormap = colormap;
+				ar.skin8 = skin8;
+				ar.skin32 = skin32;
+				ar.skinwidth = skinwidth;
+				ar.skinlast = skinlast;
+				ar.zistepx = zistepx;
+				ar.lstepx = lstepx;
+				ar.ststepxwhole = ststepxwhole;
+				ar.sstepxfrac = sstepxfrac;
+				ar.tstepxfrac = tstepxfrac;
+				ar.tint[0] = st->tint[0];
+				ar.tint[1] = st->tint[1];
+				ar.tint[2] = st->tint[2];
+				ar.viewbuffer = (byte *)d_viewbuffer;
+				tc_alias_run (&ar, lcount, lpdest, lpz, lptex, lsfrac, ltfrac, llight, lzi);
+			}
+			else
 			do
 			{
 				if ((lzi >> 16) >= *lpz && st->blend)
