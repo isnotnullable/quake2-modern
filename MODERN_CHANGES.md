@@ -164,7 +164,14 @@ All rendering work comes first, then the other features.
      picks SSE2 (C 313, SSE2 203, AVX2 238 us: Zen+ gathers are slow).
      With PRs #52 and #53, software went from 80.5 to 89.3 fps on demo1
      and from 75.3 to 82.7 on the 32-player stress demo (`sw_simd 0`
-     against the default), up from 73 fps on demo1 before PR #52. Next:
+     against the default), up from 73 fps on demo1 before PR #52. The
+     full benchmark of that build
+     ([PR #55](https://github.com/isnotnullable/quake2-modern/pull/55)):
+     software 89.4 fps on demo1 and 83.8 on the stress demo, OpenGL 952
+     and 703, Vulkan 1,041 and 725. OpenGL on this PC lands at about 950
+     or about 1,600 fps on demo1 from one run to the next with the same
+     build and settings (NUMA placement or clocks), so its two results in
+     the table differ by that, not by a change. Next:
      SSE2 versions of the surface-cache fill and model skins for Zen+
      and Bulldozer.
 5. **Multiplayer**
@@ -1047,14 +1054,21 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #55
+  2990WX benchmark results for build 5418ac2, with the 32-player stress
+  demo: software 89.4 fps (demo1) and 83.8 (stress). OpenGL's run-to-run
+  variance on that PC noted. The fps chart's rows lead with demo and build.
+  - `3f6c1f0` isnotnullable (Opus 5.5): Benchmark: 2990WX results with the stress demo (build 5418ac2)
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #55 merged
+
+- **`2b298d0`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #54
   Software renderer SIMD pass, part 2: the true-colour surface-cache fill
   and opaque model skins in AVX2, bit-identical to C. First 2990WX timings
   of the SIMD pass in the plan.
   - `13506e3` isnotnullable (Opus 5.5): ref_soft: AVX2 surface-cache fill
   - `cc28233` isnotnullable (Opus 5.5): Docs: PR #54 in the changelog
   - `455443a` isnotnullable (Opus 5.5): ref_soft: AVX2 model skins
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #54 merged
+  - `e349d68` isnotnullable (Opus 5.5): Docs: PR #54 merged; first 2990WX SIMD timings
 
 - **`5418ac2`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #53
   Software renderer SIMD pass, first part: the true-colour world span
