@@ -1541,6 +1541,7 @@ void Qcommon_Init (int argc, char **argv)
 
 	NET_Init ();
 	Netchan_Init ();
+	NET_PortMap_Init ();
 
 	SV_Init ();
 	CL_Init ();
@@ -1636,6 +1637,7 @@ void Qcommon_Frame (int msec)
 		time_before = Sys_Milliseconds ();
 
 	SV_Frame (msec);
+	NET_PortMap_Frame ();
 
 	if (host_speeds->value)
 		time_between = Sys_Milliseconds ();		
@@ -1669,4 +1671,5 @@ Qcommon_Shutdown
 */
 void Qcommon_Shutdown (void)
 {
+	NET_PortMap_Shutdown ();	// take the router port mapping away
 }

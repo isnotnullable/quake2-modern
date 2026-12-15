@@ -7,8 +7,16 @@ files only (no remaster footage), for Options > cinematics > AI upscaled
 
 Per video: ffmpeg unpacks the 320x240 14 fps frames and the audio, RIFE
 doubles the frame rate to 28 fps, Real-ESRGAN (realesr-animevideov3) upscales
-each frame 4x to 1280x960, and ffmpeg encodes Ogg Theora + Vorbis to
-<GameDir>\baseq2\video\ai\<name>.ogv.  Re-running resumes where it stopped.
+each frame 4x to 1280x960, and ffmpeg scales that (Lanczos) to the output
+size and encodes Ogg Theora + Vorbis to <GameDir>\baseq2\video\ai\<name>.ogv.
+Re-running resumes where it stopped.
+
+Output size: -Resolution desktop (default) uses your primary monitor's
+resolution, or give any WxH, e.g. -Resolution 2560x1440.  The video keeps its
+4:3 shape and fits inside that size (desktop 2560x1440 gives 1920x1440);
+-Stretch fills the size exactly instead.  Above 1280x960 the extra detail is
+Lanczos, not AI.  Videos already made at another size are re-encoded from the
+frames kept in the work folder, which takes a minute or two each.
 
 Real-ESRGAN and RIFE (ncnn-vulkan builds, any Vulkan GPU) and ffmpeg are
 downloaded into tools\upscale-cinematics\bin on first run.  The outputs are derived from id
@@ -22,7 +30,9 @@ param(
 	[int]$Interp = 1,			# 0 = keep 14 fps
 	[int]$Quality = 9,			# theora quality 0-10
 	[string]$WorkDir = "",
-	[string]$Gpu = "auto"
+	[string]$Gpu = "auto",
+	[string]$Resolution = "desktop",	# "desktop" or WxH
+	[switch]$Stretch			# fill WxH exactly instead of fitting 4:3 inside it
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -54,6 +64,43 @@ if ($enc -notmatch "libtheora" -or $enc -notmatch "libvorbis") {
 	throw "$Ffmpeg has no libtheora/libvorbis encoder; put an ffmpeg.exe that has them in $Bin"
 }
 
+function Get-DesktopSize {
+	try {
+		# without this a scaled desktop (125%, 150%) reports its scaled size
+		Add-Type -Namespace Q2 -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();' -ErrorAction SilentlyContinue
+		[Q2.Dpi]::SetProcessDPIAware() | Out-Null
+		Add-Type -AssemblyName System.Windows.Forms
+		$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+		if ($b.Width -gt 0 -and $b.Height -gt 0) { return @($b.Width, $b.Height) }
+	} catch { }
+	try {
+		$vc = Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentVerticalResolution } |
+			Sort-Object CurrentVerticalResolution -Descending | Select-Object -First 1
+		if ($vc) { return @([int]$vc.CurrentHorizontalResolution, [int]$vc.CurrentVerticalResolution) }
+	} catch { }
+	Write-Host "Could not read the desktop resolution; using 1280x960"
+	return @(1280, 960)
+}
+
+if ($Resolution -eq "desktop") {
+	$size = Get-DesktopSize
+	Write-Host ("Desktop: {0}x{1}" -f $size[0], $size[1])
+} elseif ($Resolution -match '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
+	$size = @([int]$Matches[1], [int]$Matches[2])
+} else {
+	throw "-Resolution must be 'desktop' or WxH, e.g. 2560x1440"
+}
+$OutW = $size[0]; $OutH = $size[1]
+if (-not $Stretch) {
+	# fit the 4:3 picture inside the target
+	if ($OutW * 3 -ge $OutH * 4) { $OutW = [int][Math]::Round($OutH * 4 / 3) }
+	else { $OutH = [int][Math]::Round($OutW * 3 / 4) }
+}
+$OutW -= $OutW % 2; $OutH -= $OutH % 2		# yuv420p needs even sizes
+if ($OutW -lt 64 -or $OutH -lt 48) { throw "output size ${OutW}x${OutH} is too small" }
+Write-Host "Output: ${OutW}x${OutH}"
+$Ffprobe = Join-Path (Split-Path $Ffmpeg) "ffprobe.exe"
+
 $gpuArgs = @()
 if ($Gpu -ne "auto") { $gpuArgs = @("-g", $Gpu) }
 
@@ -63,7 +110,14 @@ if ($Names.Count -eq 0) {
 
 foreach ($n in $Names) {
 	$out = Join-Path $OutDir "$n.ogv"
-	if (Test-Path $out) { Write-Host "$n : done already"; continue }
+	if (Test-Path $out) {
+		if (-not (Test-Path $Ffprobe)) { Write-Host "$n : done already"; continue }
+		$ErrorActionPreference = "Continue"
+		$have = (& $Ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of "csv=p=0:s=x" $out 2>$null | Out-String).Trim()
+		$ErrorActionPreference = "Stop"
+		if ($have -eq "${OutW}x${OutH}") { Write-Host "$n : done already"; continue }
+		Write-Host "$n : is $have, re-making at ${OutW}x${OutH}"
+	}
 	$w = Join-Path $WorkDir $n
 	$src = Join-Path $w "src"; $mid = Join-Path $w "interp"; $up = Join-Path $w "up"
 	New-Item -ItemType Directory -Force -Path $src, $mid, $up | Out-Null
@@ -122,6 +176,7 @@ foreach ($n in $Names) {
 	# timing), which the game's player handles
 	$ErrorActionPreference = "Continue"
 	& $Ffmpeg -v error -y -framerate $fps -i (Join-Path $up $pattern) -i $wav `
+		-vf "scale=${OutW}:${OutH}:flags=lanczos" `
 		-c:v libtheora -q:v $Quality -pix_fmt yuv420p -c:a libvorbis -q:a 6 $tmp
 	$ErrorActionPreference = "Stop"
 	if ($LASTEXITCODE -ne 0) { throw "encode failed on $n" }

@@ -1097,6 +1097,7 @@ void SV_Shutdown (char *finalmsg, qboolean reconnect)
 
 	Master_Shutdown ();
 	SV_ShutdownGameProgs ();
+	NET_PortMap_Close ();
 
 	// free current level
 	if (sv.demofile)

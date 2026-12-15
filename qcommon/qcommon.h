@@ -533,6 +533,7 @@ void		NET_Init (void);
 void		NET_Shutdown (void);
 
 void		NET_Config (qboolean multiplayer);
+int			NET_ServerPort (void);
 
 qboolean	NET_GetPacket (netsrc_t sock, netadr_t *net_from, sizebuf_t *net_message);
 void		NET_SendPacket (netsrc_t sock, int length, void *data, netadr_t to);
@@ -543,6 +544,31 @@ qboolean	NET_IsLocalAddress (netadr_t adr);
 char		*NET_AdrToString (netadr_t a);
 qboolean	NET_StringToAdr (char *s, netadr_t *a);
 void		NET_Sleep(int msec);
+
+// automatic router port opening for hosted games (net_portmap.c)
+typedef enum
+{
+	PM_IDLE,		// not hosting
+	PM_OFF,			// net_upnp 0
+	PM_WORKING,		// asking the router
+	PM_OPEN,		// mapped; others can join at the public address
+	PM_DIRECT,		// this computer has a public address, no router
+	PM_DOUBLENAT,	// mapped, but the router's own address is private (CGNAT)
+	PM_NOROUTER,	// no UPnP or NAT-PMP router answered
+	PM_REFUSED,		// the router said no
+	PM_CONFLICT		// another computer has the port
+} pmstate_t;
+
+extern cvar_t	*net_upnp;
+
+void		NET_PortMap_Init (void);
+void		NET_PortMap_Shutdown (void);
+void		NET_PortMap_Open (int port);
+void		NET_PortMap_Close (void);
+void		NET_PortMap_Frame (void);
+int			NET_PortMap_Status (pmstate_t *state, int *port, char *extip, char *lanip, int ipsize, int *error);
+void		NET_PortMap_Describe (char *line1, int size1, char *line2, int size2);
+qboolean	NET_PortMap_IsPrivate (const char *ip);
 
 //============================================================================
 
