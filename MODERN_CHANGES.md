@@ -1853,7 +1853,8 @@ they were re-authored in UTC with the same content.)
   every filter, light and blend step; software against OpenGL on demo1
   2.61 -> 1.79 of 255.
   - `e54db95` isnotnullable (Opus 5.5): ref_soft: true colour rounds to nearest, as GPUs filter and blend
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #77
+  - `c7cb88c` isnotnullable (Opus 5.5): Changelog: PR #77
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #77 ready to merge
 
 - **`4d53cbc`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #76
   Fix: the macOS universal build's arm64 half failed in the software
