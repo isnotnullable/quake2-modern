@@ -644,8 +644,11 @@ and Vulkan; the software renderer follows with the same design).
   and with it off nothing is drawn differently from before: the water keeps
   id's warped texture and translucency.
 * One plane a frame. Before the world is drawn, the visible water surfaces
-  that face up and lie below the eye are weighed by their rough size on
-  screen, and the level that matters most is chosen
+  that face up and lie below the eye, with water just below the middle of
+  the surface (a corner can sit inside the bank,
+  [PR #32](https://github.com/isnotnullable/quake2-modern/pull/32)), are
+  weighed by their rough size on screen, and the level that matters most is
+  chosen
   (`R_Reflect_ChoosePlane`). Only water on that level reflects; other water
   looks as it always has.
 * The scene is drawn a second time from the eye mirrored through that plane,
@@ -899,7 +902,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #32
+  Water reflections (OpenGL and Vulkan): the water check looks below the
+  middle of a surface instead of its first corner, which can sit inside
+  the pool's bank and hide the reflection on some maps.
+  - `pending` isnotnullable (Opus 5.5): Water reflections: test for water below the middle of the surface
+- **`c45e31d`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5)
   Changelog: PR #29 merge hash filled in.
 - **`62b203a`** · 2026-12-15 00:18 · isnotnullable (Opus 5.5) · merge of PR #29
   Water reflections in OpenGL and Vulkan (`r_reflect`, off by default): one

@@ -1706,7 +1706,6 @@ qboolean R_Reflect_FindPlane (reflect_plane_t *out)
 	float		*v, n[3], dist, eye, d2, mins[2], maxs[2], area;
 	vec3_t		below;
 	float		checked[REFLECT_MAX_CANDIDATES];
-	qboolean	checked_ok[REFLECT_MAX_CANDIDATES];
 	int			numchecked = 0;
 
 	if (!r_worldmodel || (r_newrefdef.rdflags & (RDF_NOWORLDMODEL|RDF_UNDERWATER)))
@@ -1742,21 +1741,30 @@ qboolean R_Reflect_FindPlane (reflect_plane_t *out)
 			if (eye < 1)
 				continue;			// the eye is under it
 
-			// water only: look just below the surface once per level
+			// water only: look just below the middle of the surface's first
+			// polygon (a corner can sit inside the bank); a level is
+			// remembered once a surface on it is found over water
 			for (k = 0; k < numchecked; k++)
 				if (fabs (checked[k] - dist) < 1)
 					break;
 			if (k == numchecked)
 			{
-				if (numchecked == REFLECT_MAX_CANDIDATES)
+				vec3_t	mid;
+				int		j;
+
+				VectorClear (mid);
+				for (j = 0, v = surf->polys->verts[0]; j < surf->polys->numverts; j++, v += VERTEXSIZE)
+					VectorAdd (mid, v, mid);
+				VectorScale (mid, 1.0f / surf->polys->numverts, mid);
+				VectorMA (mid, -4, n, below);
+				if (!(Mod_PointInLeaf (below, r_worldmodel)->contents & CONTENTS_WATER))
 					continue;
-				VectorMA (surf->polys->verts[0], -4, n, below);
-				checked[k] = dist;
-				checked_ok[k] = (Mod_PointInLeaf (below, r_worldmodel)->contents & CONTENTS_WATER) != 0;
-				numchecked++;
+				if (numchecked < REFLECT_MAX_CANDIDATES)
+				{
+					checked[numchecked] = dist;
+					numchecked++;
+				}
 			}
-			if (!checked_ok[k])
-				continue;
 
 			// weight: its area over the square of its distance
 			mins[0] = mins[1] = 999999;
