@@ -1307,7 +1307,11 @@ it isn't stretched up from 1280x960). Preview makes twelve samples (walls, a
 crate, a sign, skins, a menu item, the font, the help screen, the console
 background) with those settings, or one set per value of an option, and
 opens a page that shows them side by side with the original. Each model's AI
-outputs are kept, so changing a finish option only re-finishes.
+outputs are kept, so changing a finish option only re-finishes. A quality pass on
+real Real-ESRGAN previews found the models wash out the original's speckles
+of colour (e1u1's blue-grey flecks on brown rust came out an even brown);
+walls and skins left with under 70% of the original's colour spread now get
+the colour back-projected the way the contrast check restores brightness.
 
 ### Examples
 
@@ -1842,6 +1846,7 @@ they were re-authored in UTC with the same content.)
   the originals; the console background at the desktop's height by default.
   - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
   - `pending` isnotnullable (Opus 5.5): Changelog: PR #75
+  - `pending` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,

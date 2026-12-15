@@ -1240,7 +1240,10 @@ passes make the result shrink back to (almost) exactly the original, so it
 keeps the original's grain at its scale and the AI's sharper edges above it.
 Returns the contrast ratio afterwards.
 */
-static double BackProject (byte *final, const byte *orig, int w, int h, int wrap)
+static double ChromaStd (const byte *rgba, int w, int h, int scale);
+
+// chroma: only the colour of the difference is added back, not its brightness
+static double BackProject2 (byte *final, const byte *orig, int w, int h, int wrap, int chroma)
 {
 	int		pass, x, y, c, i, j, W = w*SCALE;
 	float	*res = malloc (w * h * 3 * sizeof(float));
@@ -1258,6 +1261,13 @@ static double BackProject (byte *final, const byte *orig, int w, int h, int wrap
 							sum += final[((y*SCALE + j) * W + x*SCALE + i) * 4 + c];
 					res[(y*w + x)*3 + c] = orig[(y*w + x)*4 + c] - (float)sum / (SCALE*SCALE);
 				}
+		if (chroma)
+			for (i = 0 ; i < w*h ; i++)
+			{
+				float	*r = res + i*3, l = 0.299f*r[0] + 0.587f*r[1] + 0.114f*r[2];
+
+				r[0] -= l; r[1] -= l; r[2] -= l;
+			}
 		for (y = 0 ; y < h*SCALE ; y++)
 			for (x = 0 ; x < W ; x++)
 			{
@@ -1287,7 +1297,56 @@ static double BackProject (byte *final, const byte *orig, int w, int h, int wrap
 			}
 	}
 	free (res);
+	if (chroma)
+		return ChromaStd (final, w, h, SCALE) / ChromaStd (orig, w, h, 1);
 	return LumaStd (final, w, h, SCALE) / LumaStd (orig, w, h, 1);
+}
+
+static double BackProject (byte *final, const byte *orig, int w, int h, int wrap)
+{
+	return BackProject2 (final, orig, w, h, wrap, 0);
+}
+
+/*
+The spread of colour (Cb and Cr together) at the original size.  The AI
+models wash out the original's speckles of colour (blue-grey flecks on brown
+rust, grnx2_3) even where the brightness survives, so walls and skins that
+keep under MIN_STD_RATIO of the original's get the colour back-projected.
+*/
+static double ChromaStd (const byte *rgba, int w, int h, int scale)
+{
+	double	s[2] = {0, 0}, s2[2] = {0, 0};
+	int		n = 0, x, y, i, j, k;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+		{
+			double	cb = 0, cr = 0;
+
+			if (!rgba[((y*scale) * w*scale + x*scale) * 4 + 3])
+				continue;
+			for (j = 0 ; j < scale ; j++)
+				for (i = 0 ; i < scale ; i++)
+				{
+					const byte *p = rgba + ((y*scale + j) * w*scale + x*scale + i) * 4;
+
+					cb += -0.169*p[0] - 0.331*p[1] + 0.5*p[2];
+					cr += 0.5*p[0] - 0.419*p[1] - 0.081*p[2];
+				}
+			cb /= scale * scale;
+			cr /= scale * scale;
+			s[0] += cb; s2[0] += cb*cb;
+			s[1] += cr; s2[1] += cr*cr;
+			n++;
+		}
+	if (n < 2)
+		return 0;
+	for (k = 0 ; k < 2 ; k++)
+	{
+		s[k] /= n;
+		s2[k] = s2[k] / n - s[k]*s[k];
+	}
+	return sqrt ((s2[0] > 0 ? s2[0] : 0) + (s2[1] > 0 ? s2[1] : 0));
 }
 
 /* ------------------------------------------------------- fine grain */
@@ -1784,7 +1843,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 {
 	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
 	FILE	*manifest, *f;
-	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0, grained = 0;
+	int		w, h, pad, done = 0, missing = 0, restored = 0, kept = 0, grained = 0, colourfixed = 0;
 	double	grainsum = 0;
 
 	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
@@ -1959,6 +2018,19 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				}
 			}
 		}
+		if (restore_contrast && (k == K_WALL || k == K_SKIN) && !texttex)
+		{
+			double	oc = ChromaStd (orig, w, h, 1), ratio;
+
+			ratio = oc > 3 ? ChromaStd (final, w, h, SCALE) / oc : 1;
+			if (ratio < MIN_STD_RATIO)
+			{
+				double	after = BackProject2 (final, orig, w, h, k == K_WALL, 1);
+
+				printf ("%s: colour %.2fx, restored to %.2fx\n", name, ratio, after);
+				colourfixed++;
+			}
+		}
 		if (grain && (k == K_WALL || k == K_SKIN) && !texttex)
 		{
 			byte	*used = NULL;
@@ -1992,6 +2064,8 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 	printf ("%i upscaled textures written to %s", done, outdir);
 	if (restored)
 		printf (", %i had their contrast restored", restored);
+	if (colourfixed)
+		printf (", %i their colour", colourfixed);
 	if (kept)
 		printf (", %i kept the original", kept);
 	if (grained)

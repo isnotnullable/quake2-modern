@@ -90,7 +90,11 @@ resizes a finished pic; `q2texprep originals <work> <dir>` writes the originals 
 (diamond plate, rust, grain) as if it were noise, so anything left with under 70% of the
 original's luma standard deviation is back-projected (the original minus the shrunk result,
 grown bilinearly and added, three passes) and reported as "contrast 0.16x, restored to
-0.9x"; if it still falls short the original is kept. `keep_original` in `q2texprep.c` lists
+0.9x"; if it still falls short the original is kept. It also checks colour the same way: the AI models wash out the original's
+speckles of colour (blue-grey flecks on brown rust) even where the brightness survives, so a
+wall or skin left with under 70% of the original's colour spread (Cb and Cr) gets only the
+colour of the difference back-projected ("colour 0.52x, restored to 0.90x"); lettering is
+left alone. `keep_original` in `q2texprep.c` lists
 images that keep the original outright because the AI invents content (armor, key and
 bandolier HUD icons, `env/space1*`, the explosion skin); warp liquids are skipped by their
 SURF_WARP flag. `export` removes an earlier upscale of any of these. `finish` also adds fine grit to walls and skins: Real-ESRGAN makes plain painted metal,
