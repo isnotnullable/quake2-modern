@@ -257,7 +257,7 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: Windows release builds are 32-bit for mod compatibility (the
-64-bit build is experimental), there is no CD audio or controller support yet,
-and macOS hasn't been run on a real Mac. The current list is kept in
+The main ones: Windows release builds are still 32-bit (the 64-bit build runs
+on real hardware, bridged mods included, but isn't shipped yet), there is no CD
+audio or controller support yet, and macOS hasn't been run on a real Mac. The current list is kept in
 [MODERN_CHANGES.md: Known limitations](../MODERN_CHANGES.md#known-limitations).
