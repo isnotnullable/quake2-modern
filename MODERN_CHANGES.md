@@ -83,7 +83,7 @@ Ground rules for everything below:
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
-- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); see [Water reflections](#water-reflections)
+- Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33)); see [Other machines](#other-machines)
 
 ### In progress
@@ -710,6 +710,13 @@ and Vulkan) and [PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)
   18 fps; the mirrored view's world pass is most of it, and its size
   (`r_reflect_scale`) changes little, since the cost is in the BSP walk and
   edge setup rather than in pixels.
+* On the owner's GTX 1080 Ti (build r185, base2's water scene, software
+  with `sw_texfilter 1`) all three show the same reflection; OpenGL and
+  Vulkan are practically identical, software a little sharper:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| ![Software renderer, water reflection](docs/compare/water-reflect-soft.jpg) | ![OpenGL renderer, water reflection](docs/compare/water-reflect-gl.jpg) | ![Vulkan renderer, water reflection](docs/compare/water-reflect-vk.jpg) |
 
 ## Cinematics
 
@@ -941,8 +948,14 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #35
   Vulkan particles are round discs at OpenGL's point size, instead of id's
   8x8 dot on a triangle, which looked like square blobs.
-  - `pending` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
-- **`e7bc3b7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #33
+  - `df7177f` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
+  - `pending` isnotnullable (Opus 5.5): Merge main into vk-round-particles
+- **`dd87cc8`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #34
+  README and the water reflections section show the reflection in all three
+  renderers, from the owner's PC.
+  - `5c6a9f3` isnotnullable (Opus 5.5): Docs: water reflection shots from all three renderers
+
+- **`e7bc3b7`** · 2026-12-15 00:42 · isnotnullable (Opus 5.5) · merge of PR #33
   Benchmark mode for other machines: a timedemo with `bench_out` writes a
   results file (system, renderers, fps, every frame's time, nothing
   personal); `tools/benchmark` runs every renderer, can open a pull request
@@ -951,6 +964,7 @@ they were re-authored in UTC with the same content.)
   - `7b48b9f` isnotnullable (Opus 5.5): Benchmark mode: results files, charts, optional upload
   - `16b4b26` isnotnullable (Opus 5.5): Docs: benchmark mode; plan
   - `d9bdb35` isnotnullable (Opus 5.5): Merge main into bench-mode
+  - `6a5e5fb` isnotnullable (Opus 5.5): Docs: PR #33 merged
 
 - **`96852ee`** · 2026-12-15 · isnotnullable (Opus 5.5)
   Plan: rail colours, the mod installer and subtitles kept as Modern-only
