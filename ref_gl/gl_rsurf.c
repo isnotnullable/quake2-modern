@@ -495,6 +495,7 @@ void R_RenderBrushPoly (msurface_t *fa)
 					gl_state.inverse_intensity,
 					1.0F );
 		EmitWaterPolys (fa);
+		R_Reflect_WaterSurface (fa, false);
 		GL_TexEnv( GL_REPLACE );
 
 		return;
@@ -612,7 +613,11 @@ void R_DrawAlphaSurfaces (void)
 		else
 			qglColor4f (intens,intens,intens,1);
 		if (s->flags & SURF_DRAWTURB)
+		{
 			EmitWaterPolys (s);
+			R_Reflect_WaterSurface (s, true);
+			GL_TexEnv( GL_MODULATE );
+		}
 		else if(s->texinfo->flags & SURF_FLOWING)			// PGM	9/16/98
 			DrawGLFlowingPoly (s);							// PGM
 		else
@@ -1674,3 +1679,150 @@ void GL_EndBuildingLightmaps (void)
 	GL_EnableMultitexture( false );
 }
 
+
+/*
+=============================================================================
+
+  WATER REFLECTIONS (r_reflect, ref_shared/r_reflect.h)
+
+=============================================================================
+*/
+
+/*
+================
+R_Reflect_FindPlane
+
+After R_MarkLeaves and R_SetFrustum for the main view: the level of the
+water that covers the most of the view, among the world's water that faces
+up and lies below the eye.  Lava and slime don't reflect.
+================
+*/
+qboolean R_Reflect_FindPlane (reflect_plane_t *out)
+{
+	int			i, j, k;
+	mleaf_t		*leaf;
+	msurface_t	*surf, **mark;
+	glpoly_t	*p;
+	float		*v, n[3], dist, eye, d2, mins[2], maxs[2], area;
+	vec3_t		below;
+	float		checked[REFLECT_MAX_CANDIDATES];
+	qboolean	checked_ok[REFLECT_MAX_CANDIDATES];
+	int			numchecked = 0;
+
+	if (!r_worldmodel || (r_newrefdef.rdflags & (RDF_NOWORLDMODEL|RDF_UNDERWATER)))
+		return false;
+
+	R_Reflect_BeginChoose ();
+
+	for (i = 0, leaf = r_worldmodel->leafs; i < r_worldmodel->numleafs; i++, leaf++)
+	{
+		if (leaf->visframe != r_visframecount || leaf->contents == CONTENTS_SOLID)
+			continue;
+		if (r_newrefdef.areabits && !(r_newrefdef.areabits[leaf->area>>3] & (1<<(leaf->area&7))))
+			continue;
+		if (R_CullBox (leaf->minmaxs, leaf->minmaxs+3))
+			continue;
+
+		for (j = 0, mark = leaf->firstmarksurface; j < leaf->nummarksurfaces; j++, mark++)
+		{
+			surf = *mark;
+			if (!(surf->flags & SURF_DRAWTURB) || !surf->polys)
+				continue;
+
+			VectorCopy (surf->plane->normal, n);
+			dist = surf->plane->dist;
+			if (surf->flags & SURF_PLANEBACK)
+			{
+				VectorNegate (n, n);
+				dist = -dist;
+			}
+			if (n[2] < 0.99f)
+				continue;			// not level, or faces down
+			eye = DotProduct (r_origin, n) - dist;
+			if (eye < 1)
+				continue;			// the eye is under it
+
+			// water only: look just below the surface once per level
+			for (k = 0; k < numchecked; k++)
+				if (fabs (checked[k] - dist) < 1)
+					break;
+			if (k == numchecked)
+			{
+				if (numchecked == REFLECT_MAX_CANDIDATES)
+					continue;
+				VectorMA (surf->polys->verts[0], -4, n, below);
+				checked[k] = dist;
+				checked_ok[k] = (Mod_PointInLeaf (below, r_worldmodel)->contents & CONTENTS_WATER) != 0;
+				numchecked++;
+			}
+			if (!checked_ok[k])
+				continue;
+
+			// weight: its area over the square of its distance
+			mins[0] = mins[1] = 999999;
+			maxs[0] = maxs[1] = -999999;
+			for (p = surf->polys; p; p = p->next)
+				for (k = 0, v = p->verts[0]; k < p->numverts; k++, v += VERTEXSIZE)
+				{
+					if (v[0] < mins[0]) mins[0] = v[0];
+					if (v[1] < mins[1]) mins[1] = v[1];
+					if (v[0] > maxs[0]) maxs[0] = v[0];
+					if (v[1] > maxs[1]) maxs[1] = v[1];
+				}
+			area = (maxs[0] - mins[0]) * (maxs[1] - mins[1]);
+			v = surf->polys->verts[0];
+			d2 = (v[0]-r_origin[0])*(v[0]-r_origin[0]) + (v[1]-r_origin[1])*(v[1]-r_origin[1])
+				+ eye*eye;
+			if (d2 < 64*64)
+				d2 = 64*64;
+			R_Reflect_AddCandidate (n, dist, area / d2);
+		}
+	}
+
+	return R_Reflect_ChoosePlane (out);
+}
+
+/*
+================
+R_Reflect_WaterSurface
+
+After EmitWaterPolys: blend the reflection over a world water surface that
+lies on this frame's reflection plane.  Leaves blending as blend_on had it
+and z writes on; the caller sets its texture and colour again.
+================
+*/
+qboolean R_Reflect_SurfOnPlane (msurface_t *fa)
+{
+	float	n[3], dist;
+
+	// the world's own surfaces only, not those of doors and other bmodels
+	if (fa < r_worldmodel->surfaces || fa >= r_worldmodel->surfaces + r_worldmodel->nummodelsurfaces)
+		return false;
+
+	VectorCopy (fa->plane->normal, n);
+	dist = fa->plane->dist;
+	if (fa->flags & SURF_PLANEBACK)
+	{
+		VectorNegate (n, n);
+		dist = -dist;
+	}
+	return R_Reflect_SamePlane (&r_reflect_plane, n, dist);
+}
+
+void R_Reflect_WaterSurface (msurface_t *fa, qboolean blend_on)
+{
+	glpoly_t	*p;
+
+#if R_REFLECT_SUPPORTED
+	if (!r_reflect_active || r_reflect_pass || !R_Reflect_SurfOnPlane (fa))
+		return;
+
+	GL_Reflect_BindForWater (0);
+	for (p = fa->polys; p; p = p->next)
+		GL_Reflect_DrawWaterPoly (p, 1.0f, &r_reflect_plane);
+
+	qglDepthMask (1);
+	if (!blend_on)
+		qglDisable (GL_BLEND);
+#endif
+}

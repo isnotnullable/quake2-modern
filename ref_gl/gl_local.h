@@ -106,6 +106,7 @@ typedef struct image_s
 #define	TEXNUM_IMAGES		1153
 
 #define		MAX_GLTEXTURES	1024
+#define	TEXNUM_REFLECT		(TEXNUM_IMAGES + MAX_GLTEXTURES + 1)	// after TEXNUM_CINEMATIC
 
 //===================================================================
 
@@ -296,6 +297,35 @@ void R_MarkLeaves (void);
 
 glpoly_t *WaterWarpPolyVerts (glpoly_t *p);
 void EmitWaterPolys (msurface_t *fa);
+
+/*
+** water reflections (r_reflect, ref_shared/r_reflect.h).  gl_rmain.c and
+** gl_rsurf.c run them; the GL_Reflect_* calls are the back end's: ref_gl's
+** are in gl_reflect.c (fixed function), ref_vk has its own.
+*/
+#include "../ref_shared/r_reflect.h"
+// ref_vk defines VK_REFLECT once its back end has the GL_Reflect_* calls
+#if defined(REF_VK) && !defined(VK_REFLECT)
+#define R_REFLECT_SUPPORTED	0
+#else
+#define R_REFLECT_SUPPORTED	1
+#endif
+extern	cvar_t	*r_reflect;
+extern	cvar_t	*r_reflect_scale;
+extern	qboolean		r_reflect_pass;		// drawing the mirrored view
+extern	qboolean		r_reflect_active;	// this frame's water has a reflection
+extern	reflect_plane_t	r_reflect_plane;
+extern	reflect_view_t	r_reflect_view;		// the main view, for R_Reflect_WaterST
+
+void R_Reflect_WaterSurface (msurface_t *fa, qboolean blend_on);
+qboolean R_Reflect_SurfOnPlane (msurface_t *fa);
+qboolean R_Reflect_FindPlane (reflect_plane_t *out);
+
+void GL_Reflect_BeginTarget (int w, int h);	// start drawing into the target
+void GL_Reflect_EndTarget (void);			// done: the target can be sampled
+void GL_Reflect_SetClipPlane (const reflect_plane_t *p);	// NULL = off
+void GL_Reflect_BindForWater (int unit);	// texture, blend, no z writes
+void GL_Reflect_DrawWaterPoly (glpoly_t *p, float alpha, const reflect_plane_t *plane);
 void R_AddSkySurface (msurface_t *fa);
 void R_ClearSkyBox (void);
 void R_DrawSkyBox (void);
