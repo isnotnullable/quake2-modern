@@ -1296,6 +1296,18 @@ or powerup tint, as in 8-bit. The 16:9 console background
 original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
 unchanged (`timedemo demo1` identical to `main`).
 
+Options and previews (`upscale-textures.ps1 -Gui`): a window, shared with the
+cinematics tool (`tools/upscale-common`), sets the AI model (`realesrgan-x4plus`,
+the anime and video models, or no AI for comparison), 2x or 4x files, an
+unsharp mask, the grain, whether lettering comes from the original, the
+contrast check, and the console background's size, which defaults to the
+desktop's height (a whole multiple of 240 lines, e.g. 1920x1440 at 1440p, so
+it isn't stretched up from 1280x960). Preview makes twelve samples (walls, a
+crate, a sign, skins, a menu item, the font, the help screen, the console
+background) with those settings, or one set per value of an option, and
+opens a page that shows them side by side with the original. Each model's AI
+outputs are kept, so changing a finish option only re-finishes.
+
 ### Examples
 
 Screenshots from the owner's PC: OpenGL at 2560x1440, the original
@@ -1822,7 +1834,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #64
+- **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
   drawn filtered in OpenGL; OpenGL no longer loads images before its image
   system is set up (the Video menu banner came out solid white). Signs that

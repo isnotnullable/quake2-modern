@@ -174,7 +174,7 @@ a share of the view. base2, the same frame in each renderer:
 
 Full write-up, with before and after examples:
 [AI-upscaled textures](../MODERN_CHANGES.md#ai-upscaled-textures).
-How to make them: [tools/upscale-textures](../tools/upscale-textures).
+How to make them: [tools/upscale-textures](../tools/upscale-textures) (`-Gui` opens a window with the options: AI model, 2x or 4x, sharpening, grain, lettering, console background size, and a preview page to compare them before the full run).
 
 Two options in the Video menu, both off by default:
 

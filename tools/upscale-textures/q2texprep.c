@@ -38,8 +38,11 @@ Software's data: keep them on your own machine, never commit or share them.
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
+#include <stdint.h>
 #define MKDIR(p) _mkdir (p)
 #else
+#include <dirent.h>
 #define MKDIR(p) mkdir (p, 0755)
 #endif
 
@@ -759,6 +762,8 @@ static int WarpWall (const entry_t *e)
 	return warp;
 }
 
+static int	export_redo;	// export --redo: also the images that already have a result
+
 static int Export (const char *gamedir, const char *workdir, const char *outdir, int pics)
 {
 	char	path[1024], work[256];
@@ -809,7 +814,7 @@ static int Export (const char *gamedir, const char *workdir, const char *outdir,
 			kept++;
 			continue;
 		}
-		if (FileExists (path))
+		if (!export_redo && FileExists (path))
 		{
 			skipped++;
 			continue;
@@ -1318,6 +1323,13 @@ metal, the opposite of what was wanted.)
 
 static double	grain_strength = GRAIN_STRENGTH;
 
+// finish options (upscale-textures.ps1 -Gui / -Preview)
+static const char	*ai_dir = "out";	// the AI's outputs under the work folder
+static int			out_scale = SCALE;	// 4, or 2: area-averaged down
+static double		sharpen_amount;		// unsharp mask on the AI surface, 0 = off
+static int			text_safe = 1;		// 0: AI everywhere, even on lettering
+static int			restore_contrast = 1;	// 0: no contrast check
+
 static unsigned GrainHash (const char *name)
 {
 	unsigned	h = 2166136261u;
@@ -1481,6 +1493,293 @@ static double AddGrain (byte *final, const byte *orig, int w, int h, int wrap, c
 	return added / (W*H);
 }
 
+/*
+Unsharp mask on the colour (3x3-tap Gaussian, sigma about 1 texel at 4x),
+for the -Sharpen option: the AI's surface can come out soft.
+*/
+static void Sharpen (byte *img, int w, int h, double amount)
+{
+	static const int	k[5] = {1, 4, 6, 4, 1};	// binomial, sum 16
+	float	*tmp = malloc (sizeof(float) * w * h * 3), *blur = malloc (sizeof(float) * w * h * 3);
+	int		x, y, c, i;
+
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+			for (c = 0 ; c < 3 ; c++)
+			{
+				float	sum = 0;
+
+				for (i = -2 ; i <= 2 ; i++)
+				{
+					int		xx = x + i < 0 ? 0 : x + i >= w ? w - 1 : x + i;
+
+					sum += k[i+2] * img[(y*w + xx)*4 + c];
+				}
+				tmp[(y*w + x)*3 + c] = sum / 16;
+			}
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < w ; x++)
+			for (c = 0 ; c < 3 ; c++)
+			{
+				float	sum = 0;
+
+				for (i = -2 ; i <= 2 ; i++)
+				{
+					int		yy = y + i < 0 ? 0 : y + i >= h ? h - 1 : y + i;
+
+					sum += k[i+2] * tmp[(yy*w + x)*3 + c];
+				}
+				blur[(y*w + x)*3 + c] = sum / 16;
+			}
+	for (i = 0 ; i < w * h ; i++)
+		for (c = 0 ; c < 3 ; c++)
+		{
+			double	v = img[i*4 + c] + amount * (img[i*4 + c] - blur[i*3 + c]);
+
+			img[i*4 + c] = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+		}
+	free (tmp);
+	free (blur);
+}
+
+/*
+-Scale 2: each 2x2 block averaged (colour weighted by alpha), in place.
+*/
+static void HalveScale (byte *img, int w, int h)
+{
+	int		x, y, c, W = w / 2, H = h / 2;
+
+	for (y = 0 ; y < H ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			const byte	*p[4];
+			byte		*d = img + (y*W + x)*4;
+			int			a = 0, i;
+			double		col[3] = {0, 0, 0};
+
+			p[0] = img + ((2*y)*w + 2*x)*4;
+			p[1] = p[0] + 4;
+			p[2] = p[0] + w*4;
+			p[3] = p[2] + 4;
+			for (i = 0 ; i < 4 ; i++)
+			{
+				a += p[i][3];
+				for (c = 0 ; c < 3 ; c++)
+					col[c] += p[i][c] * (p[i][3] + 1);
+			}
+			{
+				int		wsum = a + 4;
+				byte	out[4];
+
+				for (c = 0 ; c < 3 ; c++)
+					out[c] = (byte)(col[c] / wsum + 0.5);
+				out[3] = (byte)((a + 2) / 4);
+				memcpy (d, out, 4);
+			}
+		}
+}
+
+/*
+fit <png> <height>: scales a full-screen pic (the console background) to the
+desktop's height, for -ConsoleSize desktop.  Lanczos, on premultiplied alpha.
+*/
+static int Fit (const char *path, int height)
+{
+	int		w, h, comp, W, x, y, c;
+	byte	*in = stbi_load (path, &w, &h, &comp, 4), *out;
+	double	*tmp;
+
+	if (!in)
+	{
+		fprintf (stderr, "can't read %s\n", path);
+		return 1;
+	}
+	if (height <= 0 || height == h)
+	{
+		stbi_image_free (in);
+		return 0;
+	}
+	W = (int)((double)w * height / h + 0.5);
+	tmp = malloc (sizeof(double) * W * h * 4);
+	out = malloc (W * height * 4);
+	// horizontal, then vertical; the kernel widens when shrinking
+	for (y = 0 ; y < h ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			double	sx = (x + 0.5) * w / W - 0.5, sc = W < w ? (double)W / w : 1, acc[4] = {0, 0, 0, 0}, sum = 0;
+			int		k, lo = (int)floor (sx - 3 / sc), hi = (int)ceil (sx + 3 / sc);
+
+			for (k = lo ; k <= hi ; k++)
+			{
+				int			kk = k < 0 ? 0 : k >= w ? w - 1 : k;
+				double		wt = Lanczos3 ((k - sx) * sc);
+				const byte	*p = in + (y*w + kk)*4;
+
+				for (c = 0 ; c < 3 ; c++)
+					acc[c] += wt * p[c] * p[3] / 255.0;
+				acc[3] += wt * p[3];
+				sum += wt;
+			}
+			for (c = 0 ; c < 4 ; c++)
+				tmp[(y*W + x)*4 + c] = acc[c] / sum;
+		}
+	for (y = 0 ; y < height ; y++)
+		for (x = 0 ; x < W ; x++)
+		{
+			double	sy = (y + 0.5) * h / height - 0.5, sc = height < h ? (double)height / h : 1, acc[4] = {0, 0, 0, 0}, sum = 0;
+			int		k, lo = (int)floor (sy - 3 / sc), hi = (int)ceil (sy + 3 / sc);
+			byte	*d = out + (y*W + x)*4;
+
+			for (k = lo ; k <= hi ; k++)
+			{
+				int		kk = k < 0 ? 0 : k >= h ? h - 1 : k;
+				double	wt = Lanczos3 ((k - sy) * sc);
+
+				for (c = 0 ; c < 4 ; c++)
+					acc[c] += wt * tmp[(kk*W + x)*4 + c];
+				sum += wt;
+			}
+			for (c = 0 ; c < 4 ; c++)
+				acc[c] /= sum;
+			acc[3] = acc[3] < 0 ? 0 : acc[3] > 255 ? 255 : acc[3];
+			for (c = 0 ; c < 3 ; c++)
+			{
+				double	v = acc[3] > 0.5 ? acc[c] * 255 / acc[3] : 0;
+
+				d[c] = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5);
+			}
+			d[3] = (byte)(acc[3] + 0.5);
+		}
+	if (!stbi_write_png (path, W, height, 4, out, W*4))
+	{
+		fprintf (stderr, "can't write %s\n", path);
+		return 1;
+	}
+	printf ("%s: %ix%i\n", path, W, height);
+	stbi_image_free (in);
+	free (tmp);
+	free (out);
+	return 0;
+}
+
+/*
+smooth <indir> <outdir>: every PNG of indir at 4x, smoothly scaled (Smooth4x),
+in place of the AI's outputs: the -Model lanczos choice, no AI at all.
+*/
+static int SmoothDir (const char *indir, const char *outdir)
+{
+	char	path[1024];
+	int		n = 0;
+#ifdef _WIN32
+	struct _finddata_t	fd;
+	intptr_t			hnd;
+
+	snprintf (path, sizeof(path), "%s/*.png", indir);
+	hnd = _findfirst (path, &fd);
+	if (hnd == -1)
+		return 1;
+	do
+	{
+		const char	*fname = fd.name;
+#else
+	DIR				*dir = opendir (indir);
+	struct dirent	*de;
+
+	if (!dir)
+		return 1;
+	while ((de = readdir (dir)))
+	{
+		const char	*fname = de->d_name;
+		int			len = (int)strlen (fname);
+
+		if (len < 5 || strcmp (fname + len - 4, ".png"))
+			continue;
+#endif
+		{
+			int		w, h, comp;
+			byte	*in, *up;
+
+			snprintf (path, sizeof(path), "%s/%s", indir, fname);
+			in = stbi_load (path, &w, &h, &comp, 4);
+			if (!in)
+				continue;
+			up = Smooth4x (in, w, h);
+			snprintf (path, sizeof(path), "%s/%s", outdir, fname);
+			MakeDirs (path);
+			if (stbi_write_png (path, w*SCALE, h*SCALE, 4, up, w*SCALE*4))
+				n++;
+			free (up);
+			stbi_image_free (in);
+		}
+#ifdef _WIN32
+	} while (_findnext (hnd, &fd) == 0);
+	_findclose (hnd);
+#else
+	}
+	closedir (dir);
+#endif
+	printf ("%i images smoothly scaled into %s\n", n, outdir);
+	return 0;
+}
+
+/*
+originals <workdir> <outdir>: the original of every image in the manifest,
+as PNG, for the preview page's "before".
+*/
+static int Originals (const char *workdir, const char *outdir)
+{
+	char	path[1024], line[1024], gamedir[1024], name[256], kind[16];
+	FILE	*f;
+	int		n = 0;
+
+	snprintf (path, sizeof(path), "%s/gamedir.txt", workdir);
+	f = fopen (path, "r");
+	if (!f || !fgets (gamedir, sizeof(gamedir), f))
+	{
+		fprintf (stderr, "%s missing: run export first\n", path);
+		return 1;
+	}
+	gamedir[strcspn (gamedir, "\r\n")] = 0;
+	fclose (f);
+	if (!OpenPaks (gamedir))
+		return 1;
+	{
+		entry_t	*e = FindEntry ("pics/colormap.pcx");
+		byte	*raw, *pic;
+		int		w, h;
+
+		if (!e || !(raw = ReadEntry (e)) || !(pic = DecodePCX (raw, e->len, &w, &h, palette)))
+			return 1;
+		free (pic);
+		free (raw);
+	}
+	snprintf (path, sizeof(path), "%s/manifest.txt", workdir);
+	f = fopen (path, "r");
+	if (!f)
+		return 1;
+	while (fgets (line, sizeof(line), f))
+	{
+		int		w, h, pad, k;
+		entry_t	*e;
+		byte	*orig;
+
+		if (sscanf (line, "%15s %d %d %d %255s", kind, &w, &h, &pad, name) != 5)
+			continue;
+		for (k = 0 ; k < 5 && strcmp (kindnames[k], kind) ; k++)
+			;
+		if (k == 5 || !(e = FindEntry (name)) || !(orig = LoadOriginal (e, k, &w, &h)))
+			continue;
+		OutputPath (path, sizeof(path), outdir, name);
+		MakeDirs (path);
+		if (stbi_write_png (path, w, h, 4, orig, w*4))
+			n++;
+		free (orig);
+	}
+	fclose (f);
+	printf ("%i originals written to %s\n", n, outdir);
+	return 0;
+}
+
 static int Finish (const char *workdir, const char *outdir, int grain)
 {
 	char	path[1024], line[1024], gamedir[1024], name[256], kind[16], work[256];
@@ -1526,7 +1825,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 		if (sscanf (line, "%15s %d %d %d %255s", kind, &w, &h, &pad, name) != 5)
 			continue;
 		WorkName (work, sizeof(work), name);
-		snprintf (path, sizeof(path), "%s/out/%s.png", workdir, work);
+		snprintf (path, sizeof(path), "%s/%s/%s.png", workdir, ai_dir, work);
 		up = stbi_load (path, &uw, &uh, &comp, 3);
 		if (!up)
 		{
@@ -1604,8 +1903,12 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 				d[3] = orig[((y / SCALE) * w + x / SCALE) * 4 + 3];
 			}
 
-		texttex = (k == K_WALL || k == K_SKIN) ? TextTexture (name) : 0;
-		if (k == K_PIC && !strcmp (name, "pics/conchars.pcx"))
+		texttex = text_safe && (k == K_WALL || k == K_SKIN) ? TextTexture (name) : 0;
+		if (sharpen_amount > 0 && !texttex && !(k == K_PIC && text_safe && TextPic (name)))
+			Sharpen (final, w*SCALE, h*SCALE, sharpen_amount);
+		if (!text_safe)
+			;
+		else if (k == K_PIC && !strcmp (name, "pics/conchars.pcx"))
 		{
 			FontOutline (final, orig, w, h);
 			printf ("%s: original glyphs with sharpened outlines (font)\n", name);
@@ -1637,7 +1940,7 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 			double	ostd = LumaStd (orig, w, h, 1), ratio;
 
 			ratio = ostd > 2 ? LumaStd (final, w, h, SCALE) / ostd : 1;
-			if (ratio < MIN_STD_RATIO)
+			if (restore_contrast && ratio < MIN_STD_RATIO)
 			{
 				double	after = BackProject (final, orig, w, h, k == K_WALL);
 
@@ -1675,7 +1978,9 @@ static int Finish (const char *workdir, const char *outdir, int grain)
 			grained++;
 		}
 		MakeDirs (path);
-		if (!stbi_write_png (path, w*SCALE, h*SCALE, 4, final, w*SCALE*4))
+		if (out_scale != SCALE)
+			HalveScale (final, w*SCALE, h*SCALE);
+		if (!stbi_write_png (path, w*out_scale, h*out_scale, 4, final, w*out_scale*4))
 			fprintf (stderr, "can't write %s\n", path);
 		else
 			done++;
@@ -2113,7 +2418,18 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 int main (int argc, char **argv)
 {
 	if (argc >= 5 && !strcmp (argv[1], "export"))
-		return Export (argv[2], argv[3], argv[4], argc >= 6 && !strcmp (argv[5], "--pics"));
+	{
+		int		i, pics = 0;
+
+		for (i = 5 ; i < argc ; i++)
+			if (!strcmp (argv[i], "--pics"))
+				pics = 1;
+			else if (!strcmp (argv[i], "--redo"))
+				export_redo = 1;
+		return Export (argv[2], argv[3], argv[4], pics);
+	}
+	if (argc == 4 && !strcmp (argv[1], "smooth"))
+		return SmoothDir (argv[2], argv[3]);
 	if (argc >= 4 && !strcmp (argv[1], "finish"))
 	{
 		int		i;
@@ -2123,8 +2439,27 @@ int main (int argc, char **argv)
 				grain_strength = 0;
 			else if (!strcmp (argv[i], "--grain") && i + 1 < argc)
 				grain_strength = atof (argv[++i]);
+			else if (!strcmp (argv[i], "--ai-dir") && i + 1 < argc)
+				ai_dir = argv[++i];
+			else if (!strcmp (argv[i], "--scale") && i + 1 < argc)
+				out_scale = atoi (argv[++i]) == 2 ? 2 : SCALE;
+			else if (!strcmp (argv[i], "--sharpen") && i + 1 < argc)
+				sharpen_amount = atof (argv[++i]);
+			else if (!strcmp (argv[i], "--text") && i + 1 < argc)
+				text_safe = strcmp (argv[++i], "ai") != 0;
+			else if (!strcmp (argv[i], "--no-restore"))
+				restore_contrast = 0;
+			else
+			{
+				fprintf (stderr, "unknown finish option %s\n", argv[i]);
+				return 1;
+			}
 		return Finish (argv[2], argv[3], grain_strength > 0);
 	}
+	if (argc == 4 && !strcmp (argv[1], "originals"))
+		return Originals (argv[2], argv[3]);
+	if (argc == 4 && !strcmp (argv[1], "fit"))
+		return Fit (argv[2], atoi (argv[3]));
 	if (argc == 5 && !strcmp (argv[1], "wide-prep"))
 		return WidePrep (argv[2], argv[3], argv[4]);
 	if ((argc == 5 || argc == 6) && !strcmp (argv[1], "wide-finish"))
@@ -2133,8 +2468,12 @@ int main (int argc, char **argv)
 		return WideFinish (argv[2], argv[3], argv[4]);
 	}
 	fprintf (stderr,
-		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics]\n"
-		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain]\n"
+		"usage: q2texprep export <gamedir> <workdir> <outdir> [--pics] [--redo]\n"
+		"       q2texprep smooth <indir> <outdir>\n"
+		"       q2texprep finish <workdir> <outdir> [--grain <n>|--no-grain] [--ai-dir <dir>]\n"
+		"                 [--scale 2|4] [--sharpen <n>] [--text safe|ai] [--no-restore]\n"
+		"       q2texprep originals <workdir> <outdir>\n"
+		"       q2texprep fit <png> <height>\n"
 		"       q2texprep wide-prep <conback.png> <canvas.png> <mask.png>\n"
 		"       q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]\n");
 	return 1;
