@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #62](https://github.com/isnotnullable/quake2-modern/pull/62): text-safe AI walls and skins with lettering (signs, panels, crates, weapon markings)
+None right now.
 
 ## Plan
 
@@ -505,7 +505,39 @@ Full-game numbers (timedemo, by build and CPU setup) are in
 
 ### Software renderer performance
 
-![Software renderer fps by build and by CPU setup](docs/fps-history.svg)
+![Software renderer fps / 100 by CPU cores and threads, three looks](docs/bench/sw-thread-scaling.svg)
+
+Thread scaling on the Threadripper 2990WX (Zen+, 32 cores / 64 threads, GTX
+1080 Ti), timedemo demo1 at 2560 × 1440, 64-bit build r308 (`main` plus the
+64-bit fixes and `sw_threads` up to 64 from
+[PR #63](https://github.com/isnotnullable/quake2-modern/pull/63); the renderer
+is otherwise unchanged and its default, `sw_threads 0`, still stops at 32
+threads), 2 runs a cell. Each setup is a process affinity mask over whole cores
+(with or without their SMT sibling) and as many render threads as logical
+CPUs, main thread included, unpinned. The scale is fps / 100 like the other
+benchmark charts: 1.00 = 100 fps. Raw numbers:
+[docs/bench/sw-thread-scaling.csv](docs/bench/sw-thread-scaling.csv).
+
+| Setup | 8-bit | true colour | true colour + AI textures | 32-bit build: 8-bit / true colour / AI |
+|---|---|---|---|---|
+| 8c8t | 136.6 | 69.9 | 52.1 | 141.1 / 74.0 / 49.7 |
+| 8c16t | 146.6 | 75.5 | 56.3 | 155.2 / 81.3 / 57.6 |
+| 16c16t | 131.8 | 79.7 | 65.2 | 144.9 / 82.7 / 61.5 |
+| 16c32t | 138.2 | 87.2 | 69.3 | 152.2 / 93.3 / 68.1 |
+| 32c32t | 140.2 | 90.8 | 77.4 | (a 32-bit process can use at most 32 logical CPUs) |
+| 32c64t | 133.2 | 93.2 | 76.0 | |
+
+- The 8-bit renderer peaks at one die with SMT (8c16t); spreading over more
+  dies doesn't help it, as its serial part and the present dominate.
+- True colour keeps scaling to all 32 cores and 64 threads (70 to 93 fps).
+- The AI-upscaled textures cost about a quarter of true colour's speed and
+  scale best: 52 to 77 fps from 8 to 32 cores, flat from 32 to 64 threads.
+- The 64-bit build picks AVX2 (start-up timing: C 280, SSE2 250, AVX2 230 us)
+  where the 32-bit one picks SSE2 + SSE4.1, and is 4 to 10% slower in 8-bit
+  and true colour; it is faster with the AI textures from 16 cores up.
+
+Earlier builds (32-bit, sw_threads auto, filter on and off), from the history
+chart this one replaces ([docs/fps-history.svg](docs/fps-history.svg)):
 
 All numbers are from `timedemo demo1` at 2560 × 1440 on one PC: AMD Threadripper 2990WX (32 cores / 64 threads, Zen+) with a GTX 1080 Ti. Other CPUs will differ. "Filter on" is `sw_texfilter 1`: before v9 it meant the old ordered-dither blend, and from v9 on it means the true-colour, GL-like look. "Filter off" is the classic 8-bit renderer.
 
@@ -1176,11 +1208,22 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #63
+  Software renderer thread scaling on the 2990WX (8c8t to 32c64t; 8-bit,
+  true colour, true colour + AI textures) replaces the first chart of the
+  performance section. For it: a 64-bit Windows build works (id's pointer
+  casts to long cut addresses above 4 GB; the profiler builds), and
+  `sw_threads N` goes up to 64 (the default still stops at 32).
+  - `2fdf9bf` isnotnullable (Opus 5.5): ref_soft: sw_threads N up to 64 (default unchanged)
+  - `2e9767a` isnotnullable (Opus 5.5): ref_soft: profiler builds for 64-bit Windows
+  - `4f02214` isnotnullable (Opus 5.5): ref_soft: 64-bit Windows fixes (pointers cast to long)
+  - `pending` isnotnullable (Opus 5.5): Docs: software thread-scaling chart
+
+- **`6ea2d80`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #62
   AI walls and skins with lettering (signs, panels, crates, rocket and bomb
   markings) take their letters from the smoothly scaled original, no grain.
   - `e78b45c` isnotnullable (Opus 5.5): AI textures: text-safe walls and skins with lettering
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #62
+  - `23e8f0c` isnotnullable (Opus 5.5): Changelog: PR #62
 
 - **`b404133`** · 2026-12-15 17:04 · isnotnullable (Opus 5.5) · merge of PR #61
   AI menu and HUD art: lettering drawn smooth (Lanczos) instead of Scale4x;
