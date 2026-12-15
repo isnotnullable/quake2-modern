@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Benchmark: where each frame's time goes ([PR #43](https://github.com/isnotnullable/quake2-modern/pull/43))
+None right now.
 
 ## Plan
 
@@ -969,6 +969,7 @@ they were re-authored in UTC with the same content.)
   it, and (software) the part drawn by all render threads, so the serial
   part shows up on many-core machines.
   - `ab346d4` isnotnullable (Opus 5.5): Benchmark: where each frame's time goes
+  - `0de4c6d` isnotnullable (Opus 5.5): Docs: per-frame time split (PR #43)
 
 - **`37a0a1f`** · 2026-12-15 01:27 · isnotnullable (Opus 5.5) · merge of PR #41
   Software renderer: the sky is drawn by every render thread, queued with
