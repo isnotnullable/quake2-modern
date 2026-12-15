@@ -1226,7 +1226,8 @@ they were re-authored in UTC with the same content.)
   - `63b983d` isnotnullable (Opus 5.5): Plan: mod installer design
   - `ba00d1c` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
   - `939724a` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
-  - `pending` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
+  - `b6658a7` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
+  - `pending` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
