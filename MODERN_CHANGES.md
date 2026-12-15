@@ -82,10 +82,10 @@ Ground rules for everything below:
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
-- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
+- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); round particles at OpenGL's size ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
-- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)); see [Other machines](#other-machines)
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)); each frame's time split into the 3D view, presenting and threaded work ([PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines)
 
 ### In progress
 
@@ -94,7 +94,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Full settings menus | not started | Next |
-| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; cloud captures of 6 community demos in all three renderers, the owner's-PC Vulkan run, and the renderer diff list in progress. Golden images checked in CI on every pull request (software, OpenGL on llvmpipe, Vulkan on lavapipe). Next: one scene per effect, weekly median-of-3 PC timedemo |
+| Render-parity tests on old deathmatch demos; stress-test demos | branch `claude/project-thread-uiu1nl` | Deterministic `test_shots` mode and `tools/rendertest` done; 32/48/64-player stress-test demos recorded; cloud captures of 6 community demos in all three renderers, the owner's-PC runs, and the renderer diff list in progress. Golden images checked in CI on every pull request (software, OpenGL on llvmpipe, Vulkan on lavapipe). Next: one scene per effect, weekly median-of-3 PC timedemo |
 
 ### Open pull requests
 
@@ -133,6 +133,10 @@ All rendering work comes first, then the other features.
      stage showed the real cause: the sky was drawn by the main thread
      alone. It now goes to every thread
      ([PR #41](https://github.com/isnotnullable/quake2-modern/pull/41)).
+   - Stress-test demos for the next run are ready: 32, 48 and 64 players on
+     q2dm1, 3 minutes each, recorded with `tools/rendertest/fakebots.py`
+     (not stored here). The 32-player one loses no frames and is the one to
+     index against OpenGL.
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -352,7 +356,7 @@ tree but are no longer built.
 * The window only minimizes on focus loss in exclusive mode.
 * The Windows build is DPI-aware, so display scaling (125%, 150%) does not blur
   the window or misreport the desktop size.
-* **Vsync** is one setting for both renderers, `vid_vsync`: 0 off (default),
+* **Vsync** is one setting for all three renderers, `vid_vsync`: 0 off (default),
   1 on, 2 adaptive (tears only when a frame is late; on where the driver
   lacks it). It replaces `sw_vsync` and id's `gl_swapinterval`.
 
@@ -761,7 +765,7 @@ Options > cinematics picks which version plays (`cin_mode`):
 If the chosen version is missing (the id logo has no HD version, for example),
 the classic `.cin` plays. HD/AI videos keep their own aspect, are timed by the
 frame numbers in their Ogg granule positions (encoders, the remaster's included,
-leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by both renderers, and their audio is resampled
+leave out unchanged frames, and the previous picture stays up for them), are drawn in true colour by every renderer, and their audio is resampled
 for the mixer (switched to 44 kHz while they play). The GL cinematic texture is
 re-created after `vid_restart`.
 
@@ -868,7 +872,7 @@ All are saved to `config.cfg` unless noted.
 | `sw_mode` / `gl_mode` | 25 with modern defaults | modes 10 to 25 and -1 added (see [Widescreen modes](#widescreen-modes)) |
 | `r_customwidth`, `r_customheight` | 1920, 1080 | size for mode -1 |
 | `sw_keepaspect` | 1 | software: bars instead of stretching when scaling |
-| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (both renderers) |
+| `vid_vsync` | 0 | 0 off, 1 on, 2 adaptive (all three renderers) |
 | `vid_maxfps` | -1 | frames drawn per second: -1 monitor refresh, 0 no limit, N |
 | `cl_async` | 1 | 1 draw frames independently of moves sent; 0 id's single rate |
 | `cl_maxfps` | 90 | moves sent per second (unchanged; also the frame cap with `cl_async 0`) |
@@ -993,7 +997,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #43
+- **`42b68d5`** · 2026-12-15 01:31 · isnotnullable (Opus 5.5) · merge of PR #43
   Benchmark results split each frame's time into the 3D view, presenting
   it, and (software) the part drawn by all render threads, so the serial
   part shows up on many-core machines.

@@ -28,7 +28,7 @@ The engine has a test mode for this (see `client/cl_main.c`):
   software renderer) in all three renderers.
 
 Two runs of the same renderer give bit-identical screenshots (checked for
-software and OpenGL on Mesa).
+all three renderers on Mesa, on demos and on maps).
 
 ## Scripts
 
