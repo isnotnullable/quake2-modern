@@ -91,7 +91,7 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Water reflections, OpenGL and Vulkan | [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) | Both renderers match on the water test scenes; next is a check on the owner's GTX 1080 Ti |
+| Water reflections, OpenGL and Vulkan | [PR #29](https://github.com/isnotnullable/quake2-modern/pull/29) | Both renderers match on the water test scenes and on the owner's GTX 1080 Ti |
 | Water reflections, software renderer | renderer work | Same plane, view and fresnel as OpenGL and Vulkan (`ref_shared/r_reflect.h`) |
 | Full settings menus | not started | Next |
 
@@ -663,8 +663,12 @@ and Vulkan; the software renderer follows with the same design).
 * Checked with the water scenes in `tools/scenes` on Mesa's drivers: OpenGL
   and Vulkan differ in under 0.1% of pixels with reflections on, reflections
   change about 5% of the base2 water scene, and under water nothing changes.
-  The Vulkan validation layer reports no errors. Not yet checked on the
-  owner's GTX 1080 Ti.
+  The Vulkan validation layer reports no errors.
+* On the owner's GTX 1080 Ti at 2560x1440 the two renderers' reflections
+  match (0.13% of pixels differ) and nothing changes under water. The cost
+  is the second scene pass: turning in place over base2's water
+  (`timerefresh`), OpenGL drops from about 1,280 to 730 fps and Vulkan from
+  about 1,260 to 880 fps.
 
 ## Cinematics
 
@@ -899,7 +903,8 @@ they were re-authored in UTC with the same content.)
   - `c88c539` isnotnullable (Opus 5.5): Water reflections: shared math and the GL renderer (r_reflect)
   - `94c6266` isnotnullable (Opus 5.5): Water reflections in Vulkan; leave the water's underside out of the mirror
   - `b6b4844` isnotnullable (Opus 5.5): Merge main into water-reflections
-  - `pending` isnotnullable (Opus 5.5): Docs: water reflections
+  - `a4dbb05` isnotnullable (Opus 5.5): Docs: water reflections
+  - `pending` isnotnullable (Opus 5.5): Docs: water reflections on the GTX 1080 Ti
 - **`ad8a2b2`** · 2026-12-14 23:56 · isnotnullable (Opus 5.5)
   Plan: Pure and Modern game DLLs, so gameplay extras can be switched on
   the next map without touching id's game code; scope rule updated to
