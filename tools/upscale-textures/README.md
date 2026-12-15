@@ -32,7 +32,10 @@ scaled (Lanczos-3 on premultiplied alpha), which keeps every glyph's shape witho
 pixel stair steps that Scale4x, used before, drew 4x as big. Small or dim lettering
 (steps under 48) is caught where fainter steps cluster (8 or more over 20 in a 7x7 window),
 and that whole patch is drawn the same way. Their cut-outs are smoothed
-the same way too. `-Pics` also makes a 16:9 console
+the same way too. Wall textures and model skins with lettering (`text_textures`:
+signs, exit boards, labelled panels, stencilled crates and doors, the rocket and bomb
+markings) are finished the same way as the text pics, and get no grain, which would
+speckle the letters. `-Pics` also makes a 16:9 console
 background (`pics/conback_wide.png`): `q2texprep wide-prep` puts the upscaled 4:3 original in
 the middle of a 16:9 canvas, Stable Diffusion 1.5 inpainting
 ([stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), Vulkan, with
