@@ -100,7 +100,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #59](https://github.com/isnotnullable/quake2-modern/pull/59): docs: AI-upscaled texture examples
+None right now.
 
 ## Plan
 
@@ -538,18 +538,32 @@ rebuilds this part from all of them. See
 <!-- bench:begin -->
 ![timedemo fps by machine](docs/bench/fps-by-machine.svg)
 
-| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
-|---|---|---|---|---|---|---|---|---|
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x |
-| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x |
+| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL | Vulkan / OpenGL |
+|---|---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 5418ac2 | 89.4 (1% low 60) | 951.7 (1% low 575) | 1040.8 (1% low 671) | 0.09x | 1.09x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | stress | 2560x1440 | 5418ac2 | 83.8 (1% low 49) | 702.9 (1% low 319) | 724.9 (1% low 361) | 0.12x | 1.03x |
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 0de4c6d | 73.2 (1% low 49) | 1621.2 (1% low 741) | 959.6 (1% low 549) | 0.05x | 0.59x |
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+Each chart below is one benchmark run (one machine, one demo, one build), newest build first. Every renderer, OpenGL included, is drawn on the same fixed scale: fps on each frame divided by 100, so 1.00 = 100 fps and 1.09 = 109 fps, higher is faster. Noise in one renderer's fps doesn't move the others' lines.
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, stress: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+**demo1, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 9.52 (952 fps); Vulkan 10.41 (1041 fps); software 0.89 (89 fps).
 
-![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
+![demo1, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-demo1.svg)
+
+**stress, build r261 5418ac2, 2026-12-15 (newest):** OpenGL 7.03 (703 fps); Vulkan 7.25 (725 fps); software 0.84 (84 fps).
+
+![stress, build r261 5418ac2: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-r261-stress.svg)
+
+**demo1, build r232 0de4c6d, 2026-12-15 (older build):** OpenGL 16.21 (1621 fps); Vulkan 9.60 (960 fps); software 0.73 (73 fps).
+
+![demo1, build r232 0de4c6d: each renderer's fps per frame divided by 100](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
+
+On the 2990WX, OpenGL itself lands at about 950 or about 1,600 fps on demo1
+from one run to the next with the same build and settings: 1,621 in the
+older run, 952 in the newest. Vulkan's own fps is about the same in both
+(960 and 1,041), so the table's Vulkan / OpenGL column (0.59x against
+1.09x) moves with OpenGL's noise; the charts' fixed scale doesn't.
 
 #### By core count (v18)
 
@@ -1147,11 +1161,21 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #60
+  Benchmark charts that can't be misread: the per-frame charts draw every
+  renderer, OpenGL included, on one fixed scale (fps / 100, so 1.09 = 109
+  fps), so noise in OpenGL's fps no longer moves the other lines. Each
+  title names its demo, build and date; a caption above each chart gives
+  the numbers; newest build first; the table gains a Vulkan / OpenGL
+  column, with a note on OpenGL's run-to-run spread on the 2990WX.
+  - `f33a880` isnotnullable (Opus 5.5): Benchmark charts: clear titles, captions and order
+  - `pending` isnotnullable (Opus 5.5): Benchmark charts: every renderer on a fixed 100-fps scale
+
+- **`2e5c63a`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot
   pairs with 1:1 details (screenshots only, no textures).
   - `5347305` isnotnullable (Opus 5.5): Docs: AI-upscaled texture examples (screenshots)
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #59
+  - `68c58b8` isnotnullable (Opus 5.5): Changelog: PR #59
 
 - **`66d2261`** · 2026-12-15 14:36 · isnotnullable (Opus 5.5) · merge of PR #58
   Software renderer: AI-upscaled walls (nearest mip) and model skins at 2x
