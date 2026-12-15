@@ -101,7 +101,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- Software renderer: set up model triangles on every thread ([PR #52](https://github.com/isnotnullable/quake2-modern/pull/52))
+None right now.
 
 ## Plan
 
@@ -1027,7 +1027,9 @@ they were re-authored in UTC with the same content.)
   chosen timedemo frames for image checks between builds.
   - `01da73c` isnotnullable (Opus 5.5): ref_soft: set up model triangles on every thread
   - `36b18df` isnotnullable (Opus 5.5): Docs: PR #52 in the changelog
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #50 hash
+  - `3ba1762` isnotnullable (Opus 5.5): Merge branch 'main' into soft-alias-setup-mt
+  - `ea00d81` isnotnullable (Opus 5.5): Docs: PR #50 hash
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #52 merged
 
 - **`e828e04`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #50
   Multiplayer demos, like the 32-player stress demo, play as timedemos:
