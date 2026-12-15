@@ -697,6 +697,11 @@ typedef void (*tc_bilerp_fn_t) (const byte *pbase, const unsigned *pbase32, int 
 extern cvar_t	*sw_simd;
 extern int		r_simd_level, r_simd_cpu;
 extern tc_bilerp_fn_t	tc_bilerp_run;
+typedef void (*tc_compose_fn_t) (unsigned *d, const byte *s8, const byte *i8, const unsigned *tc, int w,
+	unsigned tag, const unsigned *gr, const unsigned *gg, const unsigned *gb, const unsigned *pal8);
+typedef void (*tc_pal_fn_t) (unsigned *d, const byte *s8, int w, const unsigned *pal);
+extern tc_compose_fn_t	tc_compose_row;
+extern tc_pal_fn_t		tc_pal_row;
 void R_SimdInit (void);
 void D_DrawZSpans (espan_t *pspans);
 void Turbulent8 (espan_t *pspan);

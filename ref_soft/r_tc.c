@@ -640,6 +640,11 @@ static void TC_ComposeBand (int band, void *arg)
 
 		if (!c->tc)
 		{
+			if (tc_pal_row)
+			{
+				tc_pal_row (d, s8, w, pal);
+				continue;
+			}
 			for (x=0 ; x<w ; x++)
 				d[x] = pal[s8[x]];
 			continue;
@@ -648,6 +653,13 @@ static void TC_ComposeBand (int band, void *arg)
 		{
 			const byte		*i8 = tc_index8 + y*w;
 			const unsigned	*tc = tc_buffer + y*w;
+
+			if (tc_compose_row)
+			{
+				// AVX2 (r_simd.c): the same pixels as the loop below
+				tc_compose_row (d, s8, i8, tc, w, tag, c->gr, c->gg, c->gb, c->pal8);
+				continue;
+			}
 
 			for (x=0 ; x<w ; x++)
 			{

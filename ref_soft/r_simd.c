@@ -40,6 +40,8 @@ cvar_t		*sw_simd;
 int			r_simd_level;			// 0 C, 1 SSE2, 2 AVX2: what is in use
 int			r_simd_cpu;				// the most this CPU can run
 tc_bilerp_fn_t	tc_bilerp_run;		// NULL: the C loop in D_DrawSpans16_TC_P
+tc_compose_fn_t	tc_compose_row;		// NULL: the C loops in TC_ComposeBand
+tc_pal_fn_t		tc_pal_row;
 
 #ifdef SIMD_X86
 
@@ -221,6 +223,72 @@ static void TC_BilerpRun_AVX2 (const byte *pbase, const unsigned *pbase32, int c
 	}
 }
 
+/*
+=================
+TC_ComposeRow_AVX2 / TC_PalRow_AVX2
+
+One row of TC_ComposeBand (r_tc.c), eight pixels a step: a true-colour
+pixel still tagged this frame and still under the same 8-bit pixel goes
+through the gamma tables, any other through the 8-bit palette.  The tables
+are read by gathers; the same values as the C loop.
+=================
+*/
+TARGET_AVX2
+static void TC_ComposeRow_AVX2 (unsigned *d, const byte *s8, const byte *i8, const unsigned *tc, int w,
+	unsigned tag, const unsigned *gr, const unsigned *gg, const unsigned *gb, const unsigned *pal8)
+{
+	const __m256i	ff = _mm256_set1_epi32 (0xFF);
+	const __m256i	vtag = _mm256_set1_epi32 ((int)tag);
+	int				x = 0;
+
+	for ( ; x + 8 <= w ; x += 8)
+	{
+		__m256i	v = _mm256_loadu_si256 ((const __m256i *)(tc + x));
+		__m256i	a = _mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(s8 + x)));
+		__m256i	b = _mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(i8 + x)));
+		__m256i	m = _mm256_and_si256 (_mm256_cmpeq_epi32 (_mm256_srli_epi32 (v, 24), vtag), _mm256_cmpeq_epi32 (a, b));
+		int		mm = _mm256_movemask_ps (_mm256_castsi256_ps (m));
+		__m256i	out;
+
+		if (mm == 0xFF)
+			out = _mm256_or_si256 (_mm256_or_si256 (
+				_mm256_i32gather_epi32 ((const int *)gr, _mm256_and_si256 (_mm256_srli_epi32 (v, 16), ff), 4),
+				_mm256_i32gather_epi32 ((const int *)gg, _mm256_and_si256 (_mm256_srli_epi32 (v, 8), ff), 4)),
+				_mm256_i32gather_epi32 ((const int *)gb, _mm256_and_si256 (v, ff), 4));
+		else if (mm == 0)
+			out = _mm256_i32gather_epi32 ((const int *)pal8, a, 4);
+		else
+		{
+			__m256i t = _mm256_or_si256 (_mm256_or_si256 (
+				_mm256_i32gather_epi32 ((const int *)gr, _mm256_and_si256 (_mm256_srli_epi32 (v, 16), ff), 4),
+				_mm256_i32gather_epi32 ((const int *)gg, _mm256_and_si256 (_mm256_srli_epi32 (v, 8), ff), 4)),
+				_mm256_i32gather_epi32 ((const int *)gb, _mm256_and_si256 (v, ff), 4));
+			out = _mm256_blendv_epi8 (_mm256_i32gather_epi32 ((const int *)pal8, a, 4), t, m);
+		}
+		_mm256_storeu_si256 ((__m256i *)(d + x), out);
+	}
+	for ( ; x<w ; x++)
+	{
+		unsigned v = tc[x];
+		if ((v >> 24) == tag && s8[x] == i8[x])
+			d[x] = gr[(v >> 16) & 0xFF] | gg[(v >> 8) & 0xFF] | gb[v & 0xFF];
+		else
+			d[x] = pal8[s8[x]];
+	}
+}
+
+TARGET_AVX2
+static void TC_PalRow_AVX2 (unsigned *d, const byte *s8, int w, const unsigned *pal)
+{
+	int x = 0;
+
+	for ( ; x + 8 <= w ; x += 8)
+		_mm256_storeu_si256 ((__m256i *)(d + x), _mm256_i32gather_epi32 ((const int *)pal,
+			_mm256_cvtepu8_epi32 (_mm_loadl_epi64 ((const __m128i *)(s8 + x))), 4));
+	for ( ; x<w ; x++)
+		d[x] = pal[s8[x]];
+}
+
 /* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
 static int R_SimdDetect (void)
 {
@@ -359,6 +427,8 @@ void R_SimdInit (void)
 
 	sw_simd->modified = false;
 	tc_bilerp_run = NULL;
+	tc_compose_row = NULL;
+	tc_pal_row = NULL;
 	r_simd_level = 0;
 	r_simd_cpu = 0;
 
@@ -414,7 +484,11 @@ void R_SimdInit (void)
 	if (level == 1)
 		tc_bilerp_run = TC_BilerpRun_SSE2;
 	else if (level == 2)
+	{
 		tc_bilerp_run = TC_BilerpRun_AVX2;
+		tc_compose_row = TC_ComposeRow_AVX2;
+		tc_pal_row = TC_PalRow_AVX2;
+	}
 #else
 	(void)want;
 	(void)level;
