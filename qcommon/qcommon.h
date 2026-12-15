@@ -207,7 +207,11 @@ enum svc_ops_e
 	svc_playerinfo,				// variable
 	svc_packetentities,			// [...]
 	svc_deltapacketentities,	// [...]
-	svc_frame
+	svc_frame,
+
+	// engine extensions, sent only to clients that announce them in their
+	// userinfo (see sv_main.c); id's clients never receive these
+	svc_railcolor			// [byte] player number [byte] colour (cl_railcolor)
 };
 
 //==============================================

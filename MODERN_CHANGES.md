@@ -96,7 +96,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Next: the main thread's own work (edge scan, model setup, about 4 ms a frame on 32 threads), thread scaling on the 2990WX, and the 32-player stress demo |
-| Full settings menus, Modern game, objective compass | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: per-player rail colours, then first-run setup asks the Pure Q2 / Modern question |
+| Full settings menus, Modern game, objective compass, railgun colours | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), open | See [Settings menus](#settings-menus) and [Modern game](#modern-game). Next: first-run setup asks the Pure Q2 / Modern question |
 
 ### Open pull requests
 
@@ -104,8 +104,8 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): full
   settings menus with the Pure Q2 / Modern preset, the Modern game and its
-  objective compass (see [Settings menus](#settings-menus) and
-  [Modern game](#modern-game)).
+  objective compass, per-player railgun colours (see
+  [Settings menus](#settings-menus) and [Modern game](#modern-game)).
 
 ## Plan
 
@@ -166,7 +166,9 @@ All rendering work comes first, then the other features.
      - Research stretch goal: train bots by imitation learning from old
        recorded demos of mods being played.
    - **Per-player railgun trail colours** (for railgun/instagib matches).
-     **Modern only.**
+     **Modern only.** Done in
+     [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), see
+     [Railgun trail colours](#railgun-trail-colours-cl_railcolor).
      Each player picks a colour (`cl_railcolor`, with a menu option) and
      everyone sees each shooter's trail in that shooter's colour. Done in the
      engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
@@ -900,7 +902,7 @@ the cursor.
 | Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
 | Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections; OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, and for OpenGL 8-bit textures and sync every frame |
 | Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames |
-| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, objective compass (only when the Modern game is installed) |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, objective compass (only when the Modern game is installed) |
 
 Every page except Video applies a change at once. The Video page applies
 everything when you leave it with Esc ("cancel" drops the changes, "undo
@@ -925,6 +927,7 @@ frame rate, menu size, Hor+) are not part of it.
 | `r_upscaled_pics` | 0 | 1 (AI menu and HUD art, where made) |
 | `cin_mode` | 0 (classic) | 1 (HD remaster; classic where it isn't installed) |
 | `r_reflect` | 0 | left as it is (it costs speed) |
+| `cl_railcolor` | 0 (id's blue) | left as it is |
 | `cl_compass` | 0 | left as it is (off unless chosen) |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
@@ -963,6 +966,27 @@ fires it). Levels visited are kept for the whole game and in its saves; when
 every exit leads somewhere already visited the line goes away. It is a
 per-player setting (in userinfo), so each co-op player chooses.
 
+### Railgun trail colours (`cl_railcolor`)
+
+Engine only, no game library change, so stock game libraries and mods keep
+working; off (id's blue) in Pure Q2. Each player picks a colour in Options >
+interface: classic, red, orange, yellow, green, cyan, violet, pink or white
+(palette ramps, so it works in every renderer).
+
+* The client sends its colour in its userinfo (`cl_railcolor`) and says it
+  understands the engine's extensions with `cl_extensions 1`.
+* The server sends every player's colour (`svc_railcolor`, an engine
+  message after id's last one) only to clients with `cl_extensions`, so id's
+  clients never receive it: the whole table when a client enters the game,
+  and one player's colour when it changes.
+* The client finds a `TE_RAILTRAIL`'s shooter as the player standing closest
+  to where the trail starts (the gun), and draws it in that player's colour.
+  Your own trails are always your colour.
+* On servers that relay no colours (id's, other engines) every trail is
+  drawn in your own `cl_railcolor`.
+* A demo recorded on such a server holds `svc_railcolor` and plays back
+  only in this engine.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -987,6 +1011,8 @@ All are saved to `config.cfg` unless noted.
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
 | `cl_compass` | 0 | Modern game: objective compass (userinfo) |
+| `cl_railcolor` | 0 | railgun trail colour: 0 id's blue, 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 violet, 7 pink, 8 white (userinfo) |
+| `cl_extensions` | 1 | userinfo flag: this client understands the engine's extra server messages (read-only) |
 | `cin_hdpath` | "" | folder of the remaster's `.ogv` files (overrides the Steam search) |
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
@@ -1100,9 +1126,12 @@ they were re-authored in UTC with the same content.)
   stale pointer when a latched cvar (`game`) was set twice. The Modern game
   (`modern/`, id's game code plus extras under `Q2_MODERN`) with the
   objective compass, pointing at the nearest exit to an unvisited level.
+  Per-player railgun trail colours, relayed by the engine's server only to
+  clients that announce `cl_extensions`.
   - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
-  - `pending` isnotnullable (Opus 5.5): Modern game library and the objective compass
+  - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
+  - `pending` isnotnullable (Opus 5.5): Per-player railgun trail colours
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because

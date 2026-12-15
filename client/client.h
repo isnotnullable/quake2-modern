@@ -167,6 +167,11 @@ typedef struct
 
 	clientinfo_t	clientinfo[MAX_CLIENTS];
 	clientinfo_t	baseclientinfo;
+
+	// per-player railgun trail colours (cl_railcolor), relayed by servers
+	// that support it (svc_railcolor)
+	byte		railcolor[MAX_CLIENTS];
+	qboolean	railcolors_relayed;
 } client_state_t;
 
 extern	client_state_t	cl;
@@ -386,7 +391,10 @@ void CL_ClearEffects (void);
 void CL_ClearTEnts (void);
 void CL_BlasterTrail (vec3_t start, vec3_t end);
 void CL_QuadTrail (vec3_t start, vec3_t end);
-void CL_RailTrail (vec3_t start, vec3_t end);
+extern cvar_t *cl_railcolor;
+void CL_RailTrail (vec3_t start, vec3_t end, int color);
+int CL_RailColor (vec3_t start);
+#define NUM_RAILCOLORS	9	// cl_railcolor: 0 classic ... 8 white
 void CL_BubbleTrail (vec3_t start, vec3_t end);
 void CL_FlagTrail (vec3_t start, vec3_t end, float color);
 

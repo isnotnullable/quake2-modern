@@ -57,6 +57,7 @@ static const presetvar_t preset_vars[] =
 	{ "r_upscaled_pics",	"0",	"1" },	// AI-upscaled menu, HUD and console art
 	{ "cin_mode",			"0",	"1" },	// HD remaster cinematics (classic if missing)
 	{ "r_reflect",			"0",	NULL },	// water reflections: off in Pure, a performance choice otherwise
+	{ "cl_railcolor",		"0",	NULL },	// railgun trail colour: id's blue in Pure, your pick otherwise
 	{ "cl_compass",			"0",	NULL },	// Modern game: objective compass, off unless chosen
 };
 
