@@ -154,6 +154,30 @@ All rendering work comes first, then the other features.
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **Modern only.**
+     Design (not started; the mod list and the mirror are the owner's
+     call):
+     - A manifest in this repository (`mods/mods.json`): for each mod its
+       name, game folder, original download URLs, backup mirror URLs,
+       every file's size and SHA-256, the archive format, dependencies
+       (another mod, a newer version of a library) and which expansion it
+       needs (The Reckoning, Ground Zero), and its licence. Only files whose
+       hashes match are installed, so a changed or tampered download is
+       refused: the installer runs code (a mod's game library) from the
+       internet, and this is what keeps that to the exact files reviewed.
+     - The engine downloads over HTTPS (WinHTTP on Windows, libcurl
+       elsewhere), unpacks `.zip` and `.pak` (miniz, MIT, in `third_party`),
+       and installs into the mod's own game folder; nothing outside it is
+       written. Old self-extracting `.exe` installers are not run: such a
+       mod is installed only if a plain archive of it exists.
+     - A Mods page in the menus: installed and available mods, size, what
+       each needs (and whether you have it), install, remove, play (sets
+       `game`). Hidden in Pure Q2.
+     - Nothing is hosted by this project unless a mod's licence allows it;
+       the backup mirror for the rest is a public archive's copy.
+     - First list (to be confirmed, ten of): id's Capture the Flag
+       (in the 3.21 source; needs no download), Rocket Arena 2, Action
+       Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom, Jailbreak,
+       Dday: Normandy, Zaero (single player), Digital Paint: Paintball 2.
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -1153,7 +1177,8 @@ they were re-authored in UTC with the same content.)
   - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
   - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
   - `b8b522e` isnotnullable (Opus 5.5): Per-player railgun trail colours
-  - `pending` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
+  - `e394880` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
+  - `pending` isnotnullable (Opus 5.5): Plan: mod installer design
 
 - **`1249a29`** · 2026-12-15 02:02 · isnotnullable (Opus 5.5) · merge of PR #46
   Build fix: the macOS (clang) build failed since PR #31 because
