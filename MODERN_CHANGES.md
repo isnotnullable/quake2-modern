@@ -98,7 +98,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Software: translucent water and models on every thread ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40))
 
 ## Plan
 
@@ -121,6 +121,12 @@ All rendering work comes first, then the other features.
    machines, including a Ryzen 7 with an RX 7800 XT and a Bulldozer with an
    RX 480. OpenGL and Vulkan get no further optimization; the numbers guide
    the software renderer's next step.
+   - First run (2990WX, GTX 1080 Ti, 2560x1440, demo1): software 69 fps,
+     OpenGL 1,570, Vulkan 1,047. Software's slowest stretch, frames 600-650
+     (explosions over base1's outdoor water), took 1.8x its median frame:
+     translucent models and translucent polygons were drawn on one thread.
+     Both now use every thread
+     ([PR #40](https://github.com/isnotnullable/quake2-modern/pull/40)).
 4. **SIMD intrinsics pass on the software renderer** (SSE2/AVX2 on x86 with
    runtime detection, so CPUs without AVX2 such as Bulldozer take the SSE2
    path, NEON on ARM Macs), keeping the plain C path as the
@@ -938,7 +944,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #38
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #40
+  Software renderer: translucent models (explosions, smoke) and translucent
+  or large textured polygons (water, glass, close sprites) are drawn by
+  every render thread in true colour, not just the main thread; same
+  pictures. Found in the first profiling run.
+  - `16b219f` isnotnullable (Opus 5.5): Software: draw translucent water and models on every thread
+
+- **`16c62c1`** · 2026-12-15 01:02 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
   with `usable_cores` beside it; timedemos no longer hold each frame to a
   whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
