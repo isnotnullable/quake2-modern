@@ -91,14 +91,18 @@ Ground rules for everything below:
 | Item | Where | Status |
 |---|---|---|
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
-| AI-upscaled textures: model skins darker along UV-island edges; seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is edge-padding islands before upscaling, and colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Full settings menus | not started | Next |
+| AI-upscaled textures: grit and noise pass, starting with the railgun; model skins darker along UV-island edges | [PR #37](https://github.com/isnotnullable/quake2-modern/pull/37), open | `finish` adds synthesised fine grain where Real-ESRGAN smoothed it away; `export` pads skins along their UV islands so seams no longer come out darker. Waiting on before/after shots of the railgun's view and world skins on the owner's PC |
+| AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
+| Profiling round against OpenGL ([plan item 3](#planned-in-this-order)) | started | The benchmark kit is done ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), [#36](https://github.com/isnotnullable/quake2-modern/pull/36), [#38](https://github.com/isnotnullable/quake2-modern/pull/38)) and has had its first runs on the owner's Threadripper 2990WX with a GTX 1080 Ti; results files aren't in `benchmarks/` yet. Then the software SIMD intrinsics pass (plan item 4) |
+| Full settings menus | not started | |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- [PR #32](https://github.com/isnotnullable/quake2-modern/pull/32): water reflections (OpenGL and Vulkan) find the water level by testing below the middle of the surface instead of its first corner, which could sit in the pool bank
+- [PR #35](https://github.com/isnotnullable/quake2-modern/pull/35): Vulkan draws particles as round discs at OpenGL's point size, instead of id's square 8x8 dot
+- [PR #37](https://github.com/isnotnullable/quake2-modern/pull/37): AI textures: synthesised fine grain; skins padded along their UV islands
 
 ## Plan
 
@@ -916,6 +920,17 @@ Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for 
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 | PR #25 | 16:9 console background step back to GPU sampling |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
+| PR #13 | Vulkan renderer `ref_vk` (PRs #10 and #11 were closed and redone as #13 and #12) |
+| PR #26 | ROADMAP.md folded into this file |
+| PR #27 | renderer parity (translucent surfaces, particle size, true colour under water); scripted test scenes |
+| PR #28 | test scenes: `waitready`, `wait N` counts real frames |
+| PR #29 | water reflections in OpenGL and Vulkan (`r_reflect`) |
+| PR #30 | test scenes: every frame drawn under `fixedtime` |
+| PR #31 | water reflections in the software renderer |
+| PR #33 | benchmark mode: results files, charts, optional upload |
+| PR #34 | README: water reflection shots from all three renderers |
+| PR #36 | benchmark fixes from the first Windows run |
+| PR #38 | benchmark: every CPU counted from the 32-bit build; timedemo frames under 1 ms |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -938,12 +953,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #38
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Docs audit: open pull requests (#32, #35, #37) listed; in progress
+  updated (grit pass and skin padding in PR #37, profiling round started);
+  history table brought up to PR #38; PR #38 merge hash filled in. README:
+  benchmark kit listed.
+
+- **`16c62c1`** · 2026-12-15 01:01 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
   with `usable_cores` beside it; timedemos no longer hold each frame to a
   whole millisecond, which capped OpenGL and Vulkan near 1000 fps.
   - `52b6343` isnotnullable (Opus 5.5): Benchmark: all CPUs from a 32-bit build; timedemo frames under 1 ms
   - `407ad3f` isnotnullable (Opus 5.5): Docs: benchmark core counts and timedemo pacing (PR #38)
+  - `6ad4103` isnotnullable (Opus 5.5): Docs: PR #38 merged
 
 - **`1f691bc`** · 2026-12-15 00:57 · isnotnullable (Opus 5.5) · merge of PR #36
   Benchmark fixes from the first run on Windows: `bench_quit` no longer

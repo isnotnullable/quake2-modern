@@ -17,6 +17,8 @@ A modernized build of id Software's Quake 2 GPL source, brought up to the final
 * Classic, HD remaster or AI-upscaled cinematics
 * Optional AI-upscaled textures (OpenGL and Vulkan), off by default
 * WASD and mouselook defaults
+* A benchmark kit (`tools/benchmark`) that times every renderer and writes a
+  results file, and scripted test scenes (`tools/scenes`) for comparing them
 * SDL3 platform layer and CMake build for Windows, macOS and Linux
 
 Documentation:
