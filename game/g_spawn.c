@@ -840,6 +840,9 @@ void SP_worldspawn (edict_t *ent)
 		gi.configstring (CS_STATUSBAR, dm_statusbar);
 	else
 		gi.configstring (CS_STATUSBAR, single_statusbar);
+#ifdef Q2_MODERN
+	Modern_SpawnEntities ();
+#endif
 
 	//---------------
 

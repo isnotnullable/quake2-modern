@@ -20,12 +20,15 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "client.h"
 #include "qmenu.h"
 
+/*
+** The video menu: one page whose graphics rows follow the renderer picked
+** on it (software; OpenGL and Vulkan, which share the scene code).  Changes
+** apply when the menu is left with ESC; "cancel" drops them.
+*/
+
 #define REF_SOFT	0
 #define REF_OPENGL	1
 #define REF_VULKAN	2
-#define REF_3DFX	3
-#define REF_POWERVR	4
-#define REF_VERITE	5
 
 extern cvar_t *vid_ref;
 extern cvar_t *vid_fullscreen;
@@ -39,12 +42,16 @@ static cvar_t *gl_ext_palettedtexture;
 static cvar_t *gl_finish;
 static cvar_t *r_upscaled;
 static cvar_t *r_upscaled_pics;
+static cvar_t *r_reflect;
+static cvar_t *vid_vsync;
+
 
 static cvar_t *sw_mode;
 static cvar_t *sw_stipplealpha;
 static cvar_t *sw_texfilter;
 
 extern void M_ForceMenuOff( void );
+extern void M_PopMenu( void );
 
 /*
 ====================================================================
@@ -53,45 +60,50 @@ MENU INTERACTION
 
 ====================================================================
 */
-#define SOFTWARE_MENU 0
-#define OPENGL_MENU   1
 
-static menuframework_s  s_software_menu;
-static menuframework_s	s_opengl_menu;
-static menuframework_s *s_current_menu;
-static int				s_current_menu_index;
+static menuframework_s	s_video_menu;
 
-static menulist_s		s_mode_list[2];
-static menulist_s		s_ref_list[2];
+static menulist_s		s_ref_list;
+static menulist_s		s_mode_list;
+static menulist_s		s_fs_box;
+static menulist_s		s_vsync_box;
+static menulist_s		s_maxfps_box;
+static menuslider_s		s_brightness_slider;
+static menuslider_s		s_screensize_slider;
+static menuseparator_s	s_gap[2];
+// software
+static menulist_s		s_texfilter_box;
+static menulist_s		s_stipple_box;
+// OpenGL and Vulkan
 static menuslider_s		s_tq_slider;
-static menuslider_s		s_screensize_slider[2];
-static menuslider_s		s_brightness_slider[2];
-static menulist_s  		s_fs_box[2];
-static menulist_s  		s_stipple_box;
-static menulist_s  		s_texfilter_box;
-static menulist_s  		s_paletted_texture_box;
-static menulist_s  		s_finish_box;
-static menulist_s  		s_upscaled_box;
-static menulist_s  		s_upscaled_sw_box;	// the same cvar on the software page
-static menulist_s  		s_upscaled_pics_box;
-static menuaction_s		s_cancel_action[2];
-static menuaction_s		s_defaults_action[2];
+static menulist_s		s_paletted_texture_box;
+static menulist_s		s_finish_box;
+static menulist_s		s_upscaled_box;
+static menulist_s		s_upscaled_pics_box;
+// all three
+static menulist_s		s_reflect_box;
+static menuaction_s		s_undo_action;
+static menuaction_s		s_cancel_action;
+
+/*
+** frame rate caps offered; a value set in the console that isn't one of
+** these gets an extra entry of its own
+*/
+static const int maxfps_values[] = { -1, 0, 60, 75, 120, 144, 165, 240 };
+#define NUM_MAXFPS		( sizeof( maxfps_values ) / sizeof( maxfps_values[0] ) )
+static const char *maxfps_names[NUM_MAXFPS + 2] =
+{
+	"monitor refresh", "no limit", "60", "75", "120", "144", "165", "240"
+};
+static char maxfps_custom[16];
+static int  maxfps_custom_value;
+
+static void Video_Layout( void );
 
 static void DriverCallback( void *unused )
 {
-	s_ref_list[!s_current_menu_index].curvalue = s_ref_list[s_current_menu_index].curvalue;
-
-	if ( s_ref_list[s_current_menu_index].curvalue == 0 )
-	{
-		s_current_menu = &s_software_menu;
-		s_current_menu_index = 0;
-	}
-	else
-	{
-		s_current_menu = &s_opengl_menu;
-		s_current_menu_index = 1;
-	}
-
+	// the graphics rows differ between renderers
+	Video_Layout();
 }
 
 static void ScreenSizeCallback( void *s )
@@ -105,17 +117,51 @@ static void BrightnessCallback( void *s )
 {
 	menuslider_s *slider = ( menuslider_s * ) s;
 
-	if ( s_current_menu_index == SOFTWARE_MENU )
-		s_brightness_slider[1].curvalue = s_brightness_slider[0].curvalue;
-	else
-		s_brightness_slider[0].curvalue = s_brightness_slider[1].curvalue;
-
+	// the software renderer shows a new gamma straight away
 	if ( Q_stricmp( vid_ref->string, "soft" ) == 0 )
 	{
 		float gamma = ( 0.8 - ( slider->curvalue/10.0 - 0.5 ) ) + 0.5;
 
 		Cvar_SetValue( "vid_gamma", gamma );
 	}
+}
+
+static void ReflectStatus( void *self )
+{
+	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
+		Menu_DrawStatusBar( "software: needs the true colour look" );
+	else
+		Menu_DrawStatusBar( "water mirrors the room above it; costs speed" );
+}
+
+/*
+** software: water reflections and AI world graphics are drawn only in the
+** true colour look, so turning either on switches the look to it
+*/
+static void NeedsTrueColourFunc( void *self )
+{
+	menulist_s *box = ( menulist_s * ) self;
+
+	if ( s_ref_list.curvalue == REF_SOFT && box->curvalue && s_texfilter_box.curvalue != 1 )
+		s_texfilter_box.curvalue = 1;
+}
+
+static void UpscaledStatus( void *self )
+{
+	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
+		Menu_DrawStatusBar( "software: needs the true colour look" );
+	else if ( s_ref_list.curvalue == REF_SOFT )
+		Menu_DrawStatusBar( "AI: walls and skins at 2x; made with tools/upscale-textures" );
+	else
+		Menu_DrawStatusBar( "AI: made locally with tools/upscale-textures" );
+}
+
+static void UpscaledPicsStatus( void *self )
+{
+	if ( s_ref_list.curvalue == REF_SOFT && s_texfilter_box.curvalue != 1 )
+		Menu_DrawStatusBar( "software: needs the true colour look" );
+	else
+		Menu_DrawStatusBar( "AI: made locally with tools/upscale-textures" );
 }
 
 /*
@@ -138,7 +184,7 @@ static int MenuToMode( int item )
 	return item;
 }
 
-static void ResetDefaults( void *unused )
+static void UndoChanges( void *unused )
 {
 	VID_MenuInit();
 }
@@ -146,32 +192,34 @@ static void ResetDefaults( void *unused )
 static void ApplyChanges( void *unused )
 {
 	float gamma;
-
-	/*
-	** make values consistent
-	*/
-	s_fs_box[!s_current_menu_index].curvalue = s_fs_box[s_current_menu_index].curvalue;
-	s_brightness_slider[!s_current_menu_index].curvalue = s_brightness_slider[s_current_menu_index].curvalue;
-	s_ref_list[!s_current_menu_index].curvalue = s_ref_list[s_current_menu_index].curvalue;
+	int mode = MenuToMode( s_mode_list.curvalue );
 
 	/*
 	** invert sense so greater = brighter, and scale to a range of 0.5 to 1.3
 	*/
-	gamma = ( 0.8 - ( s_brightness_slider[s_current_menu_index].curvalue/10.0 - 0.5 ) ) + 0.5;
+	gamma = ( 0.8 - ( s_brightness_slider.curvalue/10.0 - 0.5 ) ) + 0.5;
 
 	Cvar_SetValue( "vid_gamma", gamma );
+	Cvar_SetValue( "vid_fullscreen", s_fs_box.curvalue );
+	Cvar_SetValue( "vid_vsync", s_vsync_box.curvalue );
+	Cvar_SetValue( "vid_maxfps", s_maxfps_box.curvalue < NUM_MAXFPS ?
+		maxfps_values[s_maxfps_box.curvalue] : maxfps_custom_value );
+	Cvar_SetValue( "r_reflect", s_reflect_box.curvalue );
+
 	Cvar_SetValue( "sw_stipplealpha", s_stipple_box.curvalue );
 	Cvar_SetValue( "sw_texfilter", s_texfilter_box.curvalue );
+
 	Cvar_SetValue( "gl_picmip", 3 - s_tq_slider.curvalue );
-	Cvar_SetValue( "vid_fullscreen", s_fs_box[s_current_menu_index].curvalue );
 	Cvar_SetValue( "gl_ext_palettedtexture", s_paletted_texture_box.curvalue );
 	Cvar_SetValue( "gl_finish", s_finish_box.curvalue );
-	Cvar_SetValue( "r_upscaled", s_current_menu_index == SOFTWARE_MENU ? s_upscaled_sw_box.curvalue : s_upscaled_box.curvalue );
+	Cvar_SetValue( "r_upscaled", s_upscaled_box.curvalue );
 	Cvar_SetValue( "r_upscaled_pics", s_upscaled_pics_box.curvalue );
-	Cvar_SetValue( "sw_mode", MenuToMode( s_mode_list[SOFTWARE_MENU].curvalue ) );
-	Cvar_SetValue( "gl_mode", MenuToMode( s_mode_list[OPENGL_MENU].curvalue ) );
 
-	switch ( s_ref_list[s_current_menu_index].curvalue )
+	// one mode list for both cvars, so a renderer switch keeps the mode
+	Cvar_SetValue( "sw_mode", mode );
+	Cvar_SetValue( "gl_mode", mode );
+
+	switch ( s_ref_list.curvalue )
 	{
 	case REF_SOFT:
 		Cvar_Set( "vid_ref", "soft" );
@@ -181,69 +229,140 @@ static void ApplyChanges( void *unused )
 		Cvar_Set( "gl_driver", "opengl32" );
 		break;
 	case REF_VULKAN:
-		// ref_vk shares the OpenGL page: it runs the same scene code
 		Cvar_Set( "vid_ref", "vk" );
-		break;
-	case REF_3DFX:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "3dfxgl" );
-		break;
-	case REF_POWERVR:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "pvrgl" );
-		break;
-	case REF_VERITE:
-		Cvar_Set( "vid_ref", "gl" );
-		Cvar_Set( "gl_driver", "veritegl" );
 		break;
 	}
 
 	/*
-	** update appropriate stuff if we're running OpenGL and gamma
-	** has been modified
+	** OpenGL and Vulkan take a new gamma, driver or texture set by restarting
 	*/
 	if ( Q_stricmp( vid_ref->string, "gl" ) == 0 || Q_stricmp( vid_ref->string, "vk" ) == 0 )
 	{
-		if ( vid_gamma->modified )
-		{
-			vid_ref->modified = true;
-			if ( Q_stricmp( gl_driver->string, "3dfxgl" ) == 0 )
-			{
-				char envbuffer[1024];
-				float g;
-
-				vid_ref->modified = true;
-
-				g = 2.00 * ( 0.8 - ( vid_gamma->value - 0.5 ) ) + 1.0F;
-				Com_sprintf( envbuffer, sizeof(envbuffer), "SSTV2_GAMMA=%f", g );
-				putenv( envbuffer );
-				Com_sprintf( envbuffer, sizeof(envbuffer), "SST_GAMMA=%f", g );
-				putenv( envbuffer );
-
-				vid_gamma->modified = false;
-			}
-		}
-
-		if ( gl_driver->modified )
+		if ( vid_gamma->modified || gl_driver->modified )
 			vid_ref->modified = true;
 
-		// textures are loaded once per renderer start
-		if ( r_upscaled->modified || r_upscaled_pics->modified )
+		// textures are loaded once per renderer start, at their quality
+		// and in the chosen format
+		if ( r_upscaled->modified || r_upscaled_pics->modified
+			|| gl_picmip->modified || gl_ext_palettedtexture->modified )
 		{
 			r_upscaled->modified = false;
 			r_upscaled_pics->modified = false;
+			gl_picmip->modified = false;
+			gl_ext_palettedtexture->modified = false;
 			vid_ref->modified = true;
 		}
 	}
 
-	M_ForceMenuOff();
+	// a renderer restart closes the menus, as id's menu did; anything else
+	// goes back to the menu this one was opened from
+	if ( vid_ref->modified )
+		M_ForceMenuOff();
+	else
+		M_PopMenu();
 }
 
 static void CancelChanges( void *unused )
 {
-	extern void M_PopMenu( void );
-
 	M_PopMenu();
+}
+
+static void AddRow( void *item, int *y )
+{
+	( ( menucommon_s * ) item )->y = *y;
+	Menu_AddItem( &s_video_menu, item );
+	*y += 10;
+}
+
+/*
+** puts the page together for the renderer selected on it; the rows keep
+** their values, so switching renderers back and forth loses nothing
+*/
+static void Video_Layout( void )
+{
+	int y = 0;
+	int cursor = s_video_menu.cursor;
+	int h, top;
+
+	s_video_menu.nitems = 0;
+	s_video_menu.x = viddef.width / 2;
+
+	AddRow( &s_ref_list, &y );
+	AddRow( &s_mode_list, &y );
+	AddRow( &s_fs_box, &y );
+	AddRow( &s_vsync_box, &y );
+	AddRow( &s_maxfps_box, &y );
+	AddRow( &s_brightness_slider, &y );
+	AddRow( &s_screensize_slider, &y );
+	AddRow( &s_gap[0], &y );
+
+	if ( s_ref_list.curvalue == REF_SOFT )
+	{
+		AddRow( &s_texfilter_box, &y );
+		AddRow( &s_stipple_box, &y );
+		AddRow( &s_reflect_box, &y );
+		AddRow( &s_upscaled_box, &y );	// true colour only, like the reflections
+		AddRow( &s_upscaled_pics_box, &y );
+	}
+	else
+	{
+		AddRow( &s_tq_slider, &y );
+		AddRow( &s_reflect_box, &y );
+		AddRow( &s_upscaled_box, &y );
+		AddRow( &s_upscaled_pics_box, &y );
+		AddRow( &s_finish_box, &y );
+		// an OpenGL 1.x extension; Vulkan has no paletted textures
+		if ( s_ref_list.curvalue == REF_OPENGL )
+			AddRow( &s_paletted_texture_box, &y );
+	}
+
+	AddRow( &s_gap[1], &y );
+	AddRow( &s_undo_action, &y );
+	AddRow( &s_cancel_action, &y );
+
+	// centred, but never over the banner
+	Menu_Center( &s_video_menu );
+	// id's banners are all 32 pixels tall.  The pic isn't looked up here:
+	// the renderer calls this from its init, before its images can load
+	h = 32;
+	top = viddef.height / 2 - 110 + h + 8;
+	if ( s_video_menu.y < top )
+		s_video_menu.y = top;
+
+	if ( cursor >= s_video_menu.nitems )
+		cursor = s_video_menu.nitems - 1;
+	s_video_menu.cursor = cursor < 0 ? 0 : cursor;
+}
+
+static void InitSpin( menulist_s *s, const char *name, const char **names, const char *statusbar )
+{
+	s->generic.type = MTYPE_SPINCONTROL;
+	s->generic.name = name;
+	s->generic.x = 0;
+	s->generic.callback = NULL;
+	s->generic.statusbar = statusbar;
+	s->generic.statusbarfunc = NULL;
+	s->itemnames = names;
+}
+
+static void InitSlider( menuslider_s *s, const char *name, float min, float max, const char *statusbar )
+{
+	s->generic.type = MTYPE_SLIDER;
+	s->generic.name = name;
+	s->generic.x = 0;
+	s->generic.callback = NULL;
+	s->generic.statusbar = statusbar;
+	s->minvalue = min;
+	s->maxvalue = max;
+}
+
+static int ClampIndex( float value, int max )
+{
+	if ( value < 0 )
+		return 0;
+	if ( value > max )
+		return max;
+	return ( int ) value;
 }
 
 /*
@@ -284,36 +403,22 @@ void VID_MenuInit( void )
 		"[custom        ]",
 		0
 	};
+	// id's 3Dfx and PowerVR mini-drivers are gone; gl_driver still works
+	// from the console
 	static const char *refs[] =
 	{
 		"[software      ]",
-		"[default OpenGL]",
+		"[OpenGL        ]",
 		"[Vulkan        ]",
-		"[3Dfx OpenGL   ]",
-		"[PowerVR OpenGL]",
-//		"[Rendition OpenGL]",
 		0
 	};
-	static const char *yesno_names[] =
-	{
-		"no",
-		"yes",
-		0
-	};
-	static const char *upscaled_names[] =
-	{
-		"original",
-		"AI upscaled",
-		0
-	};
-	static const char *fullscreen_names[] =
-	{
-		"windowed",
-		"exclusive",
-		"borderless",
-		0
-	};
-	int i;
+	static const char *yesno_names[] = { "no", "yes", 0 };
+	static const char *offon_names[] = { "off", "on", 0 };
+	static const char *upscaled_names[] = { "original", "AI upscaled", 0 };
+	static const char *fullscreen_names[] = { "windowed", "exclusive", "borderless", 0 };
+	static const char *vsync_names[] = { "off", "on", "adaptive", 0 };
+	static const char *texfilter_names[] = { "original 8-bit", "true colour", "dithered 8-bit", 0 };
+	int i, maxfps;
 
 	if ( !gl_driver )
 		gl_driver = Cvar_Get( "gl_driver", "opengl32", 0 );
@@ -332,189 +437,140 @@ void VID_MenuInit( void )
 	if ( !r_upscaled_pics )
 		r_upscaled_pics = Cvar_Get( "r_upscaled_pics", "0", CVAR_ARCHIVE );
 
+	// only a change made on this page asks for a renderer restart
+	r_upscaled->modified = r_upscaled_pics->modified = false;
+	gl_picmip->modified = gl_ext_palettedtexture->modified = false;
+	if ( !r_reflect )
+		r_reflect = Cvar_Get( "r_reflect", "0", CVAR_ARCHIVE );
+	if ( !vid_vsync )
+		vid_vsync = Cvar_Get( "vid_vsync", "0", CVAR_ARCHIVE );
+	if ( !vid_maxfps )
+		vid_maxfps = Cvar_Get( "vid_maxfps", "-1", CVAR_ARCHIVE );
+
 	if ( !sw_stipplealpha )
 		sw_stipplealpha = Cvar_Get( "sw_stipplealpha", "0", CVAR_ARCHIVE );
 	if ( !sw_texfilter )
 		sw_texfilter = Cvar_Get( "sw_texfilter", "0", CVAR_ARCHIVE );
 
-	s_mode_list[SOFTWARE_MENU].curvalue = ModeToMenu( sw_mode->value );
-	s_mode_list[OPENGL_MENU].curvalue = ModeToMenu( gl_mode->value );
-
 	if ( !scr_viewsize )
 		scr_viewsize = Cvar_Get ("viewsize", "100", CVAR_ARCHIVE);
 
-	s_screensize_slider[SOFTWARE_MENU].curvalue = scr_viewsize->value/10;
-	s_screensize_slider[OPENGL_MENU].curvalue = scr_viewsize->value/10;
-
-	if ( strcmp( vid_ref->string, "soft" ) == 0 )
-	{
-		s_current_menu_index = SOFTWARE_MENU;
-		s_ref_list[0].curvalue = s_ref_list[1].curvalue = REF_SOFT;
-	}
+	/*
+	** renderer
+	*/
+	InitSpin( &s_ref_list, "renderer", refs, NULL );
+	s_ref_list.generic.callback = DriverCallback;
+	if ( strcmp( vid_ref->string, "vk" ) == 0 )
+		s_ref_list.curvalue = REF_VULKAN;
 	else if ( strcmp( vid_ref->string, "gl" ) == 0 )
-	{
-		s_current_menu_index = OPENGL_MENU;
-		if ( strcmp( gl_driver->string, "3dfxgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_3DFX;
-		else if ( strcmp( gl_driver->string, "pvrgl" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_POWERVR;
-		else if ( strcmp( gl_driver->string, "opengl32" ) == 0 )
-			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
-		else
-//			s_ref_list[s_current_menu_index].curvalue = REF_VERITE;
-			s_ref_list[s_current_menu_index].curvalue = REF_OPENGL;
-	}
-	else if ( strcmp( vid_ref->string, "vk" ) == 0 )
-	{
-		s_current_menu_index = OPENGL_MENU;
-		s_ref_list[s_current_menu_index].curvalue = REF_VULKAN;
-	}
+		s_ref_list.curvalue = REF_OPENGL;
+	else
+		s_ref_list.curvalue = REF_SOFT;
 
-	s_software_menu.x = viddef.width * 0.50;
-	s_software_menu.nitems = 0;
-	s_opengl_menu.x = viddef.width * 0.50;
-	s_opengl_menu.nitems = 0;
+	/*
+	** display
+	*/
+	InitSpin( &s_mode_list, "video mode", resolutions, NULL );
+	s_mode_list.curvalue = ModeToMenu( s_ref_list.curvalue == REF_SOFT ? sw_mode->value : gl_mode->value );
+
+	InitSpin( &s_fs_box, "fullscreen", fullscreen_names,
+		"borderless: a window the size of the screen" );
+	s_fs_box.curvalue = ClampIndex( vid_fullscreen->value, 2 );
+
+	InitSpin( &s_vsync_box, "vsync", vsync_names,
+		"adaptive: tears only when a frame is late" );
+	s_vsync_box.curvalue = ClampIndex( vid_vsync->value, 2 );
+
+	maxfps = ( int ) vid_maxfps->value;
+	if ( maxfps < -1 )
+		maxfps = -1;
+	maxfps_names[NUM_MAXFPS] = 0;
+	s_maxfps_box.curvalue = -1;
+	for ( i = 0; i < NUM_MAXFPS; i++ )
+		if ( maxfps_values[i] == maxfps )
+			s_maxfps_box.curvalue = i;
+	if ( s_maxfps_box.curvalue < 0 )
+	{
+		// a cap set in the console keeps its own entry
+		maxfps_custom_value = maxfps;
+		Com_sprintf( maxfps_custom, sizeof( maxfps_custom ), "%d", maxfps );
+		maxfps_names[NUM_MAXFPS] = maxfps_custom;
+		maxfps_names[NUM_MAXFPS + 1] = 0;
+		s_maxfps_box.curvalue = NUM_MAXFPS;
+	}
+	InitSpin( &s_maxfps_box, "frame rate limit", maxfps_names,
+		"frames drawn; the game itself still runs at id's rate" );
+
+	InitSlider( &s_brightness_slider, "brightness", 5, 13, NULL );
+	s_brightness_slider.generic.callback = BrightnessCallback;
+	s_brightness_slider.curvalue = ( 1.3 - vid_gamma->value + 0.5 ) * 10;
+
+	InitSlider( &s_screensize_slider, "screen size", 3, 12, NULL );
+	s_screensize_slider.generic.callback = ScreenSizeCallback;
+	s_screensize_slider.curvalue = scr_viewsize->value/10;
 
 	for ( i = 0; i < 2; i++ )
 	{
-		s_ref_list[i].generic.type = MTYPE_SPINCONTROL;
-		s_ref_list[i].generic.name = "driver";
-		s_ref_list[i].generic.x = 0;
-		s_ref_list[i].generic.y = 0;
-		s_ref_list[i].generic.callback = DriverCallback;
-		s_ref_list[i].itemnames = refs;
-
-		s_mode_list[i].generic.type = MTYPE_SPINCONTROL;
-		s_mode_list[i].generic.name = "video mode";
-		s_mode_list[i].generic.x = 0;
-		s_mode_list[i].generic.y = 10;
-		s_mode_list[i].itemnames = resolutions;
-
-		s_screensize_slider[i].generic.type	= MTYPE_SLIDER;
-		s_screensize_slider[i].generic.x		= 0;
-		s_screensize_slider[i].generic.y		= 20;
-		s_screensize_slider[i].generic.name	= "screen size";
-		s_screensize_slider[i].minvalue = 3;
-		s_screensize_slider[i].maxvalue = 12;
-		s_screensize_slider[i].generic.callback = ScreenSizeCallback;
-
-		s_brightness_slider[i].generic.type	= MTYPE_SLIDER;
-		s_brightness_slider[i].generic.x	= 0;
-		s_brightness_slider[i].generic.y	= 30;
-		s_brightness_slider[i].generic.name	= "brightness";
-		s_brightness_slider[i].generic.callback = BrightnessCallback;
-		s_brightness_slider[i].minvalue = 5;
-		s_brightness_slider[i].maxvalue = 13;
-		s_brightness_slider[i].curvalue = ( 1.3 - vid_gamma->value + 0.5 ) * 10;
-
-		s_fs_box[i].generic.type = MTYPE_SPINCONTROL;
-		s_fs_box[i].generic.x	= 0;
-		s_fs_box[i].generic.y	= 40;
-		s_fs_box[i].generic.name	= "fullscreen";
-		s_fs_box[i].itemnames = fullscreen_names;
-		s_fs_box[i].curvalue = vid_fullscreen->value < 0 ? 0 : ( vid_fullscreen->value > 2 ? 2 : vid_fullscreen->value );
-
-		s_defaults_action[i].generic.type = MTYPE_ACTION;
-		s_defaults_action[i].generic.name = "reset to defaults";
-		s_defaults_action[i].generic.x    = 0;
-		s_defaults_action[i].generic.y    = i == OPENGL_MENU ? 110 : 100;
-		s_defaults_action[i].generic.callback = ResetDefaults;
-
-		s_cancel_action[i].generic.type = MTYPE_ACTION;
-		s_cancel_action[i].generic.name = "cancel";
-		s_cancel_action[i].generic.x    = 0;
-		s_cancel_action[i].generic.y    = i == OPENGL_MENU ? 120 : 110;
-		s_cancel_action[i].generic.callback = CancelChanges;
+		s_gap[i].generic.type = MTYPE_SEPARATOR;
+		s_gap[i].generic.name = "";
+		s_gap[i].generic.x = 0;
 	}
 
-	s_stipple_box.generic.type = MTYPE_SPINCONTROL;
-	s_stipple_box.generic.x	= 0;
-	s_stipple_box.generic.y	= 60;
-	s_stipple_box.generic.name	= "stipple alpha";
-	s_stipple_box.curvalue = sw_stipplealpha->value;
-	s_stipple_box.itemnames = yesno_names;
+	/*
+	** software
+	*/
+	InitSpin( &s_texfilter_box, "texture look", texfilter_names,
+		"true colour: smooth, GL-like; dithered: smoothed in 8-bit" );
+	s_texfilter_box.curvalue = ClampIndex( sw_texfilter->value, 2 );
 
-	s_texfilter_box.generic.type = MTYPE_SPINCONTROL;
-	s_texfilter_box.generic.x	= 0;
-	s_texfilter_box.generic.y	= 70;
-	s_texfilter_box.generic.name	= "texture filter";
-	s_texfilter_box.curvalue = sw_texfilter->value ? 1 : 0;
-	s_texfilter_box.itemnames = yesno_names;
+	InitSpin( &s_stipple_box, "stipple alpha", yesno_names, NULL );
+	s_stipple_box.curvalue = sw_stipplealpha->value ? 1 : 0;
 
-	s_tq_slider.generic.type	= MTYPE_SLIDER;
-	s_tq_slider.generic.x		= 0;
-	s_tq_slider.generic.y		= 60;
-	s_tq_slider.generic.name	= "texture quality";
-	s_tq_slider.minvalue = 0;
-	s_tq_slider.maxvalue = 3;
+	/*
+	** OpenGL and Vulkan
+	*/
+	InitSlider( &s_tq_slider, "texture quality", 0, 3, NULL );
 	s_tq_slider.curvalue = 3-gl_picmip->value;
 
-	s_paletted_texture_box.generic.type = MTYPE_SPINCONTROL;
-	s_paletted_texture_box.generic.x	= 0;
-	s_paletted_texture_box.generic.y	= 70;
-	s_paletted_texture_box.generic.name	= "8-bit textures";
-	s_paletted_texture_box.itemnames = yesno_names;
-	s_paletted_texture_box.curvalue = gl_ext_palettedtexture->value;
+	InitSpin( &s_paletted_texture_box, "8-bit textures", yesno_names,
+		"old OpenGL extension that GPUs since about 2004 lack" );
+	s_paletted_texture_box.curvalue = gl_ext_palettedtexture->value ? 1 : 0;
 
-	s_finish_box.generic.type = MTYPE_SPINCONTROL;
-	s_finish_box.generic.x	= 0;
-	s_finish_box.generic.y	= 80;
-	s_finish_box.generic.name	= "sync every frame";
-	s_finish_box.curvalue = gl_finish->value;
-	s_finish_box.itemnames = yesno_names;
+	InitSpin( &s_finish_box, "sync every frame", yesno_names,
+		"waits for the GPU each frame: less input lag, a lower frame rate" );
+	s_finish_box.curvalue = gl_finish->value ? 1 : 0;
 
 	// AI-upscaled replacement textures, made locally with tools/upscale-textures
-	s_upscaled_box.generic.type = MTYPE_SPINCONTROL;
-	s_upscaled_box.generic.x	= 0;
-	s_upscaled_box.generic.y	= 90;
-	s_upscaled_box.generic.name	= "world graphics";
-	s_upscaled_box.itemnames = upscaled_names;
+	InitSpin( &s_upscaled_box, "world graphics", upscaled_names,
+		"AI: made locally with tools/upscale-textures" );
+	s_upscaled_box.generic.statusbarfunc = UpscaledStatus;
+	s_upscaled_box.generic.callback = NeedsTrueColourFunc;
 	s_upscaled_box.curvalue = r_upscaled->value ? 1 : 0;
 
-	// software: world textures and skins at 2x, in true colour (texture filter on)
-	s_upscaled_sw_box.generic.type = MTYPE_SPINCONTROL;
-	s_upscaled_sw_box.generic.x	= 0;
-	s_upscaled_sw_box.generic.y	= 80;
-	s_upscaled_sw_box.generic.name	= "world graphics";
-	s_upscaled_sw_box.itemnames = upscaled_names;
-	s_upscaled_sw_box.curvalue = r_upscaled->value ? 1 : 0;
-
-	s_upscaled_pics_box.generic.type = MTYPE_SPINCONTROL;
-	s_upscaled_pics_box.generic.x	= 0;
-	s_upscaled_pics_box.generic.y	= 100;
-	s_upscaled_pics_box.generic.name	= "menu and HUD art";
-	s_upscaled_pics_box.itemnames = upscaled_names;
+	InitSpin( &s_upscaled_pics_box, "menu and HUD art", upscaled_names,
+		"AI: made locally with tools/upscale-textures" );
+	s_upscaled_pics_box.generic.statusbarfunc = UpscaledPicsStatus;
+	s_upscaled_pics_box.generic.callback = NeedsTrueColourFunc;
 	s_upscaled_pics_box.curvalue = r_upscaled_pics->value ? 1 : 0;
 
-	Menu_AddItem( &s_software_menu, ( void * ) &s_ref_list[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_mode_list[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_screensize_slider[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_brightness_slider[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_fs_box[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_stipple_box );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_texfilter_box );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_upscaled_sw_box );
+	InitSpin( &s_reflect_box, "water reflections", offon_names, NULL );
+	s_reflect_box.generic.statusbarfunc = ReflectStatus;
+	s_reflect_box.generic.callback = NeedsTrueColourFunc;
+	s_reflect_box.curvalue = r_reflect->value ? 1 : 0;
 
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_ref_list[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_mode_list[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_screensize_slider[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_brightness_slider[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_fs_box[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_tq_slider );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_paletted_texture_box );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_finish_box );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_upscaled_box );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_upscaled_pics_box );
+	s_undo_action.generic.type = MTYPE_ACTION;
+	s_undo_action.generic.name = "undo changes";
+	s_undo_action.generic.x = 0;
+	s_undo_action.generic.callback = UndoChanges;
 
-	Menu_AddItem( &s_software_menu, ( void * ) &s_defaults_action[SOFTWARE_MENU] );
-	Menu_AddItem( &s_software_menu, ( void * ) &s_cancel_action[SOFTWARE_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_defaults_action[OPENGL_MENU] );
-	Menu_AddItem( &s_opengl_menu, ( void * ) &s_cancel_action[OPENGL_MENU] );
+	s_cancel_action.generic.type = MTYPE_ACTION;
+	s_cancel_action.generic.name = "cancel";
+	s_cancel_action.generic.x = 0;
+	s_cancel_action.generic.callback = CancelChanges;
 
-	Menu_Center( &s_software_menu );
-	Menu_Center( &s_opengl_menu );
-	s_opengl_menu.x -= 8;
-	s_software_menu.x -= 8;
+	s_video_menu.cursor = 0;
+	Menu_SetStatusBar( &s_video_menu, "ESC applies the changes" );
+	Video_Layout();
 }
 
 /*
@@ -526,11 +582,6 @@ void VID_MenuDraw (void)
 {
 	int w, h;
 
-	if ( s_current_menu_index == 0 )
-		s_current_menu = &s_software_menu;
-	else
-		s_current_menu = &s_opengl_menu;
-
 	/*
 	** draw the banner
 	*/
@@ -540,12 +591,12 @@ void VID_MenuDraw (void)
 	/*
 	** move cursor to a reasonable starting position
 	*/
-	Menu_AdjustCursor( s_current_menu, 1 );
+	Menu_AdjustCursor( &s_video_menu, 1 );
 
 	/*
 	** draw the menu
 	*/
-	Menu_Draw( s_current_menu );
+	Menu_Draw( &s_video_menu );
 }
 
 /*
@@ -555,7 +606,7 @@ VID_MenuKey
 */
 const char *VID_MenuKey( int key )
 {
-	menuframework_s *m = s_current_menu;
+	menuframework_s *m = &s_video_menu;
 	static const char *sound = "misc/menu1.wav";
 
 	switch ( key )
@@ -590,5 +641,3 @@ const char *VID_MenuKey( int key )
 
 	return sound;
 }
-
-

@@ -48,6 +48,7 @@ cvar_t	*cl_predict;
 cvar_t	*cl_maxfps;
 cvar_t	*cl_async;
 cvar_t	*vid_maxfps;
+cvar_t	*cl_railcolor;
 cvar_t	*cl_gun;
 
 cvar_t	*cl_add_particles;
@@ -1502,6 +1503,15 @@ void CL_InitLocal (void)
 
 	Cmd_AddCommand ("userinfo", CL_Userinfo_f);
 	Cmd_AddCommand ("snd_restart", CL_Snd_Restart_f);
+	CL_Preset_Init ();
+	CL_Subtitles_Init ();
+	CL_Mods_Init ();
+	// Modern game only: the objective compass (read by game_modern from userinfo)
+	Cvar_Get ("cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE);
+	// per-player railgun colours: our own, and the engine extensions this
+	// client understands (servers send svc_railcolor only when it is set)
+	cl_railcolor = Cvar_Get ("cl_railcolor", "0", CVAR_USERINFO | CVAR_ARCHIVE);
+	Cvar_Get ("cl_extensions", "1", CVAR_USERINFO | CVAR_NOSET);
 
 	Cmd_AddCommand ("changing", CL_Changing_f);
 	Cmd_AddCommand ("disconnect", CL_Disconnect_f);
@@ -1724,6 +1734,7 @@ static void CL_FrameEnd (qboolean draw)
 	CL_RunDLights ();
 	CL_RunLightStyles ();
 	SCR_RunCinematic ();
+	CL_Mods_Frame ();
 	SCR_RunConsole ();
 
 	cls.framecount++;
@@ -2003,6 +2014,7 @@ void CL_Shutdown(void)
 
 	CL_WriteConfiguration (); 
 
+	CL_Mods_Shutdown ();
 	CDAudio_Shutdown ();
 	S_Shutdown();
 	IN_Shutdown ();

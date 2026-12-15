@@ -252,6 +252,10 @@ void SV_Begin_f (void)
 	// call the game begin function
 	ge->ClientBegin (sv_player);
 
+	// per-player rail colours, to clients that understand them
+	SV_SendRailColors (sv_client);
+	SV_BroadcastRailColor (sv_client);
+
 	Cbuf_InsertFromDefer ();
 }
 

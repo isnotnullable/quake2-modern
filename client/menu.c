@@ -306,6 +306,66 @@ x,y.  The pic will extend to the left of x,
 and both above and below y.
 =============
 */
+/*
+=============
+M_DrawCursorSmooth
+
+m_smoothspin 1: id's 15 cursor frames are not evenly spaced (two steps
+turn the logo about 40 degrees, the rest 13 to 27) and change 10 times a
+second, so the turn looks choppy near edge-on.  This turns the logo at
+id's speed (one turn in 1.5 s) at the display rate instead: the frame
+nearest the current angle is drawn squeezed sideways to that angle's
+width.  The logo is nearly flat, so a squeezed view is close to the real
+one.  Works on any version of the frames (classic or AI-upscaled).
+=============
+*/
+// the angle each frame shows, measured from its width (frame 7 face on)
+static const float cursor_angles[NUM_CURSOR_FRAMES] =
+{
+	204.6f, 223.3f, 243.0f, 270.0f, 309.5f, 329.7f, 342.7f, 0.0f,
+	24.6f, 50.5f, 90.0f, 117.0f, 136.7f, 155.4f, 180.0f
+};
+#define CURSOR_EDGE_MIN		(6.0f / 22.0f)	// edge-on width: the logo's thickness
+
+static float M_AngleDiff( float a, float b )
+{
+	float d = fmod( fabs( a - b ), 360.0f );
+	return d > 180.0f ? 360.0f - d : d;
+}
+
+static void M_DrawCursorSmooth( int x, int y )
+{
+	char	cursorname[80];
+	float	angle, best = 999, d, want, have;
+	int		i, f = 0;
+
+	angle = fmod( cursor_angles[0] + cls.realtime * 0.24f, 360.0f );	// 240 degrees a second
+	for ( i = 0; i < NUM_CURSOR_FRAMES; i++ )
+	{
+		d = M_AngleDiff( angle, cursor_angles[i] );
+		// an edge-on frame can't be widened, so it is used only close to edge-on
+		if ( ( i == 3 || i == 10 ) && d > 12.0f )
+			continue;
+		if ( d < best )
+		{
+			best = d;
+			f = i;
+		}
+	}
+
+	Com_sprintf( cursorname, sizeof(cursorname), "m_cursor%d", f );
+	if ( f == 3 || f == 10 )
+	{
+		re.DrawPic( x, y, cursorname );
+		return;
+	}
+	want = fabs( cos( angle * M_PI / 180.0 ) );
+	have = fabs( cos( cursor_angles[f] * M_PI / 180.0 ) );
+	if ( want < CURSOR_EDGE_MIN )
+		want = CURSOR_EDGE_MIN;
+	SCR_DrawPicSqueezed( x, y, want / have, 11.0f, cursorname );
+}
+
 void M_DrawCursor( int x, int y, int f )
 {
 	char	cursorname[80];
@@ -324,6 +384,11 @@ void M_DrawCursor( int x, int y, int f )
 		cached = true;
 	}
 
+	if ( Cvar_VariableValue( "m_smoothspin" ) )
+	{
+		M_DrawCursorSmooth( x, y );
+		return;
+	}
 	Com_sprintf( cursorname, sizeof(cursorname), "m_cursor%d", f );
 	re.DrawPic( x, y, cursorname );
 }
@@ -1015,25 +1080,230 @@ CONTROLS MENU
 static cvar_t *win_noalttab;
 extern cvar_t *in_joystick;
 
-static menuframework_s	s_options_menu;
+/*
+** The options menu is a hub: the Pure Q2 / Modern preset and the game code
+** on top, then one page each for sound, controls, video, cinematics and the
+** interface.  Every option except the video page applies as it is changed.
+*/
+
+static void M_InitSpin( menulist_s *s, const char *name, int y, const char **names,
+	void ( *callback )( void * ), const char *statusbar )
+{
+	s->generic.type = MTYPE_SPINCONTROL;
+	s->generic.name = name;
+	s->generic.x = 0;
+	s->generic.y = y;
+	s->generic.flags = 0;
+	s->generic.callback = callback;
+	s->generic.statusbar = statusbar;
+	s->itemnames = names;
+}
+
+static void M_InitSlider( menuslider_s *s, const char *name, int y, float min, float max,
+	void ( *callback )( void * ), const char *statusbar )
+{
+	s->generic.type = MTYPE_SLIDER;
+	s->generic.name = name;
+	s->generic.x = 0;
+	s->generic.y = y;
+	s->generic.flags = 0;
+	s->generic.callback = callback;
+	s->generic.statusbar = statusbar;
+	s->minvalue = min;
+	s->maxvalue = max;
+}
+
+static void M_InitAction( menuaction_s *a, const char *name, int y,
+	void ( *callback )( void * ), const char *statusbar )
+{
+	a->generic.type = MTYPE_ACTION;
+	a->generic.name = name;
+	a->generic.x = 0;
+	a->generic.y = y;
+	a->generic.flags = 0;
+	a->generic.callback = callback;
+	a->generic.statusbar = statusbar;
+}
+
+static void M_InitSeparator( menuseparator_s *s, const char *name, int y )
+{
+	s->generic.type = MTYPE_SEPARATOR;
+	s->generic.name = name;
+	s->generic.x = 0;
+	s->generic.y = y;
+	s->generic.flags = 0;
+}
+
+static void M_StartMenu( menuframework_s *m )
+{
+	m->x = viddef.width / 2;
+	m->y = viddef.height / 2 - 58;
+	m->nitems = 0;
+	m->cursor = 0;
+	m->statusbar = NULL;
+}
+
+// a settings page: the options banner with the page's name under it
+static void M_DrawPageAt( menuframework_s *m, const char *title, int yoffset )
+{
+	// placed on every frame: the menu and HUD size can change under it
+	m->x = viddef.width / 2;
+	m->y = viddef.height / 2 - 58 + yoffset;
+
+	M_Banner( "m_banner_options" );
+	if ( title )
+		Menu_DrawString( viddef.width / 2 - ( int ) strlen( title ) * 4, viddef.height / 2 - 76, title );
+	Menu_AdjustCursor( m, 1 );
+	Menu_Draw( m );
+}
+
+static void M_DrawPage( menuframework_s *m, const char *title )
+{
+	M_DrawPageAt( m, title, 0 );
+}
+
+static float ClampCvar( float min, float max, float value )
+{
+	if ( value < min ) return min;
+	if ( value > max ) return max;
+	return value;
+}
+
+static const char *yesno_names[] = { "no", "yes", 0 };
+static const char *offon_names[] = { "off", "on", 0 };
+
+/*
+=======================================================================
+
+SOUND PAGE
+
+=======================================================================
+*/
+static menuframework_s	s_sound_menu;
+static menuslider_s		s_options_sfxvolume_slider;
+static menulist_s		s_options_cdvolume_box;
+static menulist_s		s_options_quality_list;
+static menulist_s		s_options_device_list;
+static const char		**s_options_devnames;
+
+static void UpdateVolumeFunc( void *unused )
+{
+	Cvar_SetValue( "s_volume", s_options_sfxvolume_slider.curvalue / 10 );
+}
+
+static void UpdateCDVolumeFunc( void *unused )
+{
+	Cvar_SetValue( "cd_nocd", !s_options_cdvolume_box.curvalue );
+}
+
+static void SoundRestartNotice( void )
+{
+	M_DrawTextBox( 8, 120 - 48, 36, 3 );
+	M_Print( 16 + 16, 120 - 48 + 8,  "Restarting the sound system. This" );
+	M_Print( 16 + 16, 120 - 48 + 16, "could take up to a minute, so" );
+	M_Print( 16 + 16, 120 - 48 + 24, "please be patient." );
+
+	// the text box won't show up unless we do a buffer swap
+	re.EndFrame();
+}
+
+static void UpdateSoundDeviceFunc( void *unused )
+{
+	int i = s_options_device_list.curvalue;
+
+	// entry 0 is the system default (an empty s_device)
+	Cvar_Set( "s_device", ( i <= 0 || !s_options_devnames ) ? "" : ( char * ) s_options_devnames[i] );
+
+	SoundRestartNotice();
+	CL_Snd_Restart_f();
+}
+
+static void UpdateSoundQualityFunc( void *unused )
+{
+	if ( s_options_quality_list.curvalue )
+	{
+		Cvar_SetValue( "s_khz", 22 );
+		Cvar_SetValue( "s_loadas8bit", false );
+	}
+	else
+	{
+		Cvar_SetValue( "s_khz", 11 );
+		Cvar_SetValue( "s_loadas8bit", true );
+	}
+
+	SoundRestartNotice();
+	CL_Snd_Restart_f();
+}
+
+static void Sound_MenuInit( void )
+{
+	static const char *cd_music_items[] = { "disabled", "enabled", 0 };
+	static const char *quality_items[] = { "low", "high", 0 };
+
+	M_StartMenu( &s_sound_menu );
+
+	M_InitSlider( &s_options_sfxvolume_slider, "effects volume", 0, 0, 10, UpdateVolumeFunc, NULL );
+	s_options_sfxvolume_slider.curvalue = Cvar_VariableValue( "s_volume" ) * 10;
+
+	M_InitSpin( &s_options_cdvolume_box, "CD music", 10, cd_music_items, UpdateCDVolumeFunc, NULL );
+	s_options_cdvolume_box.curvalue = !Cvar_VariableValue( "cd_nocd" );
+
+	M_InitSpin( &s_options_quality_list, "sound quality", 20, quality_items, UpdateSoundQualityFunc, NULL );
+	s_options_quality_list.curvalue = !Cvar_VariableValue( "s_loadas8bit" );
+
+	// output devices: entry 0 is the system default
+	{
+		int i, n = S_GetDeviceList( &s_options_devnames );
+		char *cur = Cvar_VariableString( "s_device" );
+
+		s_options_device_list.curvalue = 0;
+		for ( i = 1; i < n; i++ )
+			if ( cur[0] && !Q_stricmp( cur, ( char * ) s_options_devnames[i] ) )
+				s_options_device_list.curvalue = i;
+	}
+	M_InitSpin( &s_options_device_list, "sound device", 30, s_options_devnames, UpdateSoundDeviceFunc, NULL );
+
+	Menu_AddItem( &s_sound_menu, &s_options_sfxvolume_slider );
+	Menu_AddItem( &s_sound_menu, &s_options_cdvolume_box );
+	Menu_AddItem( &s_sound_menu, &s_options_quality_list );
+	Menu_AddItem( &s_sound_menu, &s_options_device_list );
+}
+
+static void Sound_MenuDraw( void )
+{
+	M_DrawPage( &s_sound_menu, "sound" );
+}
+
+static const char *Sound_MenuKey( int key )
+{
+	return Default_MenuKey( &s_sound_menu, key );
+}
+
+static void M_Menu_Sound_f( void )
+{
+	Sound_MenuInit();
+	M_PushMenu( Sound_MenuDraw, Sound_MenuKey );
+}
+
+/*
+=======================================================================
+
+CONTROLS PAGE
+
+=======================================================================
+*/
+static menuframework_s	s_controls_menu;
 static menuaction_s		s_options_defaults_action;
 static menuaction_s		s_options_customize_options_action;
 static menuslider_s		s_options_sensitivity_slider;
 static menulist_s		s_options_freelook_box;
-static menulist_s		s_options_noalttab_box;
 static menulist_s		s_options_alwaysrun_box;
 static menulist_s		s_options_invertmouse_box;
 static menulist_s		s_options_lookspring_box;
 static menulist_s		s_options_lookstrafe_box;
 static menulist_s		s_options_crosshair_box;
-static menuslider_s		s_options_sfxvolume_slider;
 static menulist_s		s_options_joystick_box;
-static menulist_s		s_options_cdvolume_box;
-static menulist_s		s_options_quality_list;
-static menulist_s		s_options_device_list;
-static const char		**s_options_devnames;
-static menulist_s		s_options_console_action;
-static menulist_s		s_options_cinematics_box;
+static menuseparator_s	s_controls_gap;
 
 static void CrosshairFunc( void *unused )
 {
@@ -1065,23 +1335,8 @@ static void MouseSpeedFunc( void *unused )
 	Cvar_SetValue( "sensitivity", s_options_sensitivity_slider.curvalue / 2.0F );
 }
 
-static void NoAltTabFunc( void *unused )
-{
-	Cvar_SetValue( "win_noalttab", s_options_noalttab_box.curvalue );
-}
-
-static float ClampCvar( float min, float max, float value )
-{
-	if ( value < min ) return min;
-	if ( value > max ) return max;
-	return value;
-}
-
 static void ControlsSetMenuItemValues( void )
 {
-	s_options_sfxvolume_slider.curvalue		= Cvar_VariableValue( "s_volume" ) * 10;
-	s_options_cdvolume_box.curvalue 		= !Cvar_VariableValue("cd_nocd");
-	s_options_quality_list.curvalue			= !Cvar_VariableValue( "s_loadas8bit" );
 	s_options_sensitivity_slider.curvalue	= ( sensitivity->value ) * 2;
 
 	Cvar_SetValue( "cl_run", ClampCvar( 0, 1, cl_run->value ) );
@@ -1104,7 +1359,6 @@ static void ControlsSetMenuItemValues( void )
 	Cvar_SetValue( "in_joystick", ClampCvar( 0, 1, in_joystick->value ) );
 	s_options_joystick_box.curvalue		= in_joystick->value;
 
-	s_options_noalttab_box.curvalue			= win_noalttab->value;
 }
 
 static void ControlsResetDefaultsFunc( void *unused )
@@ -1138,15 +1392,628 @@ static void LookstrafeFunc( void *unused )
 	Cvar_SetValue( "lookstrafe", s_options_lookstrafe_box.curvalue );
 }
 
-static void UpdateVolumeFunc( void *unused )
+static void Controls_MenuInit( void )
 {
-	Cvar_SetValue( "s_volume", s_options_sfxvolume_slider.curvalue / 10 );
+	static const char *crosshair_names[] = { "none", "cross", "dot", "angle", 0 };
+
+	win_noalttab = Cvar_Get( "win_noalttab", "0", CVAR_ARCHIVE );
+
+	M_StartMenu( &s_controls_menu );
+
+	M_InitSlider( &s_options_sensitivity_slider, "mouse speed", 0, 2, 22, MouseSpeedFunc, NULL );
+	M_InitSpin( &s_options_alwaysrun_box, "always run", 10, yesno_names, AlwaysRunFunc, NULL );
+	M_InitSpin( &s_options_invertmouse_box, "invert mouse", 20, yesno_names, InvertMouseFunc, NULL );
+	M_InitSpin( &s_options_lookspring_box, "lookspring", 30, yesno_names, LookspringFunc, NULL );
+	M_InitSpin( &s_options_lookstrafe_box, "lookstrafe", 40, yesno_names, LookstrafeFunc, NULL );
+	M_InitSpin( &s_options_freelook_box, "free look", 50, yesno_names, FreeLookFunc, NULL );
+	M_InitSpin( &s_options_crosshair_box, "crosshair", 60, crosshair_names, CrosshairFunc, NULL );
+	M_InitSpin( &s_options_joystick_box, "use joystick", 70, yesno_names, JoystickFunc, NULL );
+	M_InitSeparator( &s_controls_gap, "", 80 );
+	M_InitAction( &s_options_customize_options_action, "customize keys", 90, CustomizeControlsFunc, NULL );
+	M_InitAction( &s_options_defaults_action, "reset defaults", 100, ControlsResetDefaultsFunc,
+		"default keys and mouse settings" );
+
+	ControlsSetMenuItemValues();
+
+	Menu_AddItem( &s_controls_menu, &s_options_sensitivity_slider );
+	Menu_AddItem( &s_controls_menu, &s_options_alwaysrun_box );
+	Menu_AddItem( &s_controls_menu, &s_options_invertmouse_box );
+	Menu_AddItem( &s_controls_menu, &s_options_lookspring_box );
+	Menu_AddItem( &s_controls_menu, &s_options_lookstrafe_box );
+	Menu_AddItem( &s_controls_menu, &s_options_freelook_box );
+	Menu_AddItem( &s_controls_menu, &s_options_crosshair_box );
+	Menu_AddItem( &s_controls_menu, &s_options_joystick_box );
+	Menu_AddItem( &s_controls_menu, &s_controls_gap );
+	Menu_AddItem( &s_controls_menu, &s_options_customize_options_action );
+	Menu_AddItem( &s_controls_menu, &s_options_defaults_action );
 }
 
-static void UpdateCDVolumeFunc( void *unused )
+static void Controls_MenuDraw( void )
 {
-	Cvar_SetValue( "cd_nocd", !s_options_cdvolume_box.curvalue );
+	M_DrawPage( &s_controls_menu, "controls" );
 }
+
+static const char *Controls_MenuKey( int key )
+{
+	return Default_MenuKey( &s_controls_menu, key );
+}
+
+static void M_Menu_Controls_f( void )
+{
+	Controls_MenuInit();
+	M_PushMenu( Controls_MenuDraw, Controls_MenuKey );
+}
+
+/*
+=======================================================================
+
+CINEMATICS PAGE
+
+=======================================================================
+*/
+static menuframework_s	s_cin_menu;
+static menulist_s		s_cin_mode_box;
+static menulist_s		s_cin_aspect_box;
+static menulist_s		s_cin_smooth_box;
+static menulist_s		s_cin_blend_box;
+
+static const char *cin_mode_status[] =
+{
+	"the original 320x240 videos",
+	"the 2023 remaster's videos, from your own install",
+	"made locally with tools/upscale-cinematics",
+};
+
+static void CinModeStatus( void *self )
+{
+	int i = s_cin_mode_box.curvalue;
+
+	Menu_DrawStatusBar( cin_mode_status[i < 0 || i > 2 ? 0 : i] );
+}
+
+static void CinematicsFunc( void *unused )
+{
+	Cvar_SetValue( "cin_mode", s_cin_mode_box.curvalue );
+}
+
+static void CinAspectFunc( void *unused )
+{
+	Cvar_SetValue( "cin_keepaspect", s_cin_aspect_box.curvalue );
+}
+
+static void CinSmoothFunc( void *unused )
+{
+	Cvar_SetValue( "cin_smooth", s_cin_smooth_box.curvalue );
+}
+
+static void CinBlendFunc( void *unused )
+{
+	Cvar_SetValue( "cin_blend", s_cin_blend_box.curvalue );
+}
+
+static menuseparator_s	s_cin_gap;
+static menuaction_s		s_cin_watch_action;
+static void WatchMenuFunc( void *unused );
+
+static void Cinematics_MenuInit( void )
+{
+	static const char *cinematics_names[] = { "classic", "HD remaster", "AI upscaled", 0 };
+	static const char *aspect_names[] = { "stretch", "keep", 0 };
+	int mode;
+
+	M_StartMenu( &s_cin_menu );
+
+	mode = ( int ) Cvar_Get( "cin_mode", "0", CVAR_ARCHIVE )->value;
+	M_InitSpin( &s_cin_mode_box, "version", 0, cinematics_names, CinematicsFunc, NULL );
+	s_cin_mode_box.generic.statusbarfunc = CinModeStatus;
+	s_cin_mode_box.curvalue = ( mode >= 0 && mode <= 2 ) ? mode : 0;
+
+	M_InitSpin( &s_cin_aspect_box, "aspect ratio", 10, aspect_names, CinAspectFunc,
+		"keep: black bars at the sides on a wide screen" );
+	s_cin_aspect_box.curvalue = Cvar_Get( "cin_keepaspect", "1", CVAR_ARCHIVE )->value ? 1 : 0;
+
+	M_InitSpin( &s_cin_smooth_box, "smooth scaling", 20, yesno_names, CinSmoothFunc,
+		"no: the original sharp pixels" );
+	s_cin_smooth_box.curvalue = Cvar_Get( "cin_smooth", "1", CVAR_ARCHIVE )->value ? 1 : 0;
+
+	M_InitSpin( &s_cin_blend_box, "cross-fade frames", 30, yesno_names, CinBlendFunc,
+		"smoother motion for the 14 fps classic videos" );
+	s_cin_blend_box.curvalue = Cvar_Get( "cin_blend", "1", CVAR_ARCHIVE )->value ? 1 : 0;
+
+	Menu_AddItem( &s_cin_menu, &s_cin_mode_box );
+	Menu_AddItem( &s_cin_menu, &s_cin_aspect_box );
+	Menu_AddItem( &s_cin_menu, &s_cin_smooth_box );
+	Menu_AddItem( &s_cin_menu, &s_cin_blend_box );
+
+	M_InitSeparator( &s_cin_gap, "", 40 );
+	M_InitAction( &s_cin_watch_action, "watch a cinematic", 50, WatchMenuFunc,
+		"pick one to play now, to check how it looks" );
+	Menu_AddItem( &s_cin_menu, &s_cin_gap );
+	Menu_AddItem( &s_cin_menu, &s_cin_watch_action );
+	Menu_SetStatusBar( &s_cin_menu, "a missing HD or AI video plays the classic one" );
+}
+
+/*
+** watch a cinematic: every video/*.cin in the game folders, played with
+** the current settings (version, aspect, smoothing), for checking them
+*/
+#define MAX_WATCH_CINS	20
+
+extern char **FS_ListFiles( char *, int *, unsigned, unsigned );
+
+static menuframework_s	s_watch_menu;
+static menuaction_s		s_watch_actions[MAX_WATCH_CINS];
+static char				watch_names[MAX_WATCH_CINS][MAX_QPATH];
+static int				watch_count;
+
+static int WatchOrder( const char *name )
+{
+	// id's order: logo, intro, the unit endings, the ending
+	if ( !Q_stricmp( ( char * ) name, "idlog" ) )
+		return 0;
+	if ( !Q_stricmp( ( char * ) name, "ntro" ) )
+		return 1;
+	if ( !Q_stricmp( ( char * ) name, "end" ) )
+		return 3;
+	return 2;
+}
+
+static int WatchCompare( const void *a, const void *b )
+{
+	const char *x = ( const char * ) a, *y = ( const char * ) b;
+	int d = WatchOrder( x ) - WatchOrder( y );
+
+	return d ? d : Q_stricmp( ( char * ) x, ( char * ) y );
+}
+
+static void WatchFunc( void *self )
+{
+	int i = ( menuaction_s * ) self - s_watch_actions;
+
+	if ( i < 0 || i >= watch_count )
+		return;
+	M_ForceMenuOff();
+	Cbuf_AddText( va( "map %s.cin\n", watch_names[i] ) );
+}
+
+static void Watch_FindCinematics( void )
+{
+	char	*path = NULL, findname[MAX_OSPATH], **list;
+	int		n, i, j;
+
+	watch_count = 0;
+	while ( ( path = FS_NextPath( path ) ) != NULL )
+	{
+		Com_sprintf( findname, sizeof( findname ), "%s/video/*.cin", path );
+		list = FS_ListFiles( findname, &n, 0, 0 );
+		if ( !list )
+			continue;
+		for ( i = 0; i < n - 1; i++ )
+		{
+			char base[MAX_QPATH], *slash = strrchr( list[i], '/' ), *dot;
+
+			Com_sprintf( base, sizeof( base ), "%s", slash ? slash + 1 : list[i] );
+			if ( ( dot = strrchr( base, '.' ) ) != NULL )
+				*dot = 0;
+			for ( j = 0; j < watch_count; j++ )
+				if ( !Q_stricmp( watch_names[j], base ) )
+					break;
+			if ( j == watch_count && watch_count < MAX_WATCH_CINS && base[0] )
+				Com_sprintf( watch_names[watch_count++], MAX_QPATH, "%s", base );
+			free( list[i] );
+		}
+		free( list );
+	}
+	qsort( watch_names, watch_count, sizeof( watch_names[0] ), WatchCompare );
+}
+
+static void Watch_MenuDraw( void )
+{
+	M_DrawPage( &s_watch_menu, "watch a cinematic" );
+	if ( !watch_count )
+		M_Print( 160 - 13 * 8, 120, "no video/*.cin files found" );
+}
+
+static const char *Watch_MenuKey( int key )
+{
+	return Default_MenuKey( &s_watch_menu, key );
+}
+
+static void WatchMenuFunc( void *unused )
+{
+	int i;
+
+	Watch_FindCinematics();
+	M_StartMenu( &s_watch_menu );
+	for ( i = 0; i < watch_count; i++ )
+	{
+		M_InitAction( &s_watch_actions[i], watch_names[i], i * 10, WatchFunc,
+			"plays it now with the settings on the last page; ends a game in progress" );
+		Menu_AddItem( &s_watch_menu, &s_watch_actions[i] );
+	}
+	M_PushMenu( Watch_MenuDraw, Watch_MenuKey );
+}
+
+static void Cinematics_MenuDraw( void )
+{
+	M_DrawPage( &s_cin_menu, "cinematics" );
+}
+
+static const char *Cinematics_MenuKey( int key )
+{
+	return Default_MenuKey( &s_cin_menu, key );
+}
+
+static void M_Menu_Cinematics_f( void )
+{
+	Cinematics_MenuInit();
+	M_PushMenu( Cinematics_MenuDraw, Cinematics_MenuKey );
+}
+
+/*
+=======================================================================
+
+INTERFACE PAGE
+
+=======================================================================
+*/
+static menuframework_s	s_ui_menu;
+static menulist_s		s_ui_scale_box;
+static menulist_s		s_ui_horplus_box;
+static menulist_s		s_ui_fps_box;
+static menulist_s		s_ui_compass_box;
+static menulist_s		s_ui_railcolor_box;
+static menulist_s		s_ui_subtitles_box;
+static menulist_s		s_ui_spin_box;
+
+static void UIScaleFunc( void *unused )
+{
+	// the menu is laid out again at the new size when it is next opened
+	Cvar_SetValue( "scr_uiscale", s_ui_scale_box.curvalue );
+}
+
+static void HorPlusFunc( void *unused )
+{
+	Cvar_SetValue( "cl_horplus", s_ui_horplus_box.curvalue );
+}
+
+static void ShowFPSFunc( void *unused )
+{
+	Cvar_SetValue( "scr_showfps", s_ui_fps_box.curvalue );
+}
+
+static void RailColorFunc( void *unused )
+{
+	Cvar_SetValue( "cl_railcolor", s_ui_railcolor_box.curvalue );
+}
+
+static void SubtitlesFunc( void *unused )
+{
+	Cvar_SetValue( "cl_subtitles", s_ui_subtitles_box.curvalue );
+}
+
+static void SpinFunc( void *unused )
+{
+	Cvar_SetValue( "m_smoothspin", s_ui_spin_box.curvalue );
+}
+
+static void CompassFunc( void *unused )
+{
+	Cvar_SetValue( "cl_compass", s_ui_compass_box.curvalue );
+}
+
+static void Interface_MenuInit( void )
+{
+	static const char *scale_names[] = { "automatic", "1x", "2x", "3x", "4x", 0 };
+	static const char *fov_names[] = { "original (Vert-)", "wider (Hor+)", 0 };
+	int scale;
+
+	M_StartMenu( &s_ui_menu );
+
+	scale = ( int ) Cvar_Get( "scr_uiscale", "0", CVAR_ARCHIVE )->value;
+	M_InitSpin( &s_ui_scale_box, "menu and HUD size", 0, scale_names, UIScaleFunc,
+		"automatic: 2x at 1080p, 3x at 1440p, 4x at 2160p" );
+	s_ui_scale_box.curvalue = ( scale >= 0 && scale <= 4 ) ? scale : 0;
+
+	M_InitSpin( &s_ui_horplus_box, "widescreen view", 10, fov_names, HorPlusFunc,
+		"Hor+ shows more at the sides; Vert- crops top and bottom" );
+	s_ui_horplus_box.curvalue = Cvar_Get( "cl_horplus", "1", CVAR_ARCHIVE )->value ? 1 : 0;
+
+	M_InitSpin( &s_ui_fps_box, "fps counter", 20, offon_names, ShowFPSFunc, NULL );
+	s_ui_fps_box.curvalue = Cvar_Get( "scr_showfps", "0", CVAR_ARCHIVE )->value ? 1 : 0;
+
+	Menu_AddItem( &s_ui_menu, &s_ui_scale_box );
+	Menu_AddItem( &s_ui_menu, &s_ui_horplus_box );
+	Menu_AddItem( &s_ui_menu, &s_ui_fps_box );
+
+	{
+		static const char *railcolor_names[] =
+			{ "classic", "red", "orange", "yellow", "green", "cyan", "violet", "pink", "white", 0 };
+		int c = ( int ) Cvar_Get( "cl_railcolor", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value;
+
+		M_InitSpin( &s_ui_railcolor_box, "railgun colour", 30, railcolor_names, RailColorFunc,
+			"everyone sees your trails in it on servers of this engine" );
+		s_ui_railcolor_box.curvalue = ( c >= 0 && c < NUM_RAILCOLORS ) ? c : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_railcolor_box );
+	}
+
+	M_InitSpin( &s_ui_subtitles_box, "subtitles", 40, offon_names, SubtitlesFunc,
+		"made on your PC with tools/subtitles" );
+	s_ui_subtitles_box.curvalue = Cvar_Get( "cl_subtitles", "0", CVAR_ARCHIVE )->value ? 1 : 0;
+	Menu_AddItem( &s_ui_menu, &s_ui_subtitles_box );
+
+	{
+		static const char *spin_names[] = { "classic", "smooth", 0 };
+
+		M_InitSpin( &s_ui_spin_box, "spinning logo", 50, spin_names, SpinFunc,
+			"smooth: the menu's Quake logo turns at the display's frame rate" );
+		s_ui_spin_box.curvalue = Cvar_Get( "m_smoothspin", "0", CVAR_ARCHIVE )->value ? 1 : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_spin_box );
+	}
+
+	// the Modern game draws it; offered once that game is installed
+	if ( CL_ModernGameInstalled() )
+	{
+		M_InitSpin( &s_ui_compass_box, "objective compass", 60, offon_names, CompassFunc,
+			"Modern game: points to the next unvisited exit" );
+		s_ui_compass_box.curvalue = Cvar_Get( "cl_compass", "0", CVAR_USERINFO | CVAR_ARCHIVE )->value ? 1 : 0;
+		Menu_AddItem( &s_ui_menu, &s_ui_compass_box );
+	}
+}
+
+static void Interface_MenuDraw( void )
+{
+	M_DrawPage( &s_ui_menu, "interface" );
+}
+
+static const char *Interface_MenuKey( int key )
+{
+	return Default_MenuKey( &s_ui_menu, key );
+}
+
+static void M_Menu_Interface_f( void )
+{
+	Interface_MenuInit();
+	M_PushMenu( Interface_MenuDraw, Interface_MenuKey );
+}
+
+/*
+=======================================================================
+
+MODS PAGE (the mod installer, cl_mods.c)
+
+=======================================================================
+*/
+#define MAX_MOD_ROWS	32
+static menuframework_s	s_mods_menu;
+static menuaction_s		s_mods_rows[MAX_MOD_ROWS];
+static menuaction_s		s_mods_back_action;
+static menuseparator_s	s_mods_gap;
+
+static menuframework_s	s_mod_menu;		// one mod
+static menuaction_s		s_mod_install_action;
+static menuaction_s		s_mod_use_action;
+static menuaction_s		s_mod_remove_action;
+static int				s_mod_index;
+static char				s_mod_message[128];
+
+static void M_Menu_Mod_f( int index );
+
+static void ModRowStatus( void *self )
+{
+	char desc[128];
+
+	CL_Mods_Describe( ( menuaction_s * ) self - s_mods_rows, desc, sizeof( desc ) );
+	Menu_DrawStatusBar( desc );
+}
+
+static void ModRowFunc( void *self )
+{
+	M_Menu_Mod_f( ( menuaction_s * ) self - s_mods_rows );
+}
+
+static void ModsBackFunc( void *unused )
+{
+	CL_Mods_Use( -1 );
+}
+
+static void Mods_MenuInit( void )
+{
+	int i, n = CL_Mods_Count(), y = 0;
+
+	M_StartMenu( &s_mods_menu );
+	if ( n > MAX_MOD_ROWS )
+		n = MAX_MOD_ROWS;
+	for ( i = 0; i < n; i++, y += 10 )
+	{
+		M_InitAction( &s_mods_rows[i], CL_Mods_Name( i ), y, ModRowFunc, NULL );
+		s_mods_rows[i].generic.statusbarfunc = ModRowStatus;
+		Menu_AddItem( &s_mods_menu, &s_mods_rows[i] );
+	}
+	if ( !n )
+		Menu_SetStatusBar( &s_mods_menu, "no modlist.txt next to the game" );
+
+	// back from a mod to id's game
+	if ( CL_GameCode() == PRESET_CUSTOM )
+	{
+		M_InitSeparator( &s_mods_gap, "", y );
+		Menu_AddItem( &s_mods_menu, &s_mods_gap );
+		M_InitAction( &s_mods_back_action, "back to Quake 2", y + 10, ModsBackFunc,
+			"applies when you next start or join a game" );
+		Menu_AddItem( &s_mods_menu, &s_mods_back_action );
+	}
+}
+
+static void Mods_MenuDraw( void )
+{
+	M_DrawPage( &s_mods_menu, "mods" );
+}
+
+static const char *Mods_MenuKey( int key )
+{
+	return Default_MenuKey( &s_mods_menu, key );
+}
+
+static void M_Menu_Mods_f( void )
+{
+	Mods_MenuInit();
+	M_PushMenu( Mods_MenuDraw, Mods_MenuKey );
+}
+
+static void ModInstallFunc( void *unused )
+{
+	if ( CL_Mods_Busy() )
+	{
+		CL_Mods_Cancel();
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "cancelling" );
+		return;
+	}
+	if ( CL_Mods_Install( s_mod_index, s_mod_message, sizeof( s_mod_message ) ) )
+		s_mod_message[0] = 0;
+}
+
+static void ModUseFunc( void *unused )
+{
+	if ( !CL_Mods_IsInstalled( s_mod_index ) )
+	{
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "install it first" );
+		return;
+	}
+	CL_Mods_Use( s_mod_index );
+	Com_sprintf( s_mod_message, sizeof( s_mod_message ), "%s is used from the next game", CL_Mods_Name( s_mod_index ) );
+}
+
+static void ModRemoveFunc( void *unused )
+{
+	if ( CL_Mods_Remove( s_mod_index, s_mod_message, sizeof( s_mod_message ) ) )
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "removed" );
+	else if ( s_mod_message[0] )
+	{
+		char why[128];
+
+		Com_sprintf( why, sizeof( why ), "can't remove: %s", s_mod_message );
+		Com_sprintf( s_mod_message, sizeof( s_mod_message ), "%s", why );
+	}
+}
+
+static void Mod_MenuInit( void )
+{
+	M_StartMenu( &s_mod_menu );
+	M_InitAction( &s_mod_install_action, "install", 0, ModInstallFunc, NULL );
+	M_InitAction( &s_mod_use_action, "play this mod", 10, ModUseFunc,
+		"applies when you next start or join a game" );
+	M_InitAction( &s_mod_remove_action, "remove", 20, ModRemoveFunc,
+		"deletes only the files the installer wrote" );
+	Menu_AddItem( &s_mod_menu, &s_mod_install_action );
+	Menu_AddItem( &s_mod_menu, &s_mod_use_action );
+	Menu_AddItem( &s_mod_menu, &s_mod_remove_action );
+}
+
+static void Mod_MenuDraw( void )
+{
+	char	status[128];
+	int		y = viddef.height / 2 - 58;
+
+	s_mod_install_action.generic.name = CL_Mods_Busy() ? "cancel" : "install";
+	M_DrawPageAt( &s_mod_menu, CL_Mods_Name( s_mod_index ), 30 );	// the mod's lines above
+
+	CL_Mods_Describe( s_mod_index, status, sizeof( status ) );
+	Menu_DrawString( viddef.width / 2 - ( int ) strlen( CL_Mods_About( s_mod_index ) ) * 4, y, CL_Mods_About( s_mod_index ) );
+	Menu_DrawString( viddef.width / 2 - ( int ) strlen( status ) * 4, y + 10, status );
+	if ( s_mod_message[0] )
+		Menu_DrawString( viddef.width / 2 - ( int ) strlen( s_mod_message ) * 4, y + 70, s_mod_message );
+}
+
+static const char *Mod_MenuKey( int key )
+{
+	return Default_MenuKey( &s_mod_menu, key );
+}
+
+static void M_Menu_Mod_f( int index )
+{
+	s_mod_index = index;
+	s_mod_message[0] = 0;
+	Mod_MenuInit();
+	M_PushMenu( Mod_MenuDraw, Mod_MenuKey );
+}
+
+/*
+=======================================================================
+
+OPTIONS MENU (the hub)
+
+=======================================================================
+*/
+static menuframework_s	s_options_menu;
+static menulist_s		s_options_preset_box;
+static menulist_s		s_options_gamecode_box;
+static menuseparator_s	s_options_gap[2];
+static menuaction_s		s_options_sound_action;
+static menuaction_s		s_options_controls_action;
+static menuaction_s		s_options_video_action;
+static menuaction_s		s_options_cinematics_action;
+static menuaction_s		s_options_interface_action;
+static menuaction_s		s_options_mods_action;
+static menuaction_s		s_options_console_action;
+static qboolean			s_options_restart;	// the renderer restarts when the menu closes
+
+static const char *preset_names[] = { "Pure Q2", "Modern", 0 };
+static const char *preset_names_custom[] = { "Pure Q2", "Modern", "custom", 0 };
+
+static void PresetSetMenuValue( void )
+{
+	int current = CL_PresetCurrent();
+
+	s_options_preset_box.curvalue = current;
+	s_options_preset_box.itemnames = current == PRESET_CUSTOM ? preset_names_custom : preset_names;
+	if ( s_options_gamecode_box.generic.type == MTYPE_SPINCONTROL )
+		s_options_gamecode_box.curvalue = CL_GameCode() == PRESET_MODERN;
+}
+
+static void PresetFunc( void *unused )
+{
+	int which = s_options_preset_box.curvalue;
+
+	// "custom" is last and can't be picked: right from it goes round to Pure Q2
+	if ( which == PRESET_CUSTOM && s_options_preset_box.itemnames == preset_names_custom )
+		which = PRESET_PURE;
+
+	if ( which == PRESET_PURE || which == PRESET_MODERN )
+	{
+		if ( CL_PresetApply( which, false ) )
+			s_options_restart = true;
+	}
+	PresetSetMenuValue();
+}
+
+static void PresetStatus( void *self )
+{
+	switch ( s_options_preset_box.curvalue )
+	{
+	case PRESET_PURE:
+		Menu_DrawStatusBar( "Pure Q2: every modern look and gameplay option off" );
+		break;
+	case PRESET_MODERN:
+		Menu_DrawStatusBar( "Modern: the recommended set; change any of it below" );
+		break;
+	default:
+		Menu_DrawStatusBar( "custom: options changed one by one" );
+		break;
+	}
+}
+
+static void GameCodeFunc( void *unused )
+{
+	CL_SetGameCode( s_options_gamecode_box.curvalue ? PRESET_MODERN : PRESET_PURE );
+	PresetSetMenuValue();
+}
+
+static void SoundPageFunc( void *unused )		{ M_Menu_Sound_f(); }
+static void ControlsPageFunc( void *unused )	{ M_Menu_Controls_f(); }
+static void VideoPageFunc( void *unused )		{ M_Menu_Video_f(); }
+static void CinematicsPageFunc( void *unused )	{ M_Menu_Cinematics_f(); }
+static void InterfacePageFunc( void *unused )	{ M_Menu_Interface_f(); }
+static void ModsPageFunc( void *unused )		{ M_Menu_Mods_f(); }
 
 static void ConsoleFunc( void *unused )
 {
@@ -1168,263 +2035,87 @@ static void ConsoleFunc( void *unused )
 	cls.key_dest = key_console;
 }
 
-static void UpdateSoundDeviceFunc( void *unused )
-{
-	int i = s_options_device_list.curvalue;
-
-	// entry 0 is the system default (an empty s_device)
-	Cvar_Set( "s_device", ( i <= 0 || !s_options_devnames ) ? "" : ( char * ) s_options_devnames[i] );
-
-	M_DrawTextBox( 8, 120 - 48, 36, 3 );
-	M_Print( 16 + 16, 120 - 48 + 8,  "Restarting the sound system. This" );
-	M_Print( 16 + 16, 120 - 48 + 16, "could take up to a minute, so" );
-	M_Print( 16 + 16, 120 - 48 + 24, "please be patient." );
-
-	// the text box won't show up unless we do a buffer swap
-	re.EndFrame();
-
-	CL_Snd_Restart_f();
-}
-
-static void UpdateSoundQualityFunc( void *unused )
-{
-	if ( s_options_quality_list.curvalue )
-	{
-		Cvar_SetValue( "s_khz", 22 );
-		Cvar_SetValue( "s_loadas8bit", false );
-	}
-	else
-	{
-		Cvar_SetValue( "s_khz", 11 );
-		Cvar_SetValue( "s_loadas8bit", true );
-	}
-	
-	M_DrawTextBox( 8, 120 - 48, 36, 3 );
-	M_Print( 16 + 16, 120 - 48 + 8,  "Restarting the sound system. This" );
-	M_Print( 16 + 16, 120 - 48 + 16, "could take up to a minute, so" );
-	M_Print( 16 + 16, 120 - 48 + 24, "please be patient." );
-
-	// the text box won't show up unless we do a buffer swap
-	re.EndFrame();
-
-	CL_Snd_Restart_f();
-}
-
-static void CinematicsFunc( void *unused )
-{
-	Cvar_SetValue( "cin_mode", s_options_cinematics_box.curvalue );
-}
-
 void Options_MenuInit( void )
 {
-	static const char *cinematics_names[] =
+	static const char *gamecode_names[] = { "id (Pure)", "Modern", 0 };
+	int y = 0;
+
+	M_StartMenu( &s_options_menu );
+
+	M_InitSpin( &s_options_preset_box, "preset", y, preset_names, PresetFunc, NULL );
+	s_options_preset_box.generic.statusbarfunc = PresetStatus;
+	Menu_AddItem( &s_options_menu, &s_options_preset_box );
+	y += 10;
+
+	// only offered once the Modern game code is installed, and never over a mod
+	s_options_gamecode_box.generic.type = -1;
+	if ( CL_ModernGameInstalled() && CL_GameCode() != PRESET_CUSTOM )
 	{
-		"classic",
-		"HD remaster",
-		"AI upscaled",
-		0
-	};
-	cvar_t *cin_mode;
-
-	static const char *cd_music_items[] =
-	{
-		"disabled",
-		"enabled",
-		0
-	};
-	static const char *quality_items[] =
-	{
-		"low", "high", 0
-	};
-
-	static const char *yesno_names[] =
-	{
-		"no",
-		"yes",
-		0
-	};
-
-	static const char *crosshair_names[] =
-	{
-		"none",
-		"cross",
-		"dot",
-		"angle",
-		0
-	};
-
-	win_noalttab = Cvar_Get( "win_noalttab", "0", CVAR_ARCHIVE );
-
-	/*
-	** configure controls menu and menu items
-	*/
-	s_options_menu.x = viddef.width / 2;
-	s_options_menu.y = viddef.height / 2 - 58;
-	s_options_menu.nitems = 0;
-
-	s_options_sfxvolume_slider.generic.type	= MTYPE_SLIDER;
-	s_options_sfxvolume_slider.generic.x	= 0;
-	s_options_sfxvolume_slider.generic.y	= 0;
-	s_options_sfxvolume_slider.generic.name	= "effects volume";
-	s_options_sfxvolume_slider.generic.callback	= UpdateVolumeFunc;
-	s_options_sfxvolume_slider.minvalue		= 0;
-	s_options_sfxvolume_slider.maxvalue		= 10;
-	s_options_sfxvolume_slider.curvalue		= Cvar_VariableValue( "s_volume" ) * 10;
-
-	s_options_cdvolume_box.generic.type	= MTYPE_SPINCONTROL;
-	s_options_cdvolume_box.generic.x		= 0;
-	s_options_cdvolume_box.generic.y		= 10;
-	s_options_cdvolume_box.generic.name	= "CD music";
-	s_options_cdvolume_box.generic.callback	= UpdateCDVolumeFunc;
-	s_options_cdvolume_box.itemnames		= cd_music_items;
-	s_options_cdvolume_box.curvalue 		= !Cvar_VariableValue("cd_nocd");
-
-	s_options_quality_list.generic.type	= MTYPE_SPINCONTROL;
-	s_options_quality_list.generic.x		= 0;
-	s_options_quality_list.generic.y		= 20;;
-	s_options_quality_list.generic.name		= "sound quality";
-	s_options_quality_list.generic.callback = UpdateSoundQualityFunc;
-	s_options_quality_list.itemnames		= quality_items;
-	s_options_quality_list.curvalue			= !Cvar_VariableValue( "s_loadas8bit" );
-
-	// the output device, in the slot of id's DirectSound-only
-	// sound compatibility option
-	{
-		int i, n = S_GetDeviceList( &s_options_devnames );
-		char *cur = Cvar_VariableString( "s_device" );
-
-		s_options_device_list.curvalue = 0;
-		for ( i = 1; i < n; i++ )
-			if ( cur[0] && !Q_stricmp( cur, ( char * ) s_options_devnames[i] ) )
-				s_options_device_list.curvalue = i;
+		M_InitSpin( &s_options_gamecode_box, "game code", y, gamecode_names, GameCodeFunc,
+			"applies when you next start or load a game" );
+		Menu_AddItem( &s_options_menu, &s_options_gamecode_box );
+		y += 10;
 	}
-	s_options_device_list.generic.type	= MTYPE_SPINCONTROL;
-	s_options_device_list.generic.x		= 0;
-	s_options_device_list.generic.y		= 30;
-	s_options_device_list.generic.name	= "sound device";
-	s_options_device_list.generic.callback = UpdateSoundDeviceFunc;
-	s_options_device_list.itemnames		= s_options_devnames;
 
-	s_options_sensitivity_slider.generic.type	= MTYPE_SLIDER;
-	s_options_sensitivity_slider.generic.x		= 0;
-	s_options_sensitivity_slider.generic.y		= 50;
-	s_options_sensitivity_slider.generic.name	= "mouse speed";
-	s_options_sensitivity_slider.generic.callback = MouseSpeedFunc;
-	s_options_sensitivity_slider.minvalue		= 2;
-	s_options_sensitivity_slider.maxvalue		= 22;
+	M_InitSeparator( &s_options_gap[0], "", y );
+	Menu_AddItem( &s_options_menu, &s_options_gap[0] );
+	y += 10;
 
-	s_options_alwaysrun_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_alwaysrun_box.generic.x	= 0;
-	s_options_alwaysrun_box.generic.y	= 60;
-	s_options_alwaysrun_box.generic.name	= "always run";
-	s_options_alwaysrun_box.generic.callback = AlwaysRunFunc;
-	s_options_alwaysrun_box.itemnames = yesno_names;
+	M_InitAction( &s_options_sound_action, "sound", y, SoundPageFunc, NULL );
+	Menu_AddItem( &s_options_menu, &s_options_sound_action );
+	y += 10;
+	M_InitAction( &s_options_controls_action, "controls", y, ControlsPageFunc, NULL );
+	Menu_AddItem( &s_options_menu, &s_options_controls_action );
+	y += 10;
+	M_InitAction( &s_options_video_action, "video", y, VideoPageFunc,
+		"renderer, display and graphics" );
+	Menu_AddItem( &s_options_menu, &s_options_video_action );
+	y += 10;
+	M_InitAction( &s_options_cinematics_action, "cinematics", y, CinematicsPageFunc, NULL );
+	Menu_AddItem( &s_options_menu, &s_options_cinematics_action );
+	y += 10;
+	M_InitAction( &s_options_interface_action, "interface", y, InterfacePageFunc,
+		"HUD size, widescreen, fps, rail colour, subtitles, logo, compass" );
+	Menu_AddItem( &s_options_menu, &s_options_interface_action );
+	y += 10;
 
-	s_options_invertmouse_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_invertmouse_box.generic.x	= 0;
-	s_options_invertmouse_box.generic.y	= 70;
-	s_options_invertmouse_box.generic.name	= "invert mouse";
-	s_options_invertmouse_box.generic.callback = InvertMouseFunc;
-	s_options_invertmouse_box.itemnames = yesno_names;
+	// the mod installer is a Modern option: not offered in Pure Q2
+	if ( CL_PresetCurrent() != PRESET_PURE )
+	{
+		M_InitAction( &s_options_mods_action, "mods", y, ModsPageFunc,
+			"install, play and remove mods" );
+		Menu_AddItem( &s_options_menu, &s_options_mods_action );
+		y += 10;
+	}
 
-	s_options_lookspring_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_lookspring_box.generic.x	= 0;
-	s_options_lookspring_box.generic.y	= 80;
-	s_options_lookspring_box.generic.name	= "lookspring";
-	s_options_lookspring_box.generic.callback = LookspringFunc;
-	s_options_lookspring_box.itemnames = yesno_names;
+	M_InitSeparator( &s_options_gap[1], "", y );
+	Menu_AddItem( &s_options_menu, &s_options_gap[1] );
+	y += 10;
 
-	s_options_lookstrafe_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_lookstrafe_box.generic.x	= 0;
-	s_options_lookstrafe_box.generic.y	= 90;
-	s_options_lookstrafe_box.generic.name	= "lookstrafe";
-	s_options_lookstrafe_box.generic.callback = LookstrafeFunc;
-	s_options_lookstrafe_box.itemnames = yesno_names;
+	M_InitAction( &s_options_console_action, "go to console", y, ConsoleFunc, NULL );
+	Menu_AddItem( &s_options_menu, &s_options_console_action );
 
-	s_options_freelook_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_freelook_box.generic.x	= 0;
-	s_options_freelook_box.generic.y	= 100;
-	s_options_freelook_box.generic.name	= "free look";
-	s_options_freelook_box.generic.callback = FreeLookFunc;
-	s_options_freelook_box.itemnames = yesno_names;
-
-	s_options_crosshair_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_crosshair_box.generic.x	= 0;
-	s_options_crosshair_box.generic.y	= 110;
-	s_options_crosshair_box.generic.name	= "crosshair";
-	s_options_crosshair_box.generic.callback = CrosshairFunc;
-	s_options_crosshair_box.itemnames = crosshair_names;
-/*
-	s_options_noalttab_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_noalttab_box.generic.x	= 0;
-	s_options_noalttab_box.generic.y	= 110;
-	s_options_noalttab_box.generic.name	= "disable alt-tab";
-	s_options_noalttab_box.generic.callback = NoAltTabFunc;
-	s_options_noalttab_box.itemnames = yesno_names;
-*/
-	s_options_joystick_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_joystick_box.generic.x	= 0;
-	s_options_joystick_box.generic.y	= 120;
-	s_options_joystick_box.generic.name	= "use joystick";
-	s_options_joystick_box.generic.callback = JoystickFunc;
-	s_options_joystick_box.itemnames = yesno_names;
-
-	s_options_customize_options_action.generic.type	= MTYPE_ACTION;
-	s_options_customize_options_action.generic.x		= 0;
-	cin_mode = Cvar_Get( "cin_mode", "0", CVAR_ARCHIVE );
-	s_options_cinematics_box.generic.type = MTYPE_SPINCONTROL;
-	s_options_cinematics_box.generic.x	= 0;
-	s_options_cinematics_box.generic.y	= 130;
-	s_options_cinematics_box.generic.name	= "cinematics";
-	s_options_cinematics_box.generic.callback = CinematicsFunc;
-	s_options_cinematics_box.itemnames = cinematics_names;
-	s_options_cinematics_box.curvalue = ( cin_mode->value >= 0 && cin_mode->value <= 2 ) ? ( int ) cin_mode->value : 0;
-
-	s_options_customize_options_action.generic.y		= 150;
-	s_options_customize_options_action.generic.name	= "customize controls";
-	s_options_customize_options_action.generic.callback = CustomizeControlsFunc;
-
-	s_options_defaults_action.generic.type	= MTYPE_ACTION;
-	s_options_defaults_action.generic.x		= 0;
-	s_options_defaults_action.generic.y		= 160;
-	s_options_defaults_action.generic.name	= "reset defaults";
-	s_options_defaults_action.generic.callback = ControlsResetDefaultsFunc;
-
-	s_options_console_action.generic.type	= MTYPE_ACTION;
-	s_options_console_action.generic.x		= 0;
-	s_options_console_action.generic.y		= 170;
-	s_options_console_action.generic.name	= "go to console";
-	s_options_console_action.generic.callback = ConsoleFunc;
-
-	ControlsSetMenuItemValues();
-
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_sfxvolume_slider );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_cdvolume_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_quality_list );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_device_list );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_sensitivity_slider );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_alwaysrun_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_invertmouse_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_lookspring_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_lookstrafe_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_freelook_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_crosshair_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_joystick_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_cinematics_box );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_customize_options_action );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_defaults_action );
-	Menu_AddItem( &s_options_menu, ( void * ) &s_options_console_action );
+	PresetSetMenuValue();
 }
 
 void Options_MenuDraw (void)
 {
-	M_Banner( "m_banner_options" );
-	Menu_AdjustCursor( &s_options_menu, 1 );
-	Menu_Draw( &s_options_menu );
+	// a page below may have changed an option in the preset
+	PresetSetMenuValue();
+	M_DrawPage( &s_options_menu, NULL );
 }
 
 const char *Options_MenuKey( int key )
 {
+	if ( key == K_ESCAPE && s_options_restart )
+	{
+		// AI texture options are read when the renderer starts; like the
+		// video menu, close the menus for the restart
+		s_options_restart = false;
+		Cvar_Get( "vid_ref", "soft", CVAR_ARCHIVE )->modified = true;
+		M_ForceMenuOff();
+		return menu_out_sound;
+	}
 	return Default_MenuKey( &s_options_menu, key );
 }
 
@@ -2425,8 +3116,52 @@ START SERVER MENU
 =============================================================================
 */
 static menuframework_s s_startserver_menu;
-static char **mapnames;
-static int	  nummaps;
+
+/*
+** The maps to start on, sorted into kinds a new player can tell apart:
+** id's maps.lst lists only the campaign (the deathmatch maps are in
+** pak1.pak and missing from it), so every map in the game's folders is
+** found, named from maps.lst or the table below, and put in a kind.
+*/
+enum { MAPKIND_DM, MAPKIND_CAMPAIGN, MAPKIND_CTF, MAPKIND_OTHER, NUM_MAPKINDS };
+
+#define MAX_START_MAPS	512
+
+typedef struct
+{
+	char	file[MAX_QPATH];
+	char	title[48];
+	int		kind;
+	int		order;		// maps.lst / table order; found-only maps after
+} startmap_t;
+
+static startmap_t	startmaps[MAX_START_MAPS];
+static int			numstartmaps;
+static const char	*startmap_items[MAX_START_MAPS + 1];
+static int			startmap_index[MAX_START_MAPS];	// item -> startmaps[]
+static const char	*mapkind_items[NUM_MAPKINDS + 1];
+static int			mapkind_value[NUM_MAPKINDS];		// item -> MAPKIND_*
+static int			nummapkinds;
+
+static const char *mapkind_names[NUM_MAPKINDS] =
+	{ "deathmatch arenas", "campaign levels", "capture the flag", "other maps" };
+static const char *mapkind_hints[NUM_MAPKINDS] =
+{
+	"arenas made for multiplayer battles",
+	"the single-player levels, for playing together (cooperative)",
+	"maps with two team bases and flags",
+	"other maps found in the game folders"
+};
+
+// id's deathmatch maps (pak1.pak), not in maps.lst
+static const char *id_dm_maps[][2] =
+{
+	{ "q2dm1", "The Edge" },			{ "q2dm2", "Tokay's Towers" },
+	{ "q2dm3", "The Frag Pipe" },		{ "q2dm4", "Lost Hallways" },
+	{ "q2dm5", "The Pits" },			{ "q2dm6", "Lava Tomb" },
+	{ "q2dm7", "The Slimy Place" },		{ "q2dm8", "Warehouse" },
+	{ NULL, NULL }
+};
 
 static menuaction_s	s_startserver_start_action;
 static menuaction_s	s_startserver_dmoptions_action;
@@ -2435,7 +3170,202 @@ static menufield_s	s_fraglimit_field;
 static menufield_s	s_maxclients_field;
 static menufield_s	s_hostname_field;
 static menulist_s	s_startmap_list;
+static menulist_s	s_mapkind_list;
 static menulist_s	s_rules_box;
+
+static int StartMaps_Find( const char *file )
+{
+	int i;
+
+	for ( i = 0; i < numstartmaps; i++ )
+		if ( !Q_stricmp( startmaps[i].file, ( char * ) file ) )
+			return i;
+	return -1;
+}
+
+static int StartMaps_KindOf( const char *file )
+{
+	static const char *dm_prefixes[] = { "q2dm", "xdm", "rdm", "dm", "mdm", NULL };
+	int i;
+
+	if ( !Q_strncasecmp( ( char * ) file, "q2ctf", 5 ) || !Q_strncasecmp( ( char * ) file, "ctf", 3 ) )
+		return MAPKIND_CTF;
+	for ( i = 0; dm_prefixes[i]; i++ )
+		if ( !Q_strncasecmp( ( char * ) file, ( char * ) dm_prefixes[i], strlen( dm_prefixes[i] ) ) )
+			return MAPKIND_DM;
+	return MAPKIND_OTHER;
+}
+
+static void StartMaps_Add( const char *file, const char *title, int kind )
+{
+	startmap_t *m;
+
+	if ( numstartmaps >= MAX_START_MAPS || !file[0] || StartMaps_Find( file ) >= 0 )
+		return;
+	m = &startmaps[numstartmaps];
+	Com_sprintf( m->file, sizeof( m->file ), "%s", file );
+	Com_sprintf( m->title, sizeof( m->title ), "%s", title && title[0] ? title : file );
+	m->kind = kind;
+	m->order = numstartmaps;
+	numstartmaps++;
+}
+
+static void StartMaps_Found( const char *file )
+{
+	char lower[MAX_QPATH];
+	int i;
+
+	for ( i = 0; file[i] && i < MAX_QPATH - 1; i++ )
+		lower[i] = tolower( file[i] );
+	lower[i] = 0;
+	StartMaps_Add( lower, NULL, StartMaps_KindOf( lower ) );
+}
+
+/*
+** maps.lst first (the game's own names and order; its maps are the
+** campaign unless their names say deathmatch or CTF), then id's deathmatch
+** names, then every map in the game's folders; only maps that exist stay
+*/
+static void StartMaps_Load( void )
+{
+	char	*buffer, *data, file[MAX_QPATH], title[64];
+	int		length, i, j, k;
+
+	numstartmaps = 0;
+	length = FS_LoadFile( "maps.lst", ( void ** ) &buffer );
+	if ( length > 0 )
+	{
+		char *text = Z_Malloc( length + 1 );
+
+		memcpy( text, buffer, length );
+		text[length] = 0;
+		FS_FreeFile( buffer );
+		data = text;
+		while ( 1 )
+		{
+			Com_sprintf( file, sizeof( file ), "%s", COM_Parse( &data ) );
+			if ( !data || !file[0] )
+				break;
+			Com_sprintf( title, sizeof( title ), "%s", COM_Parse( &data ) );
+			for ( i = 0; file[i]; i++ )
+				file[i] = tolower( file[i] );
+			k = StartMaps_KindOf( file );
+			StartMaps_Add( file, title, k == MAPKIND_OTHER ? MAPKIND_CAMPAIGN : k );
+		}
+		Z_Free( text );
+	}
+	for ( i = 0; id_dm_maps[i][0]; i++ )
+		StartMaps_Add( id_dm_maps[i][0], id_dm_maps[i][1], MAPKIND_DM );
+
+	// keep the listed maps that exist, then add the rest that do
+	{
+		static char present[MAX_START_MAPS];
+		int listed = numstartmaps;
+
+		memset( present, 0, sizeof( present ) );
+		for ( i = 0; i < listed; i++ )
+			present[i] = FS_LoadFile( va( "maps/%s.bsp", startmaps[i].file ), NULL ) > 0;
+		FS_ListMaps( StartMaps_Found );
+		for ( i = j = 0; i < numstartmaps; i++ )
+			if ( i >= listed || present[i] )
+				startmaps[j++] = startmaps[i];
+		numstartmaps = j;
+	}
+
+	// the kinds that have maps
+	nummapkinds = 0;
+	for ( k = 0; k < NUM_MAPKINDS; k++ )
+	{
+		for ( i = 0; i < numstartmaps; i++ )
+			if ( startmaps[i].kind == k )
+				break;
+		if ( i < numstartmaps )
+		{
+			mapkind_value[nummapkinds] = k;
+			mapkind_items[nummapkinds++] = mapkind_names[k];
+		}
+	}
+	mapkind_items[nummapkinds] = NULL;
+	if ( !nummapkinds )
+	{
+		mapkind_items[0] = "none found";
+		mapkind_items[1] = NULL;
+	}
+}
+
+// fills the map list with the chosen kind's maps
+static void StartMaps_ShowKind( void )
+{
+	int i, n = 0, kind;
+
+	kind = nummapkinds ? mapkind_value[s_mapkind_list.curvalue] : -1;
+	for ( i = 0; i < numstartmaps; i++ )
+		if ( startmaps[i].kind == kind )
+		{
+			startmap_index[n] = i;
+			startmap_items[n++] = startmaps[i].title;
+		}
+	startmap_items[n] = NULL;
+	if ( !n )
+	{
+		startmap_items[0] = "no maps";
+		startmap_items[1] = NULL;
+	}
+	s_startmap_list.curvalue = 0;
+}
+
+// the kind of map that suits a game type: deathmatch arenas, or the
+// campaign for cooperative
+static void StartMaps_KindForRules( void )
+{
+	int i, want = s_rules_box.curvalue == 1 ? MAPKIND_CAMPAIGN : MAPKIND_DM;
+
+	for ( i = 0; i < nummapkinds; i++ )
+		if ( mapkind_value[i] == want )
+		{
+			s_mapkind_list.curvalue = i;
+			break;
+		}
+	StartMaps_ShowKind();
+}
+
+static void MapKindFunc( void *self )
+{
+	StartMaps_ShowKind();
+}
+
+static void MapKindStatus( void *self )
+{
+	if ( nummapkinds )
+		Menu_DrawStatusBar( mapkind_hints[mapkind_value[s_mapkind_list.curvalue]] );
+	else
+		Menu_DrawStatusBar( "no maps found in the game folders" );
+}
+
+static void StartMapStatus( void *self )
+{
+	if ( !numstartmaps || startmap_items[s_startmap_list.curvalue] == NULL
+		|| !nummapkinds || startmaps[startmap_index[s_startmap_list.curvalue]].kind
+			!= mapkind_value[s_mapkind_list.curvalue] )
+		return;
+	Menu_DrawStatusBar( va( "map file: %s", startmaps[startmap_index[s_startmap_list.curvalue]].file ) );
+}
+
+static void RulesStatus( void *self )
+{
+	switch ( s_rules_box.curvalue )
+	{
+	case 0:
+		Menu_DrawStatusBar( "deathmatch: everyone against everyone" );
+		break;
+	case 1:
+		Menu_DrawStatusBar( "cooperative: play the campaign together, up to 4 players" );
+		break;
+	default:
+		Menu_DrawStatusBar( "tag: one player is it (Ground Zero)" );
+		break;
+	}
+}
 
 void DMOptionsFunc( void *self )
 {
@@ -2446,18 +3376,22 @@ void DMOptionsFunc( void *self )
 
 void RulesChangeFunc ( void *self )
 {
+	// the map list follows the game type when the player changes it
+	if ( self )
+		StartMaps_KindForRules();
+
 	// DM
 	if (s_rules_box.curvalue == 0)
 	{
-		s_maxclients_field.generic.statusbar = NULL;
-		s_startserver_dmoptions_action.generic.statusbar = NULL;
+		s_maxclients_field.generic.statusbar = "how many can play, you included";
+		s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 	}
 	else if(s_rules_box.curvalue == 1)		// coop				// PGM
 	{
-		s_maxclients_field.generic.statusbar = "4 maximum for cooperative";
+		s_maxclients_field.generic.statusbar = "up to 4 in cooperative, you included";
 		if (atoi(s_maxclients_field.buffer) > 4)
 			strcpy( s_maxclients_field.buffer, "4" );
-		s_startserver_dmoptions_action.generic.statusbar = "N/A for cooperative";
+		s_startserver_dmoptions_action.generic.statusbar = "only for deathmatch";
 	}
 //=====
 //PGM
@@ -2466,14 +3400,14 @@ void RulesChangeFunc ( void *self )
 	{
 		if (s_rules_box.curvalue == 2)			// tag	
 		{
-			s_maxclients_field.generic.statusbar = NULL;
-			s_startserver_dmoptions_action.generic.statusbar = NULL;
+			s_maxclients_field.generic.statusbar = "how many can play, you included";
+			s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 		}
 /*
 		else if(s_rules_box.curvalue == 3)		// deathball
 		{
-			s_maxclients_field.generic.statusbar = NULL;
-			s_startserver_dmoptions_action.generic.statusbar = NULL;
+			s_maxclients_field.generic.statusbar = "how many can play, you included";
+			s_startserver_dmoptions_action.generic.statusbar = "weapons stay, falling damage, teams and more";
 		}
 */
 	}
@@ -2489,7 +3423,10 @@ void StartServerActionFunc( void *self )
 	int		maxclients;
 	char	*spot;
 
-	strcpy( startmap, strchr( mapnames[s_startmap_list.curvalue], '\n' ) + 1 );
+	if ( !numstartmaps || s_startmap_list.curvalue < 0 )
+		return;
+	Com_sprintf( startmap, sizeof( startmap ), "%s",
+		startmaps[startmap_index[s_startmap_list.curvalue]].file );
 
 	maxclients  = atoi( s_maxclients_field.buffer );
 	timelimit	= atoi( s_timelimit_field.buffer );
@@ -2572,81 +3509,7 @@ void StartServer_MenuInit( void )
 	};
 //PGM
 //=======
-	char *buffer;
-	char  mapsname[1024];
-	char *s;
-	int length;
-	int i;
-	FILE *fp;
-
-	/*
-	** load the list of map names
-	*/
-	Com_sprintf( mapsname, sizeof( mapsname ), "%s/maps.lst", FS_Gamedir() );
-	if ( ( fp = fopen( mapsname, "rb" ) ) == 0 )
-	{
-		if ( ( length = FS_LoadFile( "maps.lst", ( void ** ) &buffer ) ) == -1 )
-			Com_Error( ERR_DROP, "couldn't find maps.lst\n" );
-	}
-	else
-	{
-#ifdef _WIN32
-		length = filelength( fileno( fp  ) );
-#else
-		fseek(fp, 0, SEEK_END);
-		length = ftell(fp);
-		fseek(fp, 0, SEEK_SET);
-#endif
-		buffer = malloc( length );
-		fread( buffer, length, 1, fp );
-	}
-
-	s = buffer;
-
-	i = 0;
-	while ( i < length )
-	{
-		if ( s[i] == '\r' )
-			nummaps++;
-		i++;
-	}
-
-	if ( nummaps == 0 )
-		Com_Error( ERR_DROP, "no maps in maps.lst\n" );
-
-	mapnames = malloc( sizeof( char * ) * ( nummaps + 1 ) );
-	memset( mapnames, 0, sizeof( char * ) * ( nummaps + 1 ) );
-
-	s = buffer;
-
-	for ( i = 0; i < nummaps; i++ )
-	{
-    char  shortname[MAX_TOKEN_CHARS];
-    char  longname[MAX_TOKEN_CHARS];
-		char  scratch[200];
-		int		j, l;
-
-		strcpy( shortname, COM_Parse( &s ) );
-		l = strlen(shortname);
-		for (j=0 ; j<l ; j++)
-			shortname[j] = toupper(shortname[j]);
-		strcpy( longname, COM_Parse( &s ) );
-		Com_sprintf( scratch, sizeof( scratch ), "%s\n%s", longname, shortname );
-
-		mapnames[i] = malloc( strlen( scratch ) + 1 );
-		strcpy( mapnames[i], scratch );
-	}
-	mapnames[nummaps] = 0;
-
-	if ( fp != 0 )
-	{
-		fp = 0;
-		free( buffer );
-	}
-	else
-	{
-		FS_FreeFile( buffer );
-	}
+	StartMaps_Load();
 
 	/*
 	** initialize the menu stuff
@@ -2654,16 +3517,26 @@ void StartServer_MenuInit( void )
 	s_startserver_menu.x = viddef.width * 0.50;
 	s_startserver_menu.nitems = 0;
 
-	s_startmap_list.generic.type = MTYPE_SPINCONTROL;
-	s_startmap_list.generic.x	= 0;
-	s_startmap_list.generic.y	= 0;
-	s_startmap_list.generic.name	= "initial map";
-	s_startmap_list.itemnames = mapnames;
-
 	s_rules_box.generic.type = MTYPE_SPINCONTROL;
 	s_rules_box.generic.x	= 0;
-	s_rules_box.generic.y	= 20;
-	s_rules_box.generic.name	= "rules";
+	s_rules_box.generic.y	= 0;
+	s_rules_box.generic.name	= "game type";
+	s_rules_box.generic.statusbarfunc = RulesStatus;
+
+	s_mapkind_list.generic.type = MTYPE_SPINCONTROL;
+	s_mapkind_list.generic.x	= 0;
+	s_mapkind_list.generic.y	= 10;
+	s_mapkind_list.generic.name	= "kind of map";
+	s_mapkind_list.generic.statusbarfunc = MapKindStatus;
+	s_mapkind_list.generic.callback = MapKindFunc;
+	s_mapkind_list.itemnames = mapkind_items;
+
+	s_startmap_list.generic.type = MTYPE_SPINCONTROL;
+	s_startmap_list.generic.x	= 0;
+	s_startmap_list.generic.y	= 20;
+	s_startmap_list.generic.name	= "map";
+	s_startmap_list.generic.statusbarfunc = StartMapStatus;
+	s_startmap_list.itemnames = startmap_items;
 	
 //PGM - rogue games only available with rogue DLL.
 	if(Developer_searchpath(2) == 2)
@@ -2683,7 +3556,7 @@ void StartServer_MenuInit( void )
 	s_timelimit_field.generic.flags = QMF_NUMBERSONLY;
 	s_timelimit_field.generic.x	= 0;
 	s_timelimit_field.generic.y	= 36;
-	s_timelimit_field.generic.statusbar = "0 = no limit";
+	s_timelimit_field.generic.statusbar = "minutes until the match ends; 0 = no limit";
 	s_timelimit_field.length = 3;
 	s_timelimit_field.visible_length = 3;
 	strcpy( s_timelimit_field.buffer, Cvar_VariableString("timelimit") );
@@ -2693,7 +3566,7 @@ void StartServer_MenuInit( void )
 	s_fraglimit_field.generic.flags = QMF_NUMBERSONLY;
 	s_fraglimit_field.generic.x	= 0;
 	s_fraglimit_field.generic.y	= 54;
-	s_fraglimit_field.generic.statusbar = "0 = no limit";
+	s_fraglimit_field.generic.statusbar = "kills (frags) that win the match; 0 = no limit";
 	s_fraglimit_field.length = 3;
 	s_fraglimit_field.visible_length = 3;
 	strcpy( s_fraglimit_field.buffer, Cvar_VariableString("fraglimit") );
@@ -2718,17 +3591,21 @@ void StartServer_MenuInit( void )
 		strcpy( s_maxclients_field.buffer, Cvar_VariableString("maxclients") );
 
 	s_hostname_field.generic.type = MTYPE_FIELD;
-	s_hostname_field.generic.name = "hostname";
+	s_hostname_field.generic.name = "server name";
 	s_hostname_field.generic.flags = 0;
 	s_hostname_field.generic.x	= 0;
 	s_hostname_field.generic.y	= 90;
-	s_hostname_field.generic.statusbar = NULL;
+	s_hostname_field.generic.statusbar = "the name other players see in the server list";
 	s_hostname_field.length = 12;
 	s_hostname_field.visible_length = 12;
 	strcpy( s_hostname_field.buffer, Cvar_VariableString("hostname") );
+	// id's default says nothing; name it after the player instead
+	if ( !Q_stricmp( s_hostname_field.buffer, "noname" ) && Cvar_VariableString( "name" )[0] )
+		Com_sprintf( s_hostname_field.buffer, s_hostname_field.length + 1, "%s",
+			Cvar_VariableString( "name" ) );
 
 	s_startserver_dmoptions_action.generic.type = MTYPE_ACTION;
-	s_startserver_dmoptions_action.generic.name	= " deathmatch flags";
+	s_startserver_dmoptions_action.generic.name	= " match rules";
 	s_startserver_dmoptions_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_dmoptions_action.generic.x	= 24;
 	s_startserver_dmoptions_action.generic.y	= 108;
@@ -2736,14 +3613,15 @@ void StartServer_MenuInit( void )
 	s_startserver_dmoptions_action.generic.callback = DMOptionsFunc;
 
 	s_startserver_start_action.generic.type = MTYPE_ACTION;
-	s_startserver_start_action.generic.name	= " begin";
+	s_startserver_start_action.generic.name	= " start the server";
 	s_startserver_start_action.generic.flags= QMF_LEFT_JUSTIFY;
 	s_startserver_start_action.generic.x	= 24;
 	s_startserver_start_action.generic.y	= 128;
 	s_startserver_start_action.generic.callback = StartServerActionFunc;
 
-	Menu_AddItem( &s_startserver_menu, &s_startmap_list );
 	Menu_AddItem( &s_startserver_menu, &s_rules_box );
+	Menu_AddItem( &s_startserver_menu, &s_mapkind_list );
+	Menu_AddItem( &s_startserver_menu, &s_startmap_list );
 	Menu_AddItem( &s_startserver_menu, &s_timelimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_fraglimit_field );
 	Menu_AddItem( &s_startserver_menu, &s_maxclients_field );
@@ -2755,6 +3633,7 @@ void StartServer_MenuInit( void )
 
 	// call this now to set proper inital state
 	RulesChangeFunc ( NULL );
+	StartMaps_KindForRules();
 }
 
 void StartServer_MenuDraw(void)
@@ -2764,20 +3643,6 @@ void StartServer_MenuDraw(void)
 
 const char *StartServer_MenuKey( int key )
 {
-	if ( key == K_ESCAPE )
-	{
-		if ( mapnames )
-		{
-			int i;
-
-			for ( i = 0; i < nummaps; i++ )
-				free( mapnames[i] );
-			free( mapnames );
-		}
-		mapnames = 0;
-		nummaps = 0;
-	}
-
 	return Default_MenuKey( &s_startserver_menu, key );
 }
 

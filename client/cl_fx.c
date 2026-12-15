@@ -1610,7 +1610,24 @@ CL_RailTrail
 
 ===============
 */
-void CL_RailTrail (vec3_t start, vec3_t end)
+/*
+** cl_railcolor: palette ramps for the trail's spiral (0 = id's blue);
+** the white core is the same for every colour
+*/
+static const byte railcolor_ramps[NUM_RAILCOLORS][8] =
+{
+	{ 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b },	// classic blue
+	{ 0xf2, 0xf0, 0x40, 0x41, 0x42, 0xf2, 0xf0, 0x43 },	// red
+	{ 0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7 },	// orange
+	{ 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf },	// yellow
+	{ 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd0 },	// green
+	{ 0x6c, 0x6d, 0x6e, 0x6f, 0x70, 0x71, 0x72, 0x73 },	// cyan
+	{ 0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7 },	// violet
+	{ 0x68, 0x69, 0x6a, 0x6b, 0x68, 0x69, 0x6a, 0x6b },	// pink
+	{ 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f },	// white
+};
+
+void CL_RailTrail (vec3_t start, vec3_t end, int color)
 {
 	vec3_t		move;
 	vec3_t		vec;
@@ -1622,7 +1639,9 @@ void CL_RailTrail (vec3_t start, vec3_t end)
 	int			i;
 	float		d, c, s;
 	vec3_t		dir;
-	byte		clr = 0x74;
+
+	if (color < 0 || color >= NUM_RAILCOLORS)
+		color = 0;
 
 	VectorCopy (start, move);
 	VectorSubtract (end, start, vec);
@@ -1652,7 +1671,7 @@ void CL_RailTrail (vec3_t start, vec3_t end)
 
 		p->alpha = 1.0;
 		p->alphavel = -1.0 / (1+frand()*0.2);
-		p->color = clr + (rand()&7);
+		p->color = railcolor_ramps[color][rand()&7];
 		for (j=0 ; j<3 ; j++)
 		{
 			p->org[j] = move[j] + dir[j]*3;

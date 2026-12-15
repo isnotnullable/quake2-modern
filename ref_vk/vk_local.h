@@ -259,6 +259,7 @@ void		VKB_SetSwapInterval( int interval );
 qboolean	VKB_BeginFrame( void );
 void		VKB_EndFrame( void );
 qboolean	VKB_InFrame( void );
+void		VKB_Finish( void );
 int			VKB_Width( void );
 int			VKB_Height( void );
 

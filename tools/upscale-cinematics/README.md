@@ -1,6 +1,6 @@
 # AI-upscaled cinematics
 
-Makes the videos for **Options > cinematics > AI upscaled** (`cin_mode 2`) from the
+Makes the videos for **Options > cinematics > version: AI upscaled** (`cin_mode 2`) from the
 original 1997 `.cin` files only. No remaster footage is used.
 
 Pipeline per video: ffmpeg unpacks the 320x240 14 fps frames and audio, RIFE v4.6
