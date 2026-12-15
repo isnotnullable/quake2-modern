@@ -81,7 +81,7 @@ Ground rules for everything below:
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
 - `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
-- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo is a little faster than OpenGL's (962 against 841 fps at 1440p) ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
+- Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 1047 against OpenGL's 1570 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
 - Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in the README ([PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)); see [Other machines](#other-machines)
@@ -93,7 +93,7 @@ Ground rules for everything below:
 | AI-upscaled textures in the software renderer | not started | Same files and cvars as OpenGL and Vulkan (`ref_shared/r_upscaled.h`) |
 | AI-upscaled textures: grit and noise pass, starting with the railgun; model skins darker along UV-island edges | [PR #37](https://github.com/isnotnullable/quake2-modern/pull/37), open | `finish` adds synthesised fine grain where Real-ESRGAN smoothed it away; `export` pads skins along their UV islands so seams no longer come out darker. Waiting on before/after shots of the railgun's view and world skins on the owner's PC |
 | AI-upscaled textures: seam and colour shift in the 16:9 console sides; the console step can hit Windows' GPU driver timeout on slower GPUs | not started | From the side-by-side review; fix is colour-matching the outpainted sides. CPU sampling was tried and made worse sides |
-| Profiling round against OpenGL ([plan item 3](#planned-in-this-order)) | started | The benchmark kit is done ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), [#36](https://github.com/isnotnullable/quake2-modern/pull/36), [#38](https://github.com/isnotnullable/quake2-modern/pull/38)) and has had its first runs on the owner's Threadripper 2990WX with a GTX 1080 Ti; results files aren't in `benchmarks/` yet. Then the software SIMD intrinsics pass (plan item 4) |
+| Profiling round against OpenGL ([plan item 3](#planned-in-this-order)) | started | The benchmark kit is done ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), [#36](https://github.com/isnotnullable/quake2-modern/pull/36), [#38](https://github.com/isnotnullable/quake2-modern/pull/38)) and the first result is in `benchmarks/`: the owner's Threadripper 2990WX with a GTX 1080 Ti, demo1 at 1440p, where software runs at 0.04x OpenGL's speed and Vulkan at 0.67x (see [Other machines](#other-machines)). Still to run: the stress demo, and the Ryzen 7 / RX 7800 XT and Bulldozer / RX 480 machines. Then the software SIMD intrinsics pass (plan item 4) |
 | Full settings menus | not started | |
 
 ### Open pull requests
@@ -472,7 +472,13 @@ rebuilds this part from all of them. See
 [tools/benchmark/README.md](tools/benchmark/README.md).
 
 <!-- bench:begin -->
-No results yet.
+![timedemo fps by machine](docs/bench/fps-by-machine.svg)
+
+| Machine | GPU | Demo | Resolution | Build | Software | OpenGL | Vulkan | Software / OpenGL |
+|---|---|---|---|---|---|---|---|---|
+| AMD Ryzen Threadripper 2990WX 32-Core Processor, 64 threads | NVIDIA GeForce GTX 1080 Ti/PCIe/SSE2 | demo1 | 2560x1440 | 407ad3f | 69.1 (1% low 29) | 1569.5 (1% low 763) | 1047.1 (1% low 704) | 0.04x |
+
+![AMD Ryzen Threadripper 2990WX 32-Core Processor, demo1: each frame against OpenGL](docs/bench/index-2026-12-15-amd-ryzen-threadripper-2990wx-nvidia-geforce-gtx-1080-ti-demo1.svg)
 <!-- bench:end -->
 
 #### By core count (v18)
@@ -636,7 +642,11 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
 * Speed on the owner's GTX 1080 Ti (timedemo demo1, `gl_swapinterval 0`,
   windowed): 910 fps at 1280x720 (OpenGL 877) and 962 fps at 2560x1440
   (OpenGL 841). A frame takes about 1.1 ms, of which recording the frame's
-  ~1,300 draws (merged into ~150 batches) is 0.6 ms.
+  ~1,300 draws (merged into ~150 batches) is 0.6 ms. Those numbers were
+  held near 1 ms a frame by the timedemo pacing that
+  [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38) removed;
+  without it, the benchmark kit measures 1047 fps for Vulkan against 1570
+  for OpenGL at 2560x1440 (see [Other machines](#other-machines)).
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
   work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
   through the same `gl_image.c`, and the options are on the same video menu
@@ -957,7 +967,9 @@ they were re-authored in UTC with the same content.)
   Docs audit: open pull requests (#32, #35, #37) listed; in progress
   updated (grit pass and skin padding in PR #37, profiling round started);
   history table brought up to PR #38; PR #38 merge hash filled in. README:
-  benchmark kit listed.
+  benchmark kit listed. First benchmark result committed (Threadripper
+  2990WX, GTX 1080 Ti, PR #38 build) with its charts; Vulkan's old
+  "faster than OpenGL" numbers marked as from before the PR #38 pacing fix.
 
 - **`16c62c1`** · 2026-12-15 01:01 · isnotnullable (Opus 5.5) · merge of PR #38
   Benchmark: `logical_cores` counts every CPU even from the 32-bit game,
