@@ -954,7 +954,9 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #35
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5)
+  Changelog: PR #32 and #35 merge hashes filled in.
+- **`590b1b4`** · 2026-12-15 01:18 · isnotnullable (Opus 5.5) · merge of PR #35
   Vulkan particles are round discs at OpenGL's point size, instead of id's
   8x8 dot on a triangle, which looked like square blobs.
   - `df7177f` isnotnullable (Opus 5.5): Vulkan: round particles at OpenGL's point size
