@@ -719,6 +719,7 @@ static void APIENTRY vk_DrawBuffer( GLenum mode )
 
 static void APIENTRY vk_Finish( void )
 {
+	VKB_Finish();	// gl_finish: wait for the frame before this one
 }
 
 static void APIENTRY vk_PointSize( GLfloat size )

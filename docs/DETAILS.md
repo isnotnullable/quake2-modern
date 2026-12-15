@@ -19,15 +19,20 @@ section below links to its full write-up there.
 8. [AI-upscaled textures](#ai-upscaled-textures)
 9. [Cinematics](#cinematics)
 10. [Sound, input and modern defaults](#sound-input-and-modern-defaults)
-11. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
-12. [Tools](#tools)
-13. [Testing and CI](#testing-and-ci)
-14. [Known limitations](#known-limitations)
+11. [Settings menus and the Pure Q2 / Modern preset](#settings-menus-and-the-pure-q2--modern-preset)
+12. [The Modern game and Modern extras](#the-modern-game-and-modern-extras)
+13. [Mods](#mods)
+14. [Starting a multiplayer game](#starting-a-multiplayer-game)
+15. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
+16. [Tools](#tools)
+17. [Testing and CI](#testing-and-ci)
+18. [Known limitations](#known-limitations)
 
 ## Building
 
-CMake builds everything: the engine, the three renderers, the game library
-and `q2texprep` (the texture tool). It needs SDL3. The full list of build
+CMake builds everything: the engine, the three renderers, the game library,
+the Modern game library, id's Capture the Flag game library and `q2texprep`
+(the texture tool). It needs SDL3. The full list of build
 commands for every platform, cross-builds included, is in
 [MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building). In short:
 
@@ -53,7 +58,10 @@ This repository holds source code only. To play you need the game data
 
 * Copy the build next to the `baseq2` folder of your copy of the game. The
   game library (`gamex86.dll`, `game.dll`, `game.so` or `game.dylib`) goes
-  into `baseq2/`. On Windows, `SDL3.dll` sits next to `quake2.exe`.
+  into `baseq2/`. On Windows, `SDL3.dll` sits next to `quake2.exe`. The
+  build's `modern/` (the Modern game) and `ctf/` (id's Capture the Flag
+  code) folders go next to `baseq2/`, and `modlist.txt` (the mod
+  installer's list) next to `quake2.exe`.
 * The first start applies the modern defaults (WASD, mouselook, borderless
   fullscreen at desktop resolution) on top of any existing config. After that
   they are ordinary settings.
@@ -64,7 +72,7 @@ This repository holds source code only. To play you need the game data
 
 ## Choosing a renderer
 
-Video > driver, or `vid_ref` in the console: `soft`, `gl` or `vk`.
+Video > renderer, or `vid_ref` in the console: `soft`, `gl` or `vk`.
 
 | Renderer | Best for | Notes |
 |---|---|---|
@@ -108,7 +116,7 @@ with its [performance numbers](../MODERN_CHANGES.md#software-renderer-performanc
 
 * **Crash fixes** in id's software renderer, and a resolution limit raised
   from 1600x1200 to 5120x2880.
-* **True-colour look** (`sw_texfilter 1`, Options > Video > texture filter):
+* **True-colour look** (`sw_texfilter 1`, Video > texture look):
   coloured lighting with OpenGL's brightness (`sw_lightcurve 1`; 0 is the
   brighter 8-bit curve), bilinear textures, soft round particles, blended
   translucency, 24-bit skies and true-colour screenshots, like OpenGL. The
@@ -142,6 +150,9 @@ Full write-up: [Vulkan renderer](../MODERN_CHANGES.md#vulkan-renderer).
 * `vk_device N` picks a GPU from the console list (-1 prefers a discrete GPU),
   `vk_validation 1` turns on the Khronos validation layer (needs the Vulkan
   SDK), and `vk_speeds 1` prints a frame time breakdown every 200 frames.
+* Video > sync every frame (`gl_finish 1`) waits for the GPU each frame,
+  for less input lag, in OpenGL and Vulkan alike. Only OpenGL has
+  "8-bit textures", an old OpenGL extension that GPUs since about 2004 lack.
 
 ## Water reflections
 
@@ -193,7 +204,9 @@ Options > cinematics (`cin_mode`) picks which version plays:
 * **AI upscaled** (2): 1280x960 at 28 fps, made from the original videos
   only, on your own PC.
 
-When the chosen version is missing, the classic video plays.
+When the chosen version is missing, the classic video plays. Options >
+cinematics > watch a cinematic lists every video found and plays the one you
+pick with these settings, to check how they look.
 
 ## Sound, input and modern defaults
 
@@ -210,6 +223,66 @@ Full write-up: [Sound](../MODERN_CHANGES.md#sound) and
 * Modern defaults: WASD, Space jumps, Ctrl or C crouches, Shift walks, mouse
   1 fires, wheel switches weapons, mouselook and always run on, crosshair on,
   `fov 90` with Hor+. `moderndefaults` in the console applies them again.
+
+## Settings menus and the Pure Q2 / Modern preset
+
+Full write-up: [Settings menus](../MODERN_CHANGES.md#settings-menus).
+
+* **Options** is a hub: the preset, the game code (once the Modern game is
+  installed), and pages for sound, controls, video, cinematics, the interface
+  and mods. Every row explains itself on the bottom line.
+* **Video** is one page for all three renderers. It shows the chosen
+  renderer's options and applies them when you leave it (Esc); a change that
+  needs a renderer restart closes the menus. In software, turning on water
+  reflections or either AI option switches the texture look to true colour,
+  which they need.
+* **The preset** sets every look and gameplay option in one step:
+  **Pure Q2** turns every modern extra off (the original 8-bit look in
+  software, classic cinematics, id's game code, id's blue rail trails);
+  **Modern** turns the looks on (true colour, AI art where you made it, HD
+  cinematics where you have them, the smooth menu logo) and switches to the
+  Modern game when it is installed. Display settings (resolution,
+  fullscreen, vsync, frame rate, menu size, Hor+) are not part of it.
+  `preset pure` and `preset modern` do the same from the console, and the
+  menu says "custom" once you change one of them yourself.
+
+## The Modern game and Modern extras
+
+Full write-up: [Modern game](../MODERN_CHANGES.md#modern-game).
+
+The **Modern game** (`modern/`) is id's game code built a second time with
+extras added; the Pure game in `baseq2/` stays id's code, untouched. Pick it
+with Options > game code or the Modern preset; it applies when you next start
+or load a game. These are Modern only and off in Pure Q2:
+
+| Option | Where | What it does |
+|---|---|---|
+| Objective compass (`cl_compass`) | Options > interface | Modern game: "exit: ahead, left" at the top of the HUD, pointing to the nearest exit to a level you haven't been to yet. Never in deathmatch. |
+| Railgun colour (`cl_railcolor`) | Options > interface | Your rail trail's colour (9 choices). Everyone on a server running this engine sees your trails in it; on other servers all trails are your colour. |
+| Subtitles (`cl_subtitles`) | Options > interface | Spoken lines and cinematics as text. The text is made on your own PC from your own game files with [tools/subtitles](../tools/subtitles). |
+| Spinning logo (`m_smoothspin`) | Options > interface | The main menu's turning Quake logo turns smoothly at the display's frame rate instead of id's 10 frames a second. |
+
+## Mods
+
+Full write-up: [Mod installer](../MODERN_CHANGES.md#mod-installer).
+
+Options > mods (Modern only) lists the mods in `modlist.txt` with what each
+needs. Install downloads a mod in the background, refuses any file whose
+SHA-256 doesn't match the list, and unpacks it into the mod's own folder;
+remove deletes only the files it installed; play this mod switches to it for
+your next game. The console has `mods`, `mod_install <id>`, `mod_remove <id>`
+and `mod_cancel`. The first ten mods are listed, but their download links are
+still being filled in, so most show "not available yet". id's Capture the
+Flag game code comes with the build and needs only id's CTF `pak0.pak` in
+`ctf/`.
+
+## Starting a multiplayer game
+
+Multiplayer > start network server: pick the game type first (deathmatch,
+or cooperative to play the campaign together), then the kind of map
+(deathmatch arenas, campaign levels, capture the flag, other maps you added)
+and the map by name. Every map in your game folders is listed, id's
+deathmatch maps included, which id's own list left out.
 
 ## 32-bit mods in a 64-bit engine
 
@@ -235,6 +308,8 @@ run and checksums the world every frame.
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos. |
+| [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
+| [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps

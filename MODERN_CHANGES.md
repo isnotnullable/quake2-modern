@@ -32,11 +32,14 @@ every feature's settings and the tools; both link here for the full story.
 13. [AI-upscaled textures](#ai-upscaled-textures)
 14. [Sound](#sound)
 15. [Input and modern defaults](#input-and-modern-defaults)
-16. [New and changed cvars](#new-and-changed-cvars)
-17. [Known limitations](#known-limitations)
-18. [Project activity](#project-activity)
-19. [History](#history)
-20. [Changelog](#changelog)
+16. [Settings menus](#settings-menus)
+17. [Modern game](#modern-game)
+18. [Mod installer](#mod-installer)
+19. [New and changed cvars](#new-and-changed-cvars)
+20. [Known limitations](#known-limitations)
+21. [Project activity](#project-activity)
+22. [History](#history)
+23. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -90,6 +93,7 @@ Ground rules for everything below:
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in [docs/DETAILS.md](docs/DETAILS.md#water-reflections) (first in the README, [PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
 - Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
 
 ### In progress
 
@@ -97,7 +101,8 @@ Ground rules for everything below:
 |---|---|---|
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
-| Full settings menus, Pure Q2 / Modern preset | [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49) | Open |
+| Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
+| First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
 
 ### Open pull requests
 
@@ -105,11 +110,10 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48): Discord integration (Rich Presence, Join and Ask to Join) without the SDK
-- [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49): settings menus, Pure Q2 / Modern preset, Modern game, compass, rail colours, subtitles
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
-- [PR #72](https://github.com/isnotnullable/quake2-modern/pull/72): software renderer: true-colour walls lit as OpenGL lights them
+- [PR #71](https://github.com/isnotnullable/quake2-modern/pull/71): upscale-cinematics: any output size, desktop resolution by default
 
 ## Plan
 
@@ -206,6 +210,24 @@ All rendering work comes first, then the other features.
    - Mod installer that downloads from each mod's original source, with a
      backup mirror, and shows dependencies and expansion-pack requirements.
      Starts with the top 10 mods. **Modern only.**
+     Engine side done in
+     [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), see
+     [Mod installer](#mod-installer), and Capture the Flag's game code is
+     built with the game. Backup mirrors are public archive copies (the
+     owner's call). Still to do: each mod's links, mirror and checksums in
+     `mods/modlist.txt`, checked on the owner's PC with
+     `tools/mods/hash_mod.py` (archive hosts are not reachable from the
+     cloud sessions; SourceForge is, and AQ2:TNG's 2.81 game library and
+     client pak there were checked, but Action Quake 2 also needs its 1.52
+     base files). Nothing is hosted by this
+     project unless a mod's licence allows it. Old self-extracting `.exe`
+     installers are not run: such a mod is installed only if a plain archive
+     of it exists.
+     First list (confirmed by the owner): id's Capture the Flag, Rocket
+     Arena 2, Action Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom,
+     Jailbreak, Dday: Normandy, Zaero (single player), Chaos Deathmatch.
+     Chaos Deathmatch replaced Digital Paint: Paintball 2, a standalone game
+     whose Windows release is an installer `.exe` only (the owner's call).
    - Join friends through invite links.
    - Server browser.
    - Discord Rich Presence without the proprietary SDK.
@@ -218,7 +240,9 @@ All rendering work comes first, then the other features.
      - Research stretch goal: train bots by imitation learning from old
        recorded demos of mods being played.
    - **Per-player railgun trail colours** (for railgun/instagib matches).
-     **Modern only.**
+     **Modern only.** Done in
+     [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49), see
+     [Railgun trail colours](#railgun-trail-colours-cl_railcolor).
      Each player picks a colour (`cl_railcolor`, with a menu option) and
      everyone sees each shooter's trail in that shooter's colour. Done in the
      engine only, with no game DLL (`gamex86`) change, so stock game DLLs and
@@ -236,7 +260,7 @@ All rendering work comes first, then the other features.
 7. **First-run setup** (find the game data, pick display and controls). Its
    first question is the **Pure Q2 / Modern** choice below.
    - **"Pure Q2" / "Modern" preset.** One master toggle, also in the settings
-     menus. **Pure Q2** turns off every optional modern feature (true colour
+     menus (the menu side is done, see [Settings menus](#settings-menus)). **Pure Q2** turns off every optional modern feature (true colour
      and texture filtering, AI-upscaled art, HD/AI cinematics, objective
      compass, rail trail colours and the like) for the original experience.
      **Modern** turns on the recommended set. Either way, each option can
@@ -253,8 +277,11 @@ All rendering work comes first, then the other features.
        the same 3.21 game source plus those extras, so with every extra off
        it plays like Pure.
      - Switched from the menu (and by the Pure Q2 / Modern preset); the
-       change takes effect when the next map loads. In multiplayer the
-       server's choice applies, as with any mod.
+       change takes effect when a game is next started or loaded (the
+       `game` cvar is latched; a level change inside a game keeps the game
+       code). In multiplayer the server's choice applies, as with any mod.
+       Built as `game_modern` into `modern/` (see [Modern game](#modern-game));
+       the menu row appears once that folder holds its game library.
      - Save games belong to their game directory, so a Pure save loads in
        Pure and a Modern save in Modern.
      - Client-only visual and comfort options stay cvars that work with
@@ -263,9 +290,12 @@ All rendering work comes first, then the other features.
    - Uncapped framerate (done, PR #8)
    - Multiple quicksave slots
    - Subtitles: transcribe what is said, nothing more. **Modern only.**
+     Done in [PR #49](https://github.com/isnotnullable/quake2-modern/pull/49):
+     see [Subtitles](#subtitles-cl_subtitles).
    - Colorblind-friendly HUD options
    - Objective compass: off by default, single player and co-op only, never
-     available in deathmatch. Lives in the Modern game DLL.
+     available in deathmatch. Lives in the Modern game DLL. Points at the
+     nearest exit to a level not yet visited (see [Modern game](#modern-game)).
 9. **macOS build**, tested in CI only.
 
 ### Backlog (not soon)
@@ -325,7 +355,7 @@ tree but are not maintained.
 
 Everything lands in `build/release/`, laid out like an install. Copy the files
 next to the `baseq2` folder of your own copy of the game (the game library goes
-into `baseq2/`). On Windows, `SDL3.dll` is copied next to `quake2.exe`.
+into `baseq2/`, the Modern game's into `modern/`). On Windows, `SDL3.dll` is copied next to `quake2.exe`.
 
 Notes:
 
@@ -334,6 +364,10 @@ Notes:
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
+* The mod installer's zip code is miniz 3.0.2 (MIT, `third_party/miniz`).
+  Windows downloads use WinHTTP (linked); macOS and Linux load the system's
+  libcurl at run time, so the game still starts without it (installs then
+  say downloads need libcurl).
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
   32-bit, and an experimental 64-bit MinGW build with bridge32)
   for every pull request and every push to `main`, and a universal macOS
@@ -730,7 +764,7 @@ The charts are drawn by `scripts/fps_bars.py` and `scripts/fps_chart.py`.
 
 ### Texture filter: true colour, like GL (sw_texfilter 1)
 
-`sw_texfilter 1` ("texture filter" in Options > Video, software) makes the
+`sw_texfilter 1` ("texture look: true colour" in Video, software) makes the
 software renderer's 3D view look like the OpenGL renderer. It is off by
 default; 0 is the classic 8-bit look, and `sw_texfilter 2` keeps the older
 ordered-dither smoothing. The HUD, console and menus stay pixel-sharp 8-bit in
@@ -838,7 +872,7 @@ snapped to the real screen edges, keeping the vertical FOV.
 Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
 
 * New renderer `ref_vk` next to `ref_soft` and `ref_gl`: pick **Vulkan** under
-  Video > driver, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GeForce 600
+  Video > renderer, or `vid_ref vk`. It needs a Vulkan 1.1 driver (GeForce 600
   and newer, Radeon HD 7000 and newer, recent Intel); without one the game
   falls back to OpenGL.
 * It draws with ref_gl's own scene code (the ref_gl sources built a second
@@ -1166,6 +1200,198 @@ again.
 * Always run (`cl_run 1`), crosshair on, `fov 90` with Hor+
 * Borderless fullscreen (`vid_fullscreen 2`) at desktop resolution (mode 25)
 
+## Settings menus
+
+Main menu > Options is a hub; Main menu > Video opens the video page
+directly. The line at the bottom of the screen explains the option under
+the cursor.
+
+| Page | Options |
+|---|---|
+| Options | **preset** (Pure Q2, Modern), **game code** (id, Modern; only when the Modern game is installed and no other mod is loaded), then the pages below and "go to console" |
+| Sound | effects volume, CD music, sound quality, sound device |
+| Controls | mouse speed, always run, invert mouse, lookspring, lookstrafe, free look, crosshair, joystick, customize keys, reset defaults |
+| Video | renderer (software, OpenGL, Vulkan), video mode, fullscreen, vsync (off, on, adaptive), frame rate limit (monitor refresh, no limit, 60 to 240), brightness, screen size; then the selected renderer's graphics: software: texture look (original 8-bit, true colour, dithered 8-bit), stipple alpha, water reflections, AI world graphics, AI menu and HUD art (these three in true colour); OpenGL and Vulkan: texture quality, water reflections, AI world graphics, AI menu and HUD art, sync every frame (`gl_finish`; in Vulkan it waits for the previous frame's fence), and for OpenGL only 8-bit textures (an OpenGL 1.x extension that GPUs since about 2004 lack; Vulkan has no paletted textures). A change to texture quality, 8-bit textures or the AI art restarts OpenGL or Vulkan when the page is left; the software renderer loads the map's AI textures as soon as world graphics is turned on. In software, turning on water reflections or either AI option switches the texture look to true colour, which they need |
+| Cinematics | version (classic, HD remaster, AI upscaled), aspect ratio, smooth scaling, cross-fade frames; watch a cinematic: every `video/*.cin` found, played now with these settings (ends a game in progress) |
+| Interface | menu and HUD size (automatic, 1x to 4x), widescreen view (Hor+ or id's Vert-), fps counter, railgun colour, subtitles, spinning logo (classic or smooth), objective compass (only when the Modern game is installed) |
+
+Every page except Video applies a change at once. The Video page applies
+everything when you leave it with Esc ("cancel" drops the changes, "undo
+changes" goes back to the current settings); a change of renderer, of
+OpenGL/Vulkan brightness or of the AI texture options restarts the renderer
+and closes the menus, as id's video menu did. One video mode list now sets
+both `sw_mode` and `gl_mode`, so switching renderers keeps the mode. id's
+3Dfx and PowerVR entries are gone (their mini-drivers don't exist on modern
+systems); `gl_driver` still works from the console.
+
+### Pure Q2 / Modern preset
+
+The preset sets the options below; the menu reads it back from them, so it
+shows "custom" once any of them is changed on its own. Display settings that
+only make the game run well on a modern PC (resolution, fullscreen, vsync,
+frame rate, menu size, Hor+) are not part of it.
+
+| cvar | Pure Q2 | Modern |
+|---|---|---|
+| `sw_texfilter` | 0 (original 8-bit) | 1 (true colour) |
+| `r_upscaled` | 0 | 1 (AI world graphics, where made) |
+| `r_upscaled_pics` | 0 | 1 (AI menu and HUD art, where made) |
+| `cin_mode` | 0 (classic) | 1 (HD remaster; classic where it isn't installed) |
+| `r_reflect` | 0 | left as it is (it costs speed) |
+| `cl_railcolor` | 0 (id's blue) | left as it is |
+| `cl_compass` | 0 | left as it is (off unless chosen) |
+| `cl_subtitles` | 0 | left as it is (off unless chosen) |
+| `m_smoothspin` | 0 (id's 15 frames, 10 a second) | 1 (the menu logo turns smoothly) |
+| `game` | id's `baseq2` | `modern`, only when that game is installed |
+
+The Modern game code is a game folder named `modern` next to `baseq2` (see
+[Modern game](#modern-game)).
+The preset never switches away from a third-party mod. A change of game code
+applies when a game is next started or loaded. `preset pure` and
+`preset modern` do the same from the console. Gameplay extras that the plan
+marks **Modern only** join this table as they are built.
+
+### Start a multiplayer game
+
+Multiplayer > start network server, reworked so a new player can follow it
+(in Pure Q2 too; it changes how the page reads, not how the game plays):
+
+* id's map list came from `maps.lst`, which lists only the campaign, so
+  the deathmatch maps (`q2dm1` to `q2dm8`, in `pak1.pak`) never appeared.
+  Every map in the game's folders and paks is now found and sorted into
+  kinds: deathmatch arenas, campaign levels, capture the flag and other
+  maps (only the kinds that have maps are shown). Names come from
+  `maps.lst` and id's deathmatch names (The Edge, Tokay's Towers and so on);
+  the status bar shows the map's file name.
+* The game type comes first ("deathmatch: everyone against everyone",
+  "cooperative: play the campaign together, up to 4 players") and picks
+  the kind of map that suits it.
+* Plainer names and a hint on every row: server name (the player's name
+  instead of id's "noname"), match rules (id's "deathmatch flags"), start
+  the server (id's "begin"), time limit in minutes, frag limit as kills to
+  win.
+* Fixes id's map list growing each time the page was opened after a start.
+
+### Smooth menu logo (`m_smoothspin`)
+
+The turning Quake logo beside the main menu is id's 15 small frames
+(`m_cursor0` to `14`) at 10 frames a second, and the frames are not evenly
+spaced: two steps (frames 3 to 4 and 9 to 10, into and out of edge-on) turn
+it about 40 degrees, the rest 13 to 27, so its width jumps by up to 8 of its
+22 pixels. With `m_smoothspin 1` (Modern) it turns at id's speed, one turn in
+1.5 s, but at the display's frame rate: the frame nearest the current angle
+is drawn squeezed sideways to that angle's width, placed to the real pixel.
+The logo is nearly flat, so a squeezed view is close to the real one; the
+width now changes by at most 1.5 pixels a frame at 60 fps. It works on the
+classic and the AI-upscaled frames alike. The software renderer's stretched
+pics now keep their see-through pixels (id's only stretched opaque ones).
+
+## Modern game
+
+Gameplay extras never go into id's game code: they live in a second game
+library, the **Modern** game, in its own game folder `modern/` next to
+`baseq2/`, loaded through the `game` cvar like a mod (Options > game code,
+or the Modern preset). Its saves go to `modern/save/`.
+
+* It is id's 3.21 game code (`game/`) compiled a second time with
+  `Q2_MODERN` defined, plus `game_modern/`. `game/` calls the extras from
+  three places, each inside `#ifdef Q2_MODERN` (`InitGame`,
+  `SpawnEntities`, `G_SetStats`), and the Modern-only fields of
+  `game_locals_t` are inside one too. The Pure game (`baseq2/`) compiles
+  to the same machine code as before: checked object file by object file.
+* With every extra off it plays like Pure. It sets the server cvar
+  `modern 1`, so a server browser can tell it apart.
+
+### Objective compass (`cl_compass 1`)
+
+Off by default; single player and co-op only, never in deathmatch. Quake 2's
+objectives are help-computer text with no position on the map, so the
+compass points at the nearest exit that leads to a level this game hasn't
+been to yet: a line at the top of the HUD ("exit: ahead, left", "exit:
+behind", "exit: here"). An exit is every trigger that fires a
+`target_changelevel` (or the changelevel's own spot when a button or relay
+fires it). Levels visited are kept for the whole game and in its saves; when
+every exit leads somewhere already visited the line goes away. It is a
+per-player setting (in userinfo), so each co-op player chooses.
+
+### Railgun trail colours (`cl_railcolor`)
+
+Engine only, no game library change, so stock game libraries and mods keep
+working; off (id's blue) in Pure Q2. Each player picks a colour in Options >
+interface: classic, red, orange, yellow, green, cyan, violet, pink or white
+(palette ramps, so it works in every renderer).
+
+* The client sends its colour in its userinfo (`cl_railcolor`) and says it
+  understands the engine's extensions with `cl_extensions 1`.
+* The server sends every player's colour (`svc_railcolor`, an engine
+  message after id's last one) only to clients with `cl_extensions`, so id's
+  clients never receive it: the whole table when a client enters the game,
+  and one player's colour when it changes.
+* The client finds a `TE_RAILTRAIL`'s shooter as the player standing closest
+  to where the trail starts (the gun), and draws it in that player's colour.
+  Your own trails are always your colour.
+* On servers that relay no colours (id's, other engines) every trail is
+  drawn in your own `cl_railcolor`.
+* A demo recorded on such a server holds `svc_railcolor` and plays back
+  only in this engine.
+
+### Subtitles (`cl_subtitles`)
+
+What is said, nothing more: the game's spoken sounds (announcements, radio,
+prisoners, the Makron) and the cinematics. Off by default and off in Pure Q2.
+The text is made on your own PC from your own game files by
+[tools/subtitles](tools/subtitles) (a local speech-to-text model) and is
+never stored here.
+
+* `subtitles/sounds.txt` in the game folder: a sound's path, then its line.
+  A spoken sound shows its line above the status bar for as long as it plays,
+  when it is heard (a sound for everyone, your own, or one within about 1000
+  units at normal attenuation); up to three lines at once.
+* `subtitles/video/<name>.srt`: a cinematic's lines (SubRip), shown at the
+  bottom while it plays, classic, HD or AI version alike.
+* `subtitles_reload` reads the files again after you edit them.
+
+## Mod installer
+
+Installs multiplayer and single-player mods from the Mods page (Options,
+then mods; hidden in Pure Q2) or the console. **Modern only.**
+
+* The list is `mods/modlist.txt`, copied next to the game when it is
+  built. For each mod: its name, game folder, a line about it, its licence,
+  which expansion it needs (`needs xatrix` or `rogue`), other mods it
+  depends on, and its files. Each file has up to four original links, one
+  backup mirror, its size and SHA-256, and whether it is a zip (with the
+  folder inside it that becomes the mod's game folder) or a single file. A
+  mod with no checksummed file shows as "not available yet".
+* Downloads run in the background over HTTPS (WinHTTP on Windows, the
+  system's libcurl loaded at run time elsewhere), trying each link and then
+  the mirror. A file whose SHA-256 doesn't match is refused, because the
+  installer runs code (a mod's game library) from the internet and this
+  keeps it to the exact files checked.
+* Zips are unpacked with miniz (MIT, in `third_party/miniz`) into the
+  mod's own game folder only: names that leave the folder, absolute paths
+  and anything outside the chosen root are skipped. What was written is
+  recorded in `<game>/q2m-installed.txt`; remove deletes only those files
+  and refuses while the mod is being played.
+* The Mods page lists every mod with its state (installed, not installed,
+  needs The Reckoning or Ground Zero, not available yet); each mod's page
+  has install (or cancel, with progress), play this mod (sets `game`, which
+  applies when you next start or join a game), remove, and a way back to
+  Quake 2.
+* A mod marked `builtin` has its game library built here; `data` names a
+  file it needs that you get elsewhere. id's Capture the Flag is the first:
+  its game code (`ctf/` in id's source) is now built into `ctf/` with the
+  game (two 3.19 build errors fixed: armour indexes and `is_quad` declared
+  both static and extern; field offsets use `offsetof` for 64-bit, as in
+  `game/`), and it is ready once id's CTF `pak0.pak` (maps, sounds, flags) is
+  in `ctf/`. Tested as a dedicated server and a client on base1 (Linux).
+* Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
+  `mod_cancel`.
+* [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod and its
+  backup mirror (refused unless both are the same bytes), prints its size,
+  SHA-256 and zip contents and the `file { }` block, and with `--add <id>`
+  writes that block into the mod's entry in the list.
+
 ## New and changed cvars
 
 All are saved to `config.cfg` unless noted.
@@ -1192,6 +1418,11 @@ All are saved to `config.cfg` unless noted.
 | `cl_horplus` | 1 | Hor+ field of view on widescreen |
 | `scr_uiscale` | 0 | UI scale; 0 = automatic, 1 = original size, N = N times |
 | `cin_mode` | 0 | 0 classic, 1 HD remaster, 2 AI upscaled |
+| `cl_compass` | 0 | Modern game: objective compass (userinfo) |
+| `cl_railcolor` | 0 | railgun trail colour: 0 id's blue, 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 violet, 7 pink, 8 white (userinfo) |
+| `cl_subtitles` | 0 | subtitles for spoken sounds and cinematics (see [Subtitles](#subtitles-cl_subtitles)) |
+| `m_smoothspin` | 0 | 1 = the main menu's turning Quake logo turns at the display's frame rate (see [Smooth menu logo](#smooth-menu-logo-m_smoothspin)) |
+| `cl_extensions` | 1 | userinfo flag: this client understands the engine's extra server messages (read-only) |
 | `cin_hdpath` | "" | folder of the remaster's `.ogv` files (overrides the Steam search) |
 | `cin_keepaspect` | 1 | cinematics keep their aspect ratio |
 | `cin_smooth` | 1 | bilinear cinematic scaling |
@@ -1216,7 +1447,7 @@ All are saved to `config.cfg` unless noted.
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 
 ## Known limitations
 
@@ -1310,6 +1541,7 @@ nothing more landed until the owner was back.
 | PR #45 | docs: stale pass; first benchmark results |
 | PR #46 | macOS build fix: prototypes for `r_main.c` functions used by `r_mirror.c` |
 | PR #47 | 16:9 console background: sides mirrored from the original's own edge, no seam |
+| PR #49 | settings menus and the Pure Q2 / Modern preset; Modern game with the objective compass; railgun colours; subtitles; mod installer; start server page |
 | PR #50 | benchmark: multiplayer demos run as timedemos |
 | PR #51 | docs: commits-per-hour chart |
 | PR #52 | software: model triangle setup on every thread |
@@ -1327,6 +1559,8 @@ nothing more landed until the owner was back.
 | PR #65 | bridge32: 32-bit gamex86.dll mods in a 64-bit engine; gamebench |
 | PR #67 | software: AI menu, HUD and console art in true colour |
 | PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
+| PR #70 | docs: known limitations for the 64-bit build and bridged mods |
+| PR #72 | software: true-colour walls lit as OpenGL lights them |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1354,7 +1588,52 @@ they were re-authored in UTC with the same content.)
   walls are lit with OpenGL's maths (`sw_lightcurve 1`); software against
   OpenGL on demo1 goes from 7.03 to 3.04 of 255.
   - `585d0aa` isnotnullable (Opus 5.5): ref_soft: true-colour walls lit as OpenGL lights them (sw_lightcurve 1)
-  - `pending` isnotnullable (Opus 5.5): Docs: sw_lightcurve
+  - `d71f6bf` isnotnullable (Opus 5.5): Docs: sw_lightcurve
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #49) into soft-gl-light
+
+- **`e60fc72`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #49
+  Full settings menus: Options is now a hub with the Pure Q2 / Modern
+  preset (and the game code choice once the Modern game is installed) and
+  pages for sound, controls, video, cinematics and the interface. The video
+  menu is one page for all three renderers with vsync, frame rate limit,
+  water reflections and the three software texture looks; id's 3Dfx and
+  PowerVR entries are gone. `preset pure|modern` in the console. Fixes a
+  stale pointer when a latched cvar (`game`) was set twice. The Modern game
+  (`modern/`, id's game code plus extras under `Q2_MODERN`) with the
+  objective compass, pointing at the nearest exit to an unvisited level.
+  Per-player railgun trail colours, relayed by the engine's server only to
+  clients that announce `cl_extensions`. Subtitles for spoken sounds and
+  cinematics, made locally by `tools/subtitles`. The mod installer: a
+  Mods page and console commands that download a mod in the background over
+  HTTPS, check its SHA-256 and unpack it into its own game folder; the list
+  of ten mods is in, their links and checksums are not yet. id's Capture
+  the Flag game code is built into `ctf/`. The menu's turning logo turns
+  smoothly in Modern (`m_smoothspin`). From the first PC test: Vulkan gets
+  "sync every frame", video texture changes apply at once in every
+  renderer, the cinematics page can play any cinematic, and the start
+  server page finds every map (id's deathmatch maps were missing) and
+  sorts them into kinds.
+  - `6993c93` isnotnullable (Opus 5.5): Settings menus: Pure Q2 / Modern preset, options pages, one video page
+  - `dcca1a3` isnotnullable (Opus 5.5): Changelog: PR #49 commit hash
+  - `c2298a9` isnotnullable (Opus 5.5): Modern game library and the objective compass
+  - `b8b522e` isnotnullable (Opus 5.5): Per-player railgun trail colours
+  - `e394880` isnotnullable (Opus 5.5): Subtitles and tools/subtitles
+  - `63b983d` isnotnullable (Opus 5.5): Plan: mod installer design
+  - `ba00d1c` isnotnullable (Opus 5.5): Mod installer: downloads, checksums, zip unpacking, Mods page
+  - `939724a` isnotnullable (Opus 5.5): Changelog: mod installer commit hash
+  - `b6658a7` isnotnullable (Opus 5.5): Capture the Flag built with the game; mods with built-in code and a data file
+  - `7bc1864` isnotnullable (Opus 5.5): Changelog: Capture the Flag commit hash
+  - `61a8ded` isnotnullable (Opus 5.5): hash_mod.py checks the mirror is the same file and can add the block to the list
+  - `3e852b1` isnotnullable (Opus 5.5): Mod list: Chaos Deathmatch in place of Paintball 2
+  - `eec9aa1` isnotnullable (Opus 5.5): Smooth turning menu logo (m_smoothspin, Modern)
+  - `52fbf61` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
+  - `a3386a7` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
+  - `3c8e4c2` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
+  - `74c4056` isnotnullable (Opus 5.5): Start server page: every map found, sorted into kinds, plainer names
+  - `d575845` isnotnullable (Opus 5.5): Video page: don't look up the banner during renderer init (white banner in OpenGL)
+  - `a66a9f7` isnotnullable (Opus 5.5): Video page, software: AI menu and HUD art row
+  - `b97debb` isnotnullable (Opus 5.5): Merge main (PRs #60 to #63, #67) into the settings menus branch
+  - `9bfc277` isnotnullable (Opus 5.5): Merge main (PRs #65, #69, #70); docs ready to merge (README, docs/DETAILS.md, status)
 
 - **`92616b7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #70
   Known limitations: the 64-bit Windows build has run on real hardware

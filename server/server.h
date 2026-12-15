@@ -219,6 +219,8 @@ void SV_InitOperatorCommands (void);
 
 void SV_SendServerinfo (client_t *client);
 void SV_UserinfoChanged (client_t *cl);
+void SV_SendRailColors (client_t *to);
+void SV_BroadcastRailColor (client_t *from);
 
 
 void Master_Heartbeat (void);

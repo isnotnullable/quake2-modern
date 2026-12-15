@@ -886,6 +886,10 @@ void R_TC_BeginFrame (void)
 			sc_base = NULL;
 		}
 		R_InitCaches ();
+		// turned on during a map (the video menu): load this map's
+		// upscaled textures now instead of at the next map
+		if (wantup)
+			R_TC_PreloadUpscaled ();
 	}
 }
 
