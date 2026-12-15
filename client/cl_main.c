@@ -1521,6 +1521,8 @@ void CL_InitLocal (void)
 	Cmd_AddCommand ("quit", CL_Quit_f);
 
 	Cmd_AddCommand ("connect", CL_Connect_f);
+
+	CL_Discord_Init ();
 	Cmd_AddCommand ("reconnect", CL_Reconnect_f);
 
 	Cmd_AddCommand ("rcon", CL_Rcon_f);
@@ -1736,6 +1738,8 @@ static void CL_FrameEnd (qboolean draw)
 	SCR_RunCinematic ();
 	CL_Mods_Frame ();
 	SCR_RunConsole ();
+
+	CL_Discord_Frame ();
 
 	cls.framecount++;
 
@@ -2014,6 +2018,7 @@ void CL_Shutdown(void)
 
 	CL_WriteConfiguration (); 
 
+	CL_Discord_Shutdown ();
 	CL_Mods_Shutdown ();
 	CDAudio_Shutdown ();
 	S_Shutdown();
