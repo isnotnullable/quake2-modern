@@ -40,7 +40,7 @@ static int		tc_size;
 unsigned	tc_tag;
 
 int			tc_fac[1024];		// light "t" >> 4 -> brightness, 8.8
-byte		tc_fullbright[256];
+byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
 unsigned	tc_pal[256];
 unsigned	*r_turb_pbase32;		// true-colour water texture for D_DrawTurbulent8Span, or NULL
@@ -316,6 +316,13 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
 				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+		}
+
+		if (tc_fill_row && smax >= 8 && ncols == (w >> bshift) + 1)
+		{
+			// AVX2 (r_simd.c): the same pixels as the loop below
+			tc_fill_row (dest + y*w, srow, smax, soff, w, bshift, rowl[0], rowl[1], rowl[2]);
+			continue;
 		}
 
 		for (x=0, sx=soff ; x<w ; x++)

@@ -564,7 +564,7 @@ extern qboolean	r_tc_present;
 extern unsigned	tc_tag;
 extern unsigned	*r_aliasskin32;
 extern int		tc_fac[1024];
-extern byte		tc_fullbright[256];
+extern byte		tc_fullbright[256+4];
 unsigned *R_TC_SkinPixels (struct image_s *image);
 extern unsigned	tc_pal[256];		// base palette as 0x00RRGGBB (unlit, before gamma)
 
@@ -701,6 +701,21 @@ typedef void (*tc_compose_fn_t) (unsigned *d, const byte *s8, const byte *i8, co
 	unsigned tag, const unsigned *gr, const unsigned *gg, const unsigned *gb, const unsigned *pal8);
 typedef void (*tc_pal_fn_t) (unsigned *d, const byte *s8, int w, const unsigned *pal);
 extern tc_compose_fn_t	tc_compose_row;
+typedef void (*tc_fillrow_fn_t) (unsigned *dest, const byte *srow, int smax, int sx, int w, int bshift,
+	const int *rowr, const int *rowg, const int *rowb);
+extern tc_fillrow_fn_t	tc_fill_row;
+typedef struct
+{
+	const byte		*colormap, *skin8;
+	const unsigned	*skin32;
+	int				skinwidth, skinlast;
+	int				zistepx, lstepx, ststepxwhole, sstepxfrac, tstepxfrac;
+	int				tint[3];
+	byte			*viewbuffer;
+} tc_aliasrun_t;
+typedef void (*tc_aliasrun_fn_t) (const tc_aliasrun_t *a, int count, byte *pdest, short *pz,
+	const byte *ptex, int sfrac, int tfrac, int light, int zi);
+extern tc_aliasrun_fn_t	tc_alias_run;
 extern tc_pal_fn_t		tc_pal_row;
 void R_SimdInit (void);
 void D_DrawZSpans (espan_t *pspans);
