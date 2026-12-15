@@ -38,8 +38,18 @@ Vulkan. Click an image for the full size.
 These shots were taken before
 [PR #27](https://github.com/isnotnullable/quake2-modern/pull/27): in them the
 software renderer's glass panel on the right is missing its emblem, which it
-now shows like GL and Vulkan. More scenes (water, under water, powerups,
-damage, railgun, rockets) are scripted in [tools/scenes](tools/scenes).
+now shows like GL and Vulkan.
+
+Water reflections (`r_reflect 1`, off by default) on base2, the same frame in
+each renderer:
+
+| Software (true colour) | OpenGL | Vulkan |
+|---|---|---|
+| [![Software renderer, water reflection](docs/compare/water-reflect-soft.jpg)](docs/compare/water-reflect-soft.jpg) | [![OpenGL renderer, water reflection](docs/compare/water-reflect-gl.jpg)](docs/compare/water-reflect-gl.jpg) | [![Vulkan renderer, water reflection](docs/compare/water-reflect-vk.jpg)](docs/compare/water-reflect-vk.jpg) |
+
+More scenes (water, under water, powerups, damage, railgun, rockets) are
+scripted in [tools/scenes](tools/scenes), which explains how to take them
+in every renderer.
 
 ## No support
 
