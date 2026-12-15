@@ -942,6 +942,8 @@ What it changes:
   Every filter, light and blend step rounds to nearest as GPUs do instead
   of truncating, which had made the picture 1 to 1.5 levels darker; demo1
   then 1.79 ([PR #77](https://github.com/isnotnullable/quake2-modern/pull/77)).
+  Wall light is sampled at texel centres, as OpenGL's lightmap is
+  ([PR #78](https://github.com/isnotnullable/quake2-modern/pull/78)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1825,6 +1827,7 @@ nothing more landed until the owner was back.
 | PR #74 | software: true-colour models lit as OpenGL lights them |
 | PR #76 | software: macOS arm64 build fixed |
 | PR #77 | software: true colour rounds to nearest, as GPUs do |
+| PR #78 | software: wall light at texel centres, as OpenGL |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1848,13 +1851,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
+  Pixel-identical renderers, step 4: wall light sampled at texel centres
+  as OpenGL's lightmap is; demo1 world only 0.64 -> 0.55 of 255.
+  - `d511168` isnotnullable (Opus 5.5): ref_soft: wall light sampled at texel centres, as OpenGL's lightmap
+  - `1f1aafa` isnotnullable (Opus 5.5): Changelog: PR #78
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #78 ready to merge
+
+- **`362c274`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
   Pixel-identical renderers, step 3: true colour rounds to nearest in
   every filter, light and blend step; software against OpenGL on demo1
   2.61 -> 1.79 of 255.
   - `e54db95` isnotnullable (Opus 5.5): ref_soft: true colour rounds to nearest, as GPUs filter and blend
   - `c7cb88c` isnotnullable (Opus 5.5): Changelog: PR #77
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #77 ready to merge
+  - `e567d7d` isnotnullable (Opus 5.5): Changelog: PR #77 ready to merge
 
 - **`4d53cbc`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #76
   Fix: the macOS universal build's arm64 half failed in the software

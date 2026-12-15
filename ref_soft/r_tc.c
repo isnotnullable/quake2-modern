@@ -611,7 +611,7 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 		{
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
-				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * (2*fy + 1) + (1 << bshift)) >> (bshift + 1));
 		}
 
 		for (x=0 ; x<w2 ; x++)
@@ -629,9 +629,9 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 			}
 			if (!tc_wallfb[srow[sx >> sh]])
 			{
-				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
-				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
-				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
 				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
 				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
 				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
@@ -684,7 +684,7 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 		{
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
-				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * (2*fy + 1) + (1 << bshift)) >> (bshift + 1));
 		}
 
 		if (tc_fill_row && smax >= 8 && ncols == (w >> bshift) + 1)
@@ -703,9 +703,9 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 
 			if (!tc_wallfb[tex])
 			{
-				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
-				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
-				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
 				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
 				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
 				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;

@@ -320,6 +320,8 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 	const __m256i	one = _mm256_set1_epi32 (1);
 	const __m256i	fmask = _mm256_set1_epi32 ((1 << bshift) - 1);
 	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	const __m128i	vbshift1 = _mm_cvtsi32_si128 (bshift + 1);	// light at texel centres: (2 fx + 1) / 2 bs, rounded
+	const __m256i	vhalf = _mm256_set1_epi32 (1 << bshift);
 	int				x = 0;
 
 	for ( ; x + 8 <= w ; x += 8)
@@ -327,6 +329,7 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 		__m256i		vx = _mm256_add_epi32 (_mm256_set1_epi32 (x), lane);
 		__m256i		lx = _mm256_srl_epi32 (vx, vbshift);
 		__m256i		fx = _mm256_and_si256 (vx, fmask);
+		__m256i		fx2 = _mm256_add_epi32 (_mm256_add_epi32 (fx, fx), one);
 		__m256i		lx1 = _mm256_add_epi32 (lx, one);
 		__m256i		tex, p, r, g, b, l0, l1, fb;
 		byte		t8[8];
@@ -355,20 +358,20 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 		g = _mm256_and_si256 (_mm256_srli_epi32 (p, 8), ff);
 		b = _mm256_and_si256 (_mm256_srli_epi32 (p, 16), ff);
 
-		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		// light: row[lx] + (((row[lx+1] - row[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1)), per channel
 		l0 = _mm256_i32gather_epi32 (rowr, lx, 4);	l1 = _mm256_i32gather_epi32 (rowr, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
 		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (r, l0), v128), 8), v255);
 		fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_wallfb, tex, 1), ff), one);
 		r = _mm256_blendv_epi8 (l0, r, fb);
 
 		l0 = _mm256_i32gather_epi32 (rowg, lx, 4);	l1 = _mm256_i32gather_epi32 (rowg, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
 		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (g, l0), v128), 8), v255);
 		g = _mm256_blendv_epi8 (l0, g, fb);
 
 		l0 = _mm256_i32gather_epi32 (rowb, lx, 4);	l1 = _mm256_i32gather_epi32 (rowb, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
 		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (b, l0), v128), 8), v255);
 		b = _mm256_blendv_epi8 (l0, b, fb);
 
@@ -384,9 +387,9 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 
 		if (!tc_wallfb[tex])
 		{
-			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
-			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
-			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
 			r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
 			g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
 			b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
@@ -547,12 +550,14 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 	const __m128i	fmask = _mm_set1_epi32 ((1 << bshift) - 1);
 	const __m128i	lane = _mm_setr_epi32 (0, 1, 2, 3);
 	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	const __m128i	vbshift1 = _mm_cvtsi32_si128 (bshift + 1);
+	const __m128i	vhalf = _mm_set1_epi32 (1 << bshift);
 	int				x = 0;
 
 	for ( ; x + 4 <= w ; x += 4)
 	{
 		int			t0, t1, t2, t3, l0, l1, l2, l3;
-		__m128i		fx, p, r, g, b, a0, a1, fb;
+		__m128i		fx, fx2, p, r, g, b, a0, a1, fb;
 
 		t0 = srow[sx];	if (++sx >= smax) sx = 0;
 		t1 = srow[sx];	if (++sx >= smax) sx = 0;
@@ -560,26 +565,27 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 		t3 = srow[sx];	if (++sx >= smax) sx = 0;
 		l0 = x >> bshift;	l1 = (x+1) >> bshift;	l2 = (x+2) >> bshift;	l3 = (x+3) >> bshift;
 		fx = _mm_and_si128 (_mm_add_epi32 (_mm_set1_epi32 (x), lane), fmask);
+		fx2 = _mm_add_epi32 (_mm_add_epi32 (fx, fx), _mm_set1_epi32 (1));
 		p = _mm_setr_epi32 ((int)tc_wallpal[t0], (int)tc_wallpal[t1], (int)tc_wallpal[t2], (int)tc_wallpal[t3]);
 		fb = _mm_cmpgt_epi32 (_mm_setr_epi32 (tc_wallfb[t0], tc_wallfb[t1], tc_wallfb[t2], tc_wallfb[t3]), _mm_setzero_si128 ());
 		r = _mm_and_si128 (p, ff);
 		g = _mm_and_si128 (_mm_srli_epi32 (p, 8), ff);
 		b = _mm_and_si128 (_mm_srli_epi32 (p, 16), ff);
 
-		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		// light: row[lx] + (((row[lx+1] - row[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1)), per channel
 		a0 = _mm_setr_epi32 (rowr[l0], rowr[l1], rowr[l2], rowr[l3]);
 		a1 = _mm_setr_epi32 (rowr[l0+1], rowr[l1+1], rowr[l2+1], rowr[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
 		r = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (r, a0), v128), 8), v255), r, fb);
 
 		a0 = _mm_setr_epi32 (rowg[l0], rowg[l1], rowg[l2], rowg[l3]);
 		a1 = _mm_setr_epi32 (rowg[l0+1], rowg[l1+1], rowg[l2+1], rowg[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
 		g = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (g, a0), v128), 8), v255), g, fb);
 
 		a0 = _mm_setr_epi32 (rowb[l0], rowb[l1], rowb[l2], rowb[l3]);
 		a1 = _mm_setr_epi32 (rowb[l0+1], rowb[l1+1], rowb[l2+1], rowb[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
 		b = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (b, a0), v128), 8), v255), b, fb);
 
 		_mm_storeu_si128 ((__m128i *)(dest + x), _mm_or_si128 (_mm_or_si128 (
@@ -594,9 +600,9 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 
 		if (!tc_wallfb[tex])
 		{
-			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
-			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
-			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
 			r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
 			g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
 			b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
