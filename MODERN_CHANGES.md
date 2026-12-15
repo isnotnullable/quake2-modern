@@ -114,7 +114,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 - [PR #64](https://github.com/isnotnullable/quake2-modern/pull/64): AI menu font with sharp outlines; white Video banner in OpenGL fixed
 - [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
 - [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68): hosting without port forwarding (UPnP / NAT-PMP)
-- [PR #71](https://github.com/isnotnullable/quake2-modern/pull/71): upscale-cinematics: any output size, desktop resolution by default
+- PR_NEW: cinematics upscaler settings window and previews (shared with the texture tool); to merge after a run on the owner's PC
 
 ## Plan
 
@@ -1181,6 +1181,10 @@ Options > cinematics picks which version plays (`cin_mode`):
   defaults to the desktop resolution with the 4:3 picture fitted inside it;
   `-Resolution WxH` picks any size and `-Stretch` fills it.
   Changing the size later only re-encodes, from the kept frames.
+  `upscale.ps1 -Gui` opens a settings window (model, denoise, interpolation,
+  deband, sharpen, grain, size) whose Preview button upscales sample frames
+  and opens a side-by-side comparison page; the texture tool shares the window
+  and page ([`tools/upscale-common`](tools/upscale-common)).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
@@ -1744,7 +1748,17 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · cinematics upscaler: settings window, previews, look options
+  `tools/upscale-common`: an options window built from each tool's option
+  list (tabs, remembered choices, compare one option across its values) and a
+  preview page (every previewed setting side by side, zoom, nearest/smooth,
+  before/after slider, the full-run command per setting), for both upscalers.
+  `upscale.ps1 -Gui`, `-Preview`/`-Sweep`, `-Model` (animevideov3, x4plus,
+  x4plus-anime, lanczos), `-Denoise`, `-Interp` (RIFE model or none),
+  `-Deband`, `-Sharpen`, `-Grain`; videos are re-made when their settings
+  change; `upscale.sh` gets `DEBAND`, `SHARPEN`, `GRAIN`.
+
+- **`b3ef7a7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
   upscale-cinematics: any output size, desktop resolution by default.
   `upscale.ps1 -Resolution desktop|WxH [-Stretch]` (Linux `RES`, `STRETCH`):
   Real-ESRGAN still upscales 4x, then ffmpeg scales with Lanczos to the target,
@@ -1752,7 +1766,8 @@ they were re-authored in UTC with the same content.)
   re-encoded from the kept frames instead of being skipped.
   - `e0e7121` isnotnullable (Opus 5.5): upscale-cinematics: any output size, desktop resolution by default
   - `4d68658` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the cinematics resolution branch
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
+  - `1009d55` isnotnullable (Opus 5.5): Merge main (PR #72) into the cinematics resolution branch
+  - `20d64cb` isnotnullable (Opus 5.5): Merge main (PR #48) into the cinematics resolution branch
 
 - **`b6c7d16`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #72
 
