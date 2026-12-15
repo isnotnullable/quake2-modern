@@ -42,7 +42,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri \
             libvulkan1 libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
-            libxfixes-dev libxkbcommon-dev libgl-dev libwayland-dev python3-pil python3-numpy \
+            libxfixes-dev libxtst-dev libxkbcommon-dev libgl-dev libwayland-dev python3-pil python3-numpy \
             python3-skimage unzip
 
       - name: Cache SDL3
@@ -57,7 +57,7 @@ jobs:
         run: |
           curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-${SDL_VERSION}.tar.gz"
           tar xzf sdl3.tar.gz
-          cmake -S SDL3-${SDL_VERSION} -B sdlbuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=$HOME/sdl3
+          cmake -S SDL3-${SDL_VERSION} -B sdlbuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_X11_XTEST=OFF -DCMAKE_INSTALL_PREFIX=$HOME/sdl3
           cmake --build sdlbuild
           cmake --install sdlbuild
 
