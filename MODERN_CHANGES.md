@@ -96,7 +96,7 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-None right now.
+- Test scenes: every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 
 ## Plan
 
@@ -854,7 +854,12 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #30
+  Test scenes on fast GPUs: with `fixedtime` every frame is drawn, so a
+  screenshot shows the scripted moment instead of a picture from long before.
+  - `7b60bb8` isnotnullable (Opus 5.5): Draw every frame under fixedtime
+
+- **`6a21845`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #28
   Test scenes time the same in every renderer: `waitready` holds a script
   until the map is running, and `wait N` counts real frames. Plan: a
   profiling round against OpenGL comes before the intrinsics pass.
