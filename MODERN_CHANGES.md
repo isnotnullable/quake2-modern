@@ -1423,7 +1423,8 @@ they were re-authored in UTC with the same content.)
   - `52fbf61` isnotnullable (Opus 5.5): Merge main (PRs #47, #50 to #59) into the settings menus branch
   - `a3386a7` isnotnullable (Opus 5.5): Video page: sync every frame in Vulkan, texture changes apply at once; watch a cinematic
   - `3c8e4c2` isnotnullable (Opus 5.5): Video page, software: reflections and AI world graphics switch to true colour
-  - `pending` isnotnullable (Opus 5.5): Start server page: every map found, sorted into kinds, plainer names
+  - `74c4056` isnotnullable (Opus 5.5): Start server page: every map found, sorted into kinds, plainer names
+  - `pending` isnotnullable (Opus 5.5): Video page: don't look up the banner during renderer init (white banner in OpenGL)
 
 - **`2e5c63a`** · 2026-12-15 14:40 · isnotnullable (Opus 5.5) · merge of PR #59
   Docs: AI-upscaled texture examples, five original-against-AI screenshot

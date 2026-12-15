@@ -274,7 +274,7 @@ static void Video_Layout( void )
 {
 	int y = 0;
 	int cursor = s_video_menu.cursor;
-	int w, h, top;
+	int h, top;
 
 	s_video_menu.nitems = 0;
 	s_video_menu.x = viddef.width / 2;
@@ -313,7 +313,9 @@ static void Video_Layout( void )
 
 	// centred, but never over the banner
 	Menu_Center( &s_video_menu );
-	re.DrawGetPicSize( &w, &h, "m_banner_video" );
+	// id's banners are all 32 pixels tall.  The pic isn't looked up here:
+	// the renderer calls this from its init, before its images can load
+	h = 32;
 	top = viddef.height / 2 - 110 + h + 8;
 	if ( s_video_menu.y < top )
 		s_video_menu.y = top;
