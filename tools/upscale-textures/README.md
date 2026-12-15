@@ -79,8 +79,8 @@ The outputs are derived from id Software's data. Keep them on your own machine; 
 commit or share them.
 
 Supported in the OpenGL and Vulkan renderers (Vulkan runs the OpenGL renderer's own image
-code), and in the software renderer when its texture filter (true colour, `sw_texfilter 1`)
-is on: there "world graphics" draws walls near the camera at twice the original
+code), and in the software renderer when its texture look is true colour
+(`sw_texfilter 1`): there "world graphics" draws walls near the camera at twice the original
 resolution, area-averaged from the same files (`ref_shared/r_upscaled.h`), and model skins
 (view weapons included) at the files' own 4x.
 The menu, HUD and console art (`-Pics`, `r_upscaled_pics 1`) is drawn in true colour there

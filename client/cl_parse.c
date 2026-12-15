@@ -45,7 +45,8 @@ char *svc_strings[256] =
 	"svc_playerinfo",
 	"svc_packetentities",
 	"svc_deltapacketentities",
-	"svc_frame"
+	"svc_frame",
+	"svc_railcolor"
 };
 
 //=============================================================================
@@ -782,6 +783,17 @@ void CL_ParseServerMessage (void)
 
 		case svc_inventory:
 			CL_ParseInventory ();
+			break;
+
+		case svc_railcolor:
+			{
+				int num = MSG_ReadByte (&net_message);
+				int color = MSG_ReadByte (&net_message);
+
+				if (num >= 0 && num < MAX_CLIENTS)
+					cl.railcolor[num] = color;
+				cl.railcolors_relayed = true;
+			}
 			break;
 
 		case svc_layout:

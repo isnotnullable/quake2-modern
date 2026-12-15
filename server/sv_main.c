@@ -898,6 +898,60 @@ Pull specific info from a newly changed userinfo string
 into a more C freindly form.
 =================
 */
+/*
+=================
+Per-player railgun colours
+
+A client that understands the engine's extensions says so with
+cl_extensions in its userinfo; only those clients are sent svc_railcolor,
+so id's clients never see a message they don't know.  Every player's
+cl_railcolor goes to every such client: when a player's colour changes,
+and the whole table when a client enters the game.
+=================
+*/
+static qboolean SV_ClientHasExtensions (client_t *cl)
+{
+	return atoi (Info_ValueForKey (cl->userinfo, "cl_extensions")) > 0;
+}
+
+static int SV_RailColor (client_t *cl)
+{
+	int color = atoi (Info_ValueForKey (cl->userinfo, "cl_railcolor"));
+
+	return (color < 0 || color > 255) ? 0 : color;
+}
+
+static void SV_WriteRailColor (client_t *to, client_t *from)
+{
+	MSG_WriteByte (&to->netchan.message, svc_railcolor);
+	MSG_WriteByte (&to->netchan.message, from - svs.clients);
+	MSG_WriteByte (&to->netchan.message, SV_RailColor (from));
+}
+
+// all players' colours to a client entering the game
+void SV_SendRailColors (client_t *to)
+{
+	int			i;
+	client_t	*from;
+
+	if (!SV_ClientHasExtensions (to))
+		return;
+	for (i = 0, from = svs.clients; i < maxclients->value; i++, from++)
+		if (from->state >= cs_connected)
+			SV_WriteRailColor (to, from);
+}
+
+// one player's colour to everyone in the game
+void SV_BroadcastRailColor (client_t *from)
+{
+	int			i;
+	client_t	*to;
+
+	for (i = 0, to = svs.clients; i < maxclients->value; i++, to++)
+		if (to->state == cs_spawned && SV_ClientHasExtensions (to))
+			SV_WriteRailColor (to, from);
+}
+
 void SV_UserinfoChanged (client_t *cl)
 {
 	char	*val;
@@ -932,6 +986,10 @@ void SV_UserinfoChanged (client_t *cl)
 	{
 		cl->messagelevel = atoi(val);
 	}
+
+	// a connecting client's colour goes out when it enters the game
+	if (cl->state == cs_spawned)
+		SV_BroadcastRailColor (cl);
 
 }
 

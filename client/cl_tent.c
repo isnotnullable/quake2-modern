@@ -686,6 +686,45 @@ void CL_ParseNuke (void)
 
 /*
 =================
+CL_RailColor
+
+The colour of a rail trail starting at start: the trail starts at the
+shooter's gun, so the shooter is the player standing closest to it.
+Your own trails use your cl_railcolor.  Others use the colour the server
+relayed for them; a server that relays none (id's, or another engine's)
+shows every trail in your own colour.
+=================
+*/
+int CL_RailColor (vec3_t start)
+{
+	int			i, shooter = -1;
+	float		best = 64 * 64, d;
+	vec3_t		delta;
+	centity_t	*cent;
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		cent = &cl_entities[i + 1];
+		if (cent->serverframe != cl.frame.serverframe)
+			continue;
+		VectorSubtract (start, cent->current.origin, delta);
+		d = DotProduct (delta, delta);
+		if (d < best)
+		{
+			best = d;
+			shooter = i;
+		}
+	}
+
+	if (shooter == cl.playernum || !cl.railcolors_relayed)
+		return (int)cl_railcolor->value;
+	if (shooter < 0)
+		return 0;
+	return cl.railcolor[shooter];
+}
+
+/*
+=================
 CL_ParseTEnt
 =================
 */
@@ -827,7 +866,7 @@ void CL_ParseTEnt (void)
 	case TE_RAILTRAIL:			// railgun effect
 		MSG_ReadPos (&net_message, pos);
 		MSG_ReadPos (&net_message, pos2);
-		CL_RailTrail (pos, pos2);
+		CL_RailTrail (pos, pos2, CL_RailColor (pos));
 		S_StartSound (pos2, 0, 0, cl_sfx_railg, 1, ATTN_NORM, 0);
 		break;
 
