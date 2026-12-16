@@ -1935,6 +1935,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
   for frame, PR #65), but it is built only with MinGW and isn't shipped as a
   release yet.
+* The 64-bit build fetches bridge32 at its PR #17 (`6537904`, 2026-12-15, set in `CMakeLists.txt`), so the translator work since then (bridge32 PRs #18 to #38: integer code from 3.2x to 1.1x of native, x87 game frames from 2.9x to 1.1x on its benchmark) isn't in it yet, and the 2.6x to 3.1x game-code cost above was measured on that older commit.
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -2154,7 +2155,8 @@ they were re-authored in UTC with the same content.)
   activity with the owner giving feedback against AI left alone
   (`scripts/activity_modes.py`, `docs/activity/`). Nothing about what changed
   when was removed.
-  - `pending` isnotnullable (Opus 5.5): Docs: tell the project's story; project activity with the owner and alone
+  - `3a39c8f` isnotnullable (Opus 5.5): Docs: tell the project's story; project activity with the owner and alone
+  - `pending` isnotnullable (Opus 5.5): Known limitations: the 64-bit build still fetches bridge32 at its PR #17
 
 - **`34093fb`** · 2026-12-16 17:02 · isnotnullable (Opus 5.5) · merge of PR #87
   Docs: Renderer fixes, one list of every fix to how a renderer draws (found
