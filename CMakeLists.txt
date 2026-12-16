@@ -247,7 +247,7 @@ target_link_libraries(ref_soft SDL3::SDL3-shared Threads::Threads ${DLL_LINK})
 add_library(ref_gl MODULE
   ref_gl/gl_draw.c ref_gl/gl_image.c ref_gl/gl_light.c ref_gl/gl_mesh.c
   ref_gl/gl_model.c ref_gl/gl_rmain.c ref_gl/gl_rmisc.c ref_gl/gl_rsurf.c
-  ref_gl/gl_warp.c ref_gl/gl_reflect.c ref_shared/r_upscaled.c
+  ref_gl/gl_warp.c ref_gl/gl_reflect.c ref_gl/gl_measure.c ref_shared/r_upscaled.c
   ref_shared/r_reflect.c
   sdl/glimp_sdl.c sdl/qgl_sdl.c ${PLATFORM_SH} ${SHARED})
 target_link_libraries(ref_gl SDL3::SDL3-shared ${DLL_LINK})

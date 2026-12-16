@@ -1228,6 +1228,12 @@ void R_Register( void )
 	ri.Cmd_AddCommand( "screenshot", GL_ScreenShot_f );
 	ri.Cmd_AddCommand( "modellist", Mod_Modellist_f );
 	ri.Cmd_AddCommand( "gl_strings", GL_Strings_f );
+#ifndef REF_VK
+	{
+		extern void GL_Measure_f (void);
+		ri.Cmd_AddCommand( "gl_measure", GL_Measure_f );
+	}
+#endif
 }
 
 /*
@@ -1571,6 +1577,9 @@ void R_Shutdown (void)
 	ri.Cmd_RemoveCommand ("screenshot");
 	ri.Cmd_RemoveCommand ("imagelist");
 	ri.Cmd_RemoveCommand ("gl_strings");
+#ifndef REF_VK
+	ri.Cmd_RemoveCommand ("gl_measure");
+#endif
 
 	Mod_FreeAll ();
 
