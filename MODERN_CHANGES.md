@@ -108,14 +108,14 @@ Ground rules for everything below:
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
 | First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
-| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48); the application "q2-modern" is registered and its id is the default (PR #81). Next: the owner checks presence, Join and Ask to Join with a second account |
+| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48); the application "q2-modern" is registered and its id is the default (PR #82). Next: the owner checks presence, Join and Ask to Join with a second account |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #81](https://github.com/isnotnullable/quake2-modern/pull/81): Discord: the project's application id ("q2-modern") as the default
+- [PR #82](https://github.com/isnotnullable/quake2-modern/pull/82): Discord: the project's application id ("q2-modern") as the default
 
 ## Plan
 
@@ -316,7 +316,7 @@ Part of plan item 5 (multiplayer), approved by the owner on 2026-12-15.
 **Steps 1 and 2 are built** ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48))
 and tested against a stand-in for the Discord app (`tools/discord-mock`);
 the project's Discord application, "q2-modern", is registered and is the
-default (PR #81); step 0, the check against the real Discord app, waits for
+default (PR #82); step 0, the check against the real Discord app, waits for
 the owner's test with a second account. It is the replacement for Steam friends: the engine is
 GPLv2 and can't link Steamworks, and, as checked below, it can't link
 Discord's SDKs either, so it talks to the Discord app the same way those SDKs
@@ -445,7 +445,7 @@ publicly on the profile, which the menu row's help line says.
    OAuth. If any of that fails, this plan comes back for a decision before
    step 1. The application, "q2-modern" with an original icon, was
    registered on 2026-12-16 and its id is the default
-   ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); the
+   ([PR #82](https://github.com/isnotnullable/quake2-modern/pull/82)); the
    test with a second account is still to do.
 1. ~~**Rich Presence** (`cl_discord 1`), with a scripted mock of the Discord
    side so CI can test the handshake, the messages and the silent failure
@@ -1870,7 +1870,7 @@ nothing more landed until the owner was back.
 | PR #78 | software: wall light at texel centres, as OpenGL |
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
-| PR #81 | Discord: the project's application id as the default |
+| PR #82 | Discord: the project's application id as the default |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1894,7 +1894,7 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · merge time · isnotnullable (Opus 5.5) · merge of PR #81
+- **`pending`** · merge time · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
   (`1582584593607819356`), is `cl_discord_appid`'s default, so
   `cl_discord 1` or 2 is all a player sets; the id is no longer saved to
