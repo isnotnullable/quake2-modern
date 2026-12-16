@@ -49,6 +49,11 @@ commands for every platform, cross-builds included, is in
 * **Windows from Linux** with MinGW-w64, 32-bit, or the experimental 64-bit
   build with bridge32: use the toolchain files in `cmake/`.
 
+Every build pins what the compiler and CPU really do where the C standard
+says "undefined" (wrapping overflow, no strict aliasing, null checks kept),
+so the optimizer can't delete code on that account; the flags and why are in
+[MODERN_CHANGES.md: Real-world behaviour](../MODERN_CHANGES.md#real-world-behaviour-not-undefined-behaviour).
+
 The output lands in `build/release/`, laid out like an install. You don't
 have to build it yourself: CI builds every push to `main`, and the zips are
 under the Artifacts of each
