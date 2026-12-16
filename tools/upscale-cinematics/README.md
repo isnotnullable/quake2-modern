@@ -36,7 +36,7 @@ starts the page over. Previews live in `upscale-work\preview`.
 | `-Resolution` | `desktop` | output size, see below |
 | `-Stretch` | off | fill the size instead of fitting 4:3 inside it |
 | `-Deband` | on | smooths stepped gradients from the 256-colour palette in dark backgrounds, edges untouched; `-Deband:$false` turns it off |
-| `-Sharpen 0..1` | 0 | unsharp mask at the output size; 1 is strong and can halo |
+| `-Sharpen 0..1` | 0.25 | unsharp mask at the output size; above 0.5 the old dithering comes back, and 1 leaves faint halos round small highlights |
 | `-Grain 0..20` | 0 | fine moving film grain at the output size |
 | `-Quality 0..10` | 9 | Theora quality |
 
@@ -50,8 +50,10 @@ matters most. animevideov3 removes the dithering and keeps edges clean, with sli
 blotchy dark flat areas; x4plus is crisper and more "plastic"; x4plus-anime is flattest,
 with the strongest contour steps in dark gradients; Lanczos keeps the dither as a checker
 texture. Deband softens those contour steps without touching edges, so it is on by
-default. Denoise, sharpen and grain change little at low values, so the comparison steps
-go up to their strong end. RIFE warps fast debris a little (the end cinematic); slow
+default, with sharpen 0.25 to win back the little softness it adds. Grain is off by
+default: 8 to 12 looks like film and hides the smooth "plastic" look and the contour
+steps, 20 is heavy. Denoise changes little at low values, so the comparison steps go up
+to 10. RIFE warps fast debris a little (the end cinematic); slow
 pans stay stable.
 
 Output size: your desktop resolution by default, or any size with `-Resolution WxH`

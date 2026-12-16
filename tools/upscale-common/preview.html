@@ -91,7 +91,15 @@ function bar() {
   sz.value = st.size; sz.onchange = () => { st.size = +sz.value; save(); render(); };
 }
 
+// two sets with one label (defaults changed between previews) get their time added
+function labels() {
+  const n = {};
+  for (const s of M.sets || []) n[s.label] = (n[s.label] || 0) + 1;
+  for (const s of M.sets || []) s.shown = n[s.label] > 1 && s.time ? `${s.label} (${s.time.slice(11)})` : s.label;
+}
+
 function sets() {
+  labels();
   const box = document.getElementById("sets"); box.innerHTML = "";
   for (const s of (M.sets || []).slice().reverse()) {
     const cb = el("input", { type: "checkbox", checked: !st.hidden[s.id] });
@@ -99,7 +107,7 @@ function sets() {
     const copy = el("button", { textContent: "copy command" });
     copy.onclick = () => navigator.clipboard.writeText(s.command || "").then(() => { copy.textContent = "copied"; setTimeout(() => copy.textContent = "copy command", 1200); });
     box.append(el("div", { className: "set" }, cb,
-      el("details", {}, el("summary", {}, el("span", { className: "lab", textContent: s.label + "  " }), el("span", { className: "time", textContent: (s.time || "") + "  (details)" })),
+      el("details", {}, el("summary", {}, el("span", { className: "lab", textContent: s.shown + "  " }), el("span", { className: "time", textContent: (s.time || "") + "  (details)" })),
         el("div", { className: "sum", textContent: s.summary || "" }), s.command ? el("code", { textContent: s.command }) : ""),
       s.command ? copy : el("span")));
   }
@@ -128,7 +136,7 @@ function render() {
   for (const smp of M.samples || []) {
     const row = el("div", { className: "row" + (st.px ? " px" : "") });
     row.style.setProperty("--vw", st.size + "px"); row.style.setProperty("--vh", Math.round(st.size * .75) + "px");
-    const cols = [{ id: "_src", label: "original", path: smp.source }].concat(shown.map(s => ({ id: s.id, label: s.label, path: smp.results && smp.results[s.id] })));
+    const cols = [{ id: "_src", label: "original", path: smp.source }].concat(shown.map(s => ({ id: s.id, label: s.shown, path: smp.results && smp.results[s.id] })));
     for (const c of cols) {
       const fig = el("figure");
       const cap = el("figcaption", { textContent: c.label, title: c.label });

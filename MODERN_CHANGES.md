@@ -1755,7 +1755,7 @@ they were re-authored in UTC with the same content.)
   before/after slider, the full-run command per setting), for both upscalers.
   `upscale.ps1 -Gui`, `-Preview`/`-Sweep`, `-Model` (animevideov3, x4plus,
   x4plus-anime, lanczos), `-Denoise`, `-Interp` (RIFE model or none),
-  `-Deband` (now on by default), `-Sharpen` (unsharp mask), `-Grain`; videos
+  `-Deband` (now on by default), `-Sharpen` (unsharp mask, 0.25 by default), `-Grain`; videos
   are re-made when their settings change; `upscale.sh` gets `DEBAND`,
   `SHARPEN`, `GRAIN`. Defaults chosen from previews on the owner's PC.
 

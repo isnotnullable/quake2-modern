@@ -39,7 +39,7 @@ WORK=${WORK:-$OUT/work}
 RES=${RES:-desktop}
 STRETCH=${STRETCH:-0}
 DEBAND=${DEBAND:-1}
-SHARPEN=${SHARPEN:-0}
+SHARPEN=${SHARPEN:-0.25}
 GRAIN=${GRAIN:-0}
 
 if [ "$RES" = desktop ]; then

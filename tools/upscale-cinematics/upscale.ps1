@@ -39,7 +39,7 @@ param(
 	[string]$Interp = "rife-v4.6",			# none (keep 14 fps), rife-v4, rife-anime
 	[int]$Denoise = 0,				# 0-10, before upscaling
 	[switch]$Deband,				# on unless -Deband:$false
-	[double]$Sharpen = 0,				# 0-1, contrast adaptive sharpening after scaling
+	[double]$Sharpen = 0.25,			# 0-1, unsharp mask after scaling
 	[int]$Grain = 0,				# 0-20, film grain at the output size
 	[int]$Quality = 9,				# theora quality 0-10
 	[string]$Resolution = "desktop",		# "desktop" or WxH
@@ -131,8 +131,8 @@ $Defs = @(
 		Help = "Fill the output size exactly instead of keeping the 4:3 picture shape." },
 	@{ Name = "Deband"; Label = "Deband"; Type = "switch"; Group = "Output"; Default = $true
 		Help = "Smooths stepped colour gradients left by the 256-colour palette (dark backgrounds); edges stay sharp. On by default." },
-	@{ Name = "Sharpen"; Label = "Sharpen"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 1; Step = 0.25; Decimals = 2; SweepValues = @(0, 0.25, 0.5, 0.75, 1)
-		Help = "Unsharp mask at the output size; 1 is strong and can halo. 0 = off." },
+	@{ Name = "Sharpen"; Label = "Sharpen"; Type = "number"; Group = "Output"; Default = 0.25; Min = 0; Max = 1; Step = 0.25; Decimals = 2; SweepValues = @(0, 0.25, 0.5, 0.75, 1)
+		Help = "Unsharp mask at the output size. 0.25 (default) offsets the softening from deband; above 0.5 the old dithering comes back and 1 can halo. 0 = off." },
 	@{ Name = "Grain"; Label = "Film grain"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 20; Step = 2; SweepValues = @(0, 4, 8, 12, 20)
 		Help = "Fine moving grain at the output size, to hide the smooth plastic look AI upscales can have. 0 = off." },
 	@{ Name = "Quality"; Label = "Theora quality"; Type = "number"; Group = "Output"; Default = 9; Min = 0; Max = 10; Step = 1; NoSweep = $true
