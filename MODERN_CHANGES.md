@@ -925,8 +925,15 @@ to. It only gained the frame readback for `capture` ([#66](https://github.com/is
 
 ### Still open
 
-* Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
-  water, the 2D art and particles.
+* Software vs OpenGL: 0.70 on demo1, and the goal is zero pixels different.
+  Counting every pixel, about half of demo1's still differ, mostly by one
+  level. `gl_measure` ([PR #93](https://github.com/isnotnullable/quake2-modern/pull/93)) measures the GPU's own rounding: on
+  Mesa, texture times lightmap is round(a*b/255) and bilinear weights are the
+  fraction rounded to 8 bits. OpenGL also filters the texture and the
+  lightmap separately at every pixel and multiplies them there, where
+  software lights each texel in its surface cache and filters the result, so
+  exact walls need a per-pixel path. Then sky, water, the 2D art and
+  particles.
 * OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
 * q2dm2_naymlis_randy: on the demo's last frame the renderers are at
   different game times.
@@ -1935,7 +1942,7 @@ All are saved to `config.cfg` unless noted.
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gl_measure` (OpenGL: how this GPU rounds texture filtering and lighting, to `gpumeasure/<GPU>.txt`, for pixel-identical software), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
 Command line: a command starts at an argument that begins with `+` and runs
 to the next argument that begins with `+`, or with `-` and a letter. id's
 parser also cut it at any `+` or `-` inside an argument, so a path such as
@@ -2140,6 +2147,8 @@ nothing more landed until the owner was back.
 | PR #87 | docs: Renderer fixes, one list of every fix to how a renderer draws |
 | PR #88 | docs: reorganised to tell the project's story (status and plan at a glance, Done grouped by area); project activity with the owner and alone |
 | PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
+| PR #90 | renderer test suite: long-demo rerun, software identical on Windows and Linux |
+| PR #93 | `gl_measure`: how the GPU rounds, for pixel-identical software |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2162,7 +2171,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #93
+  `gl_measure`: OpenGL measures how the GPU rounds (texture x lightmap,
+  texture x vertex colour, bilinear weights) into `gpumeasure/<GPU>.txt`,
+  the first step of matching it exactly in software.
+  - `f3af733` isnotnullable (Opus 5.5): ref_gl: gl_measure, how this GPU rounds (for pixel-identical software)
+  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #93
+
+- **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
   (`1582584593607819356`), is `cl_discord_appid`'s default, so
   `cl_discord 1` or 2 is all a player sets; the id is no longer saved to
