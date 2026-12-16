@@ -154,7 +154,11 @@ function Get-OnnxPython {
 	$sys = $null
 	foreach ($cand in @("py", "python", "python3")) {
 		$cmd = Get-Command $cand -ErrorAction SilentlyContinue
-		if ($cmd) { $sys = $cmd.Source; break }
+		# Windows' "python" in WindowsApps is a Store shortcut that only says
+		# Python isn't installed: ask each one for its version
+		if (-not $cmd -or $cmd.Source -like "*\WindowsApps\*") { continue }
+		$v = Invoke-Native { & $cmd.Source -c "import sys; print('%d %d' % sys.version_info[:2])" 2>$null }
+		if ($LASTEXITCODE -eq 0 -and "$v" -match '^3 (\d+)' -and [int]$Matches[1] -ge 9) { $sys = $cmd.Source; break }
 	}
 	if (-not $sys) { throw "The game-texture models need Python 3.9 or newer: install it from python.org (or: winget install Python.Python.3.12) and run again" }
 	Write-Host "Setting up $venv (onnxruntime, numpy, pillow)"
@@ -401,10 +405,13 @@ function Invoke-Preview([object[]]$sets) {
 		$samples[$n] = @{ Id = $n; Name = $n; Kind = $p[0]; Source = (Join-Path $orig (($n -replace '\.[^.]+$', '') + ".png")); Results = @{} }
 	}
 	foreach ($c in $sets) {
-		$id = (Get-Key $c) -replace '[^A-Za-z0-9.=-]+', '_'
+		# a short id: paths under the work folder must stay under Windows' 260 characters
+		$md5 = [Security.Cryptography.MD5]::Create()
+		$id = -join ($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes((Get-Key $c)))[0..4] | ForEach-Object { $_.ToString("x2") })
 		$sd = Join-Path $pdir "sets\$id"
 		Write-Host "Preview: $(Format-UpscaleSummary ($Defs | Where-Object { $FinishOpts -contains $_.Name }) $c)"
-		Invoke-Upscale $pw $c
+		try { Invoke-Upscale $pw $c }
+		catch { Write-Host "Skipped this set: $($_.Exception.Message)" -ForegroundColor Yellow; continue }
 		if (-not (Test-Path $sd)) {
 			$fa = Get-FinishArgs $c
 			Invoke-Native { & $Prep finish $pw $sd @fa }

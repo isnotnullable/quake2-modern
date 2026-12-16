@@ -1851,7 +1851,8 @@ they were re-authored in UTC with the same content.)
   - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
   - `pending` isnotnullable (Opus 5.5): Changelog: PR #75
   - `5dce822` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
-  - `pending` isnotnullable (Opus 5.5): Upscale textures: game-texture ONNX models; a model per kind of art
+  - `fd75ade` isnotnullable (Opus 5.5): Upscale textures: game-texture ONNX models; a model per kind of art
+  - `pending` isnotnullable (Opus 5.5): Upscale textures preview: short set folders; skip sets that can't run
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
