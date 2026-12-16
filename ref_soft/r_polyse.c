@@ -1341,9 +1341,16 @@ static void R_AliasSpanPersp (const aliasspanstate_t *st, int lcount, byte *lpde
 		ss = (sq0 + dsq * i) * iz;
 		tt = (tq0 + dtq * i) * iz;
 		// 24.8 skin position, to the nearest 1/256 texel
-		x = ss * 256.0f + 0.5f;	s8 = x > 0 ? (int)x : 0;
-		x = tt * 256.0f + 0.5f;	t8 = x > 0 ? (int)x : 0;
-		x = (lq0 + dlq * i) * iz + 0.5f;	llight = x > 0 ? (int)x : 0;
+		// a pixel centre just outside the triangle, where 1/z is nearly 0,
+		// can put s, t or the light far out of range: s and t to the skin,
+		// and everything clamped before the conversion, which gives INT_MIN
+		// for anything past 2^31 (a skin pointer below the skin, and a
+		// crash on Windows)
+		if (!(ss >= 0)) ss = 0; else if (ss > skinwidth) ss = skinwidth;
+		if (!(tt >= 0)) tt = 0; else if (tt > skinheight) tt = skinheight;
+		x = ss * 256.0f + 0.5f;	s8 = x > 0 ? (x < 16777216.0f ? (int)x : 16777215) : 0;
+		x = tt * 256.0f + 0.5f;	t8 = x > 0 ? (x < 16777216.0f ? (int)x : 16777215) : 0;
+		x = (lq0 + dlq * i) * iz + 0.5f;	llight = x > 0 ? (x < 16777216.0f ? (int)x : 16777215) : 0;
 		si = s8 >> 8;
 		ti = t8 >> 8;
 		if (si >= skinwidth) { si = skinwidth - 1; s8 = (si << 8) | 0xFF; }
@@ -1357,7 +1364,11 @@ static void R_AliasSpanPersp (const aliasspanstate_t *st, int lcount, byte *lpde
 		{
 			// as OpenGL samples the skin it uploaded: bilinear between
 			// texel centres, wrapping
-			const int	u8 = (int)(ss * ku + ou), v8 = (int)(tt * kv + ov);
+			// in range for the conversion (they wrap, so any value will do
+			// out there)
+			const float	uf = ss * ku + ou, vf = tt * kv + ov;
+			const int	u8 = uf > 0 && uf < 1073741824.0f ? (int)uf : 0;
+			const int	v8 = vf > 0 && vf < 1073741824.0f ? (int)vf : 0;
 			const int	x0 = (u8 >> 8) & gwm, x1 = (x0 + 1) & gwm;
 			const int	y0 = (v8 >> 8) & ghm, y1 = (y0 + 1) & ghm;
 			idx[0] = y0 * st->glw + x0;	idx[1] = y0 * st->glw + x1;
