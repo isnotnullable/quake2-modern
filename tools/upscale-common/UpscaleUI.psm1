@@ -141,7 +141,7 @@ function Show-UpscaleOptions {
 	$form.StartPosition = "CenterScreen"
 	$form.AutoScaleMode = "Dpi"
 	$form.Font = New-Object System.Drawing.Font("Segoe UI", 9)
-	$form.ClientSize = New-Object System.Drawing.Size(620, 520)
+	$form.ClientSize = New-Object System.Drawing.Size(640, 600)
 	$form.MinimumSize = New-Object System.Drawing.Size(520, 360)
 	$tip = New-Object System.Windows.Forms.ToolTip
 	$tip.AutoPopDelay = 30000
@@ -195,11 +195,26 @@ function Show-UpscaleOptions {
 			}
 			$c.Anchor = "Left"
 			if ($d.Help) { $tip.SetToolTip($lab, $d.Help); $tip.SetToolTip($c, $d.Help) }
+			[void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle("AutoSize")))
 			$grid.Controls.Add($lab, 0, $row)
 			$grid.Controls.Add($c, 1, $row)
 			$controls[$d.Name] = $c
 			$row++
+			if ($d.Help) {
+				# the explanation under the control, not only as a tooltip
+				$h = New-Object System.Windows.Forms.Label
+				$h.Text = $d.Help; $h.AutoSize = $true
+				$h.MaximumSize = New-Object System.Drawing.Size(400, 0)
+				$h.ForeColor = [System.Drawing.SystemColors]::GrayText
+				$h.Margin = New-Object System.Windows.Forms.Padding(3, 0, 3, 8)
+				[void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle("AutoSize")))
+				$grid.Controls.Add($h, 1, $row)
+				$row++
+			}
 		}
+		# a filler row takes the spare height, so the rows above stay packed
+		[void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle("Percent", 100)))
+		$grid.RowCount = $row + 1
 		$page.Controls.Add($grid)
 		$tabs.TabPages.Add($page)
 	}
