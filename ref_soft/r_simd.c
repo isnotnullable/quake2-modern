@@ -49,6 +49,8 @@ tc_pal_fn_t		tc_pal_row;
 tc_fillrow_fn_t	tc_fill_row;		// NULL: the C loop in R_TC_FillSurface
 tc_aliasrun_fn_t	tc_alias_run;	// NULL: the C loop in R_AliasSpans_S
 
+static int	r_simd_sse41;			// the CPU has SSE4.1 (for the four-pixel fill and model skins)
+
 #ifdef SIMD_X86
 
 /*
@@ -68,6 +70,7 @@ static void TC_BilerpRun_SSE2 (const byte *pbase, const unsigned *pbase32, int c
 {
 	const __m128i	zero = _mm_setzero_si128 ();
 	const __m128i	w256 = _mm_set1_epi16 (256);
+	const __m128i	r128 = _mm_set1_epi16 (128);	// round to nearest, as GPUs filter
 	const __m128i	half = _mm_set1_epi32 (0x8000);
 	const __m128i	ff = _mm_set1_epi32 (0xFF);
 	const __m128i	vmaxx = _mm_set1_epi32 (maxx), vmaxy = _mm_set1_epi32 (maxy);
@@ -125,12 +128,12 @@ static void TC_BilerpRun_SSE2 (const byte *pbase, const unsigned *pbase32, int c
 			__m128i	lo, hi, top, bot;
 
 			// a*(256-f) + b*f is at most 255*256: fits an unsigned 16-bit lane
-			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), 8);
-			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), 8);
-			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), 8);
-			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), 8);
-			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), 8);
-			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), r128), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), r128), 8);
+			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), r128), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), r128), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), r128), 8);
+			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), r128), 8);
 			lo = _mm_or_si128 (_mm_and_si128 (_mm_packus_epi16 (lo, hi), rgb), vtag);
 			if (m == 4)
 				_mm_storeu_si128 ((__m128i *)(pdest32 + i), lo);
@@ -160,6 +163,7 @@ static void TC_BilerpRun_AVX2 (const byte *pbase, const unsigned *pbase32, int c
 {
 	const __m256i	zero = _mm256_setzero_si256 ();
 	const __m256i	w256 = _mm256_set1_epi16 (256);
+	const __m256i	r128 = _mm256_set1_epi16 (128);	// round to nearest, as GPUs filter
 	const __m256i	half = _mm256_set1_epi32 (0x8000);
 	const __m256i	ff = _mm256_set1_epi32 (0xFF);
 	const __m256i	vmaxx = _mm256_set1_epi32 (maxx), vmaxy = _mm256_set1_epi32 (maxy);
@@ -209,12 +213,12 @@ static void TC_BilerpRun_AVX2 (const byte *pbase, const unsigned *pbase32, int c
 			__m256i	ifyl = _mm256_sub_epi16 (w256, fyl), ifyh = _mm256_sub_epi16 (w256, fyh);
 			__m256i	lo, hi, top, bot;
 
-			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c00, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c01, zero), fxl)), 8);
-			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c10, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c11, zero), fxl)), 8);
-			lo = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyl), _mm256_mullo_epi16 (bot, fyl)), 8);
-			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c00, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c01, zero), fxh)), 8);
-			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c10, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c11, zero), fxh)), 8);
-			hi = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyh), _mm256_mullo_epi16 (bot, fyh)), 8);
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c00, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c01, zero), fxl)), r128), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c10, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c11, zero), fxl)), r128), 8);
+			lo = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyl), _mm256_mullo_epi16 (bot, fyl)), r128), 8);
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c00, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c01, zero), fxh)), r128), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c10, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c11, zero), fxh)), r128), 8);
+			hi = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyh), _mm256_mullo_epi16 (bot, fyh)), r128), 8);
 			lo = _mm256_or_si256 (_mm256_and_si256 (_mm256_packus_epi16 (lo, hi), rgb), vtag);
 			if (m == 8)
 				_mm256_storeu_si256 ((__m256i *)(pdest32 + i), lo);
@@ -312,9 +316,12 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 	const __m256i	lane = _mm256_setr_epi32 (0, 1, 2, 3, 4, 5, 6, 7);
 	const __m256i	ff = _mm256_set1_epi32 (0xFF);
 	const __m256i	v255 = _mm256_set1_epi32 (255);
+	const __m256i	v128 = _mm256_set1_epi32 (128);
 	const __m256i	one = _mm256_set1_epi32 (1);
 	const __m256i	fmask = _mm256_set1_epi32 ((1 << bshift) - 1);
 	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	const __m128i	vbshift1 = _mm_cvtsi32_si128 (bshift + 1);	// light at texel centres: (2 fx + 1) / 2 bs, rounded
+	const __m256i	vhalf = _mm256_set1_epi32 (1 << bshift);
 	int				x = 0;
 
 	for ( ; x + 8 <= w ; x += 8)
@@ -322,6 +329,7 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 		__m256i		vx = _mm256_add_epi32 (_mm256_set1_epi32 (x), lane);
 		__m256i		lx = _mm256_srl_epi32 (vx, vbshift);
 		__m256i		fx = _mm256_and_si256 (vx, fmask);
+		__m256i		fx2 = _mm256_add_epi32 (_mm256_add_epi32 (fx, fx), one);
 		__m256i		lx1 = _mm256_add_epi32 (lx, one);
 		__m256i		tex, p, r, g, b, l0, l1, fb;
 		byte		t8[8];
@@ -350,21 +358,21 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 		g = _mm256_and_si256 (_mm256_srli_epi32 (p, 8), ff);
 		b = _mm256_and_si256 (_mm256_srli_epi32 (p, 16), ff);
 
-		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		// light: row[lx] + (((row[lx+1] - row[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1)), per channel
 		l0 = _mm256_i32gather_epi32 (rowr, lx, 4);	l1 = _mm256_i32gather_epi32 (rowr, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
-		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (r, l0), 8), v255);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (r, l0), v128), 8), v255);
 		fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_wallfb, tex, 1), ff), one);
 		r = _mm256_blendv_epi8 (l0, r, fb);
 
 		l0 = _mm256_i32gather_epi32 (rowg, lx, 4);	l1 = _mm256_i32gather_epi32 (rowg, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
-		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (g, l0), 8), v255);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (g, l0), v128), 8), v255);
 		g = _mm256_blendv_epi8 (l0, g, fb);
 
 		l0 = _mm256_i32gather_epi32 (rowb, lx, 4);	l1 = _mm256_i32gather_epi32 (rowb, lx1, 4);
-		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx), vbshift));
-		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (b, l0), 8), v255);
+		l0 = _mm256_add_epi32 (l0, _mm256_sra_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (_mm256_sub_epi32 (l1, l0), fx2), vhalf), vbshift1));
+		l0 = _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (b, l0), v128), 8), v255);
 		b = _mm256_blendv_epi8 (l0, b, fb);
 
 		_mm256_storeu_si256 ((__m256i *)(dest + x), _mm256_or_si256 (_mm256_or_si256 (
@@ -379,12 +387,12 @@ static void TC_FillRow_AVX2 (unsigned *dest, const byte *srow, int smax, int sx,
 
 		if (!tc_wallfb[tex])
 		{
-			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
-			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
-			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
-			r = (r * lr) >> 8;	if (r > 255) r = 255;
-			g = (g * lg) >> 8;	if (g > 255) g = 255;
-			b = (b * lb) >> 8;	if (b > 255) b = 255;
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+			g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+			b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 		}
 		dest[x] = (r << 16) | (g << 8) | b;
 		if (++sx >= smax)
@@ -420,6 +428,8 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 	const __m256i	one = _mm256_set1_epi32 (1);
 	const __m256i	vtag = _mm256_set1_epi32 ((int)(tc_tag << 24));
 	const __m256i	t0 = _mm256_set1_epi32 (a->tint[0]), t1 = _mm256_set1_epi32 (a->tint[1]), t2 = _mm256_set1_epi32 (a->tint[2]);
+	const __m256i	lcap = _mm256_set1_epi32 (tc_lightcap);
+	const __m256i	r128 = _mm256_set1_epi16 (128), v128 = _mm256_set1_epi32 (128);	// round to nearest, as GPUs do
 	const int		base = (int)(ptex - a->skin8);
 	int				i;
 
@@ -489,12 +499,12 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 			__m256i	lo, hi, top, bot, c, r, g, b, vt8, vc8;
 			int		ofs = (int)(d - a->viewbuffer);
 
-			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c00, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c01, zero), fxl)), 8);
-			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c10, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c11, zero), fxl)), 8);
-			lo = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyl), _mm256_mullo_epi16 (bot, fyl)), 8);
-			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c00, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c01, zero), fxh)), 8);
-			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c10, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c11, zero), fxh)), 8);
-			hi = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyh), _mm256_mullo_epi16 (bot, fyh)), 8);
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c00, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c01, zero), fxl)), r128), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c10, zero), ifxl), _mm256_mullo_epi16 (_mm256_unpacklo_epi8 (c11, zero), fxl)), r128), 8);
+			lo = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyl), _mm256_mullo_epi16 (bot, fyl)), r128), 8);
+			top = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c00, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c01, zero), fxh)), r128), 8);
+			bot = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c10, zero), ifxh), _mm256_mullo_epi16 (_mm256_unpackhi_epi8 (c11, zero), fxh)), r128), 8);
+			hi = _mm256_srli_epi16 (_mm256_add_epi16 (_mm256_add_epi16 (_mm256_mullo_epi16 (top, ifyh), _mm256_mullo_epi16 (bot, fyh)), r128), 8);
 			c = _mm256_packus_epi16 (lo, hi);		// 0x00RRGGBB per pixel (alpha byte dropped below)
 			r = _mm256_and_si256 (_mm256_srli_epi32 (c, 16), ff);
 			g = _mm256_and_si256 (_mm256_srli_epi32 (c, 8), ff);
@@ -502,11 +512,11 @@ static void TC_AliasRun_AVX2 (const tc_aliasrun_t *a, int count, byte *pdest, sh
 
 			vt8 = _mm256_loadu_si256 ((const __m256i *)tex8);
 			vc8 = _mm256_loadu_si256 ((const __m256i *)col8);
-			fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_fullbright, vt8, 1), ff), one);
+			fb = _mm256_cmpeq_epi32 (_mm256_and_si256 (_mm256_i32gather_epi32 ((const int *)tc_wallfb, vt8, 1), ff), one);
 			fac = _mm256_i32gather_epi32 (tc_fac, _mm256_and_si256 (_mm256_srai_epi32 (vl, 4), _mm256_set1_epi32 (1023)), 4);
-			r = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (r, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t0), 8)), 8), v255), r, fb);
-			g = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (g, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t1), 8)), 8), v255), g, fb);
-			b = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_mullo_epi32 (b, _mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t2), 8)), 8), v255), b, fb);
+			r = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (r, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t0), 8), lcap)), v128), 8), v255), r, fb);
+			g = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (g, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t1), 8), lcap)), v128), 8), v255), g, fb);
+			b = _mm256_blendv_epi8 (_mm256_min_epu32 (_mm256_srli_epi32 (_mm256_add_epi32 (_mm256_mullo_epi32 (b, _mm256_min_epi32 (_mm256_srai_epi32 (_mm256_mullo_epi32 (fac, t2), 8), lcap)), v128), 8), v255), b, fb);
 			c = _mm256_or_si256 (_mm256_or_si256 (_mm256_slli_epi32 (r, 16), _mm256_slli_epi32 (g, 8)), _mm256_or_si256 (b, vtag));
 			_mm256_maskstore_epi32 ((int *)(tc_buffer + ofs), pass, c);
 			{
@@ -536,15 +546,18 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 {
 	const __m128i	ff = _mm_set1_epi32 (0xFF);
 	const __m128i	v255 = _mm_set1_epi32 (255);
+	const __m128i	v128 = _mm_set1_epi32 (128);
 	const __m128i	fmask = _mm_set1_epi32 ((1 << bshift) - 1);
 	const __m128i	lane = _mm_setr_epi32 (0, 1, 2, 3);
 	const __m128i	vbshift = _mm_cvtsi32_si128 (bshift);
+	const __m128i	vbshift1 = _mm_cvtsi32_si128 (bshift + 1);
+	const __m128i	vhalf = _mm_set1_epi32 (1 << bshift);
 	int				x = 0;
 
 	for ( ; x + 4 <= w ; x += 4)
 	{
 		int			t0, t1, t2, t3, l0, l1, l2, l3;
-		__m128i		fx, p, r, g, b, a0, a1, fb;
+		__m128i		fx, fx2, p, r, g, b, a0, a1, fb;
 
 		t0 = srow[sx];	if (++sx >= smax) sx = 0;
 		t1 = srow[sx];	if (++sx >= smax) sx = 0;
@@ -552,27 +565,28 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 		t3 = srow[sx];	if (++sx >= smax) sx = 0;
 		l0 = x >> bshift;	l1 = (x+1) >> bshift;	l2 = (x+2) >> bshift;	l3 = (x+3) >> bshift;
 		fx = _mm_and_si128 (_mm_add_epi32 (_mm_set1_epi32 (x), lane), fmask);
+		fx2 = _mm_add_epi32 (_mm_add_epi32 (fx, fx), _mm_set1_epi32 (1));
 		p = _mm_setr_epi32 ((int)tc_wallpal[t0], (int)tc_wallpal[t1], (int)tc_wallpal[t2], (int)tc_wallpal[t3]);
 		fb = _mm_cmpgt_epi32 (_mm_setr_epi32 (tc_wallfb[t0], tc_wallfb[t1], tc_wallfb[t2], tc_wallfb[t3]), _mm_setzero_si128 ());
 		r = _mm_and_si128 (p, ff);
 		g = _mm_and_si128 (_mm_srli_epi32 (p, 8), ff);
 		b = _mm_and_si128 (_mm_srli_epi32 (p, 16), ff);
 
-		// light: row[lx] + (((row[lx+1] - row[lx]) * fx) >> bshift), per channel
+		// light: row[lx] + (((row[lx+1] - row[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1)), per channel
 		a0 = _mm_setr_epi32 (rowr[l0], rowr[l1], rowr[l2], rowr[l3]);
 		a1 = _mm_setr_epi32 (rowr[l0+1], rowr[l1+1], rowr[l2+1], rowr[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
-		r = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (r, a0), 8), v255), r, fb);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
+		r = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (r, a0), v128), 8), v255), r, fb);
 
 		a0 = _mm_setr_epi32 (rowg[l0], rowg[l1], rowg[l2], rowg[l3]);
 		a1 = _mm_setr_epi32 (rowg[l0+1], rowg[l1+1], rowg[l2+1], rowg[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
-		g = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (g, a0), 8), v255), g, fb);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
+		g = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (g, a0), v128), 8), v255), g, fb);
 
 		a0 = _mm_setr_epi32 (rowb[l0], rowb[l1], rowb[l2], rowb[l3]);
 		a1 = _mm_setr_epi32 (rowb[l0+1], rowb[l1+1], rowb[l2+1], rowb[l3+1]);
-		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx), vbshift));
-		b = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (b, a0), 8), v255), b, fb);
+		a0 = _mm_add_epi32 (a0, _mm_sra_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (_mm_sub_epi32 (a1, a0), fx2), vhalf), vbshift1));
+		b = _mm_blendv_epi8 (_mm_min_epi32 (_mm_srai_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (b, a0), v128), 8), v255), b, fb);
 
 		_mm_storeu_si128 ((__m128i *)(dest + x), _mm_or_si128 (_mm_or_si128 (
 			_mm_slli_epi32 (r, 16), _mm_slli_epi32 (g, 8)), b));
@@ -586,12 +600,12 @@ static void TC_FillRow_SSE41 (unsigned *dest, const byte *srow, int smax, int sx
 
 		if (!tc_wallfb[tex])
 		{
-			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * fx) >> bshift);
-			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * fx) >> bshift);
-			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * fx) >> bshift);
-			r = (r * lr) >> 8;	if (r > 255) r = 255;
-			g = (g * lg) >> 8;	if (g > 255) g = 255;
-			b = (b * lb) >> 8;	if (b > 255) b = 255;
+			int lr = rowr[lx] + (((rowr[lx+1] - rowr[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lg = rowg[lx] + (((rowg[lx+1] - rowg[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			int lb = rowb[lx] + (((rowb[lx+1] - rowb[lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+			r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+			g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+			b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 		}
 		dest[x] = (r << 16) | (g << 8) | b;
 		if (++sx >= smax)
@@ -614,6 +628,8 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 	const __m128i	one = _mm_set1_epi32 (1);
 	const __m128i	vtag = _mm_set1_epi32 ((int)(tc_tag << 24));
 	const __m128i	t0 = _mm_set1_epi32 (a->tint[0]), t1 = _mm_set1_epi32 (a->tint[1]), t2 = _mm_set1_epi32 (a->tint[2]);
+	const __m128i	lcap = _mm_set1_epi32 (tc_lightcap);
+	const __m128i	r128 = _mm_set1_epi16 (128), v128 = _mm_set1_epi32 (128);	// round to nearest, as GPUs do
 	const int		base = (int)(ptex - a->skin8);
 	const unsigned	*skin32 = a->skin32;
 	int				i;
@@ -664,7 +680,7 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 				cc[k] = a->colormap[tex8 + (ln[k] & 0xFF00)];
 				d[k] = (byte)cc[k];
 				z[k] = (short)((zi + (i + k) * a->zistepx) >> 16);
-				fbv[k] = tc_fullbright[tex8];
+				fbv[k] = tc_wallfb[tex8];
 				c[0][k] = skin32[j0[k]];	c[1][k] = skin32[j1[k]];
 				c[2][k] = skin32[j2[k]];	c[3][k] = skin32[j3[k]];
 				fv[k] = tc_fac[fv[k]];
@@ -692,12 +708,12 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 			__m128i	lo, hi, top, bot, cv, r, g, b;
 			unsigned	out[4];
 
-			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), 8);
-			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), 8);
-			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), 8);
-			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), 8);
-			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), 8);
-			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c00, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c01, zero), fxl)), r128), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpacklo_epi8 (c10, zero), ifxl), _mm_mullo_epi16 (_mm_unpacklo_epi8 (c11, zero), fxl)), r128), 8);
+			lo = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyl), _mm_mullo_epi16 (bot, fyl)), r128), 8);
+			top = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c00, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c01, zero), fxh)), r128), 8);
+			bot = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (_mm_unpackhi_epi8 (c10, zero), ifxh), _mm_mullo_epi16 (_mm_unpackhi_epi8 (c11, zero), fxh)), r128), 8);
+			hi = _mm_srli_epi16 (_mm_add_epi16 (_mm_add_epi16 (_mm_mullo_epi16 (top, ifyh), _mm_mullo_epi16 (bot, fyh)), r128), 8);
 			cv = _mm_packus_epi16 (lo, hi);
 			r = _mm_and_si128 (_mm_srli_epi32 (cv, 16), ff);
 			g = _mm_and_si128 (_mm_srli_epi32 (cv, 8), ff);
@@ -705,9 +721,9 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 
 			fb = _mm_cmpgt_epi32 (_mm_loadu_si128 ((const __m128i *)fbv), zero);
 			fac = _mm_loadu_si128 ((const __m128i *)fv);
-			r = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (r, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t0), 8)), 8), v255), r, fb);
-			g = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (g, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t1), 8)), 8), v255), g, fb);
-			b = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_mullo_epi32 (b, _mm_srai_epi32 (_mm_mullo_epi32 (fac, t2), 8)), 8), v255), b, fb);
+			r = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (r, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t0), 8), lcap)), v128), 8), v255), r, fb);
+			g = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (g, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t1), 8), lcap)), v128), 8), v255), g, fb);
+			b = _mm_blendv_epi8 (_mm_min_epu32 (_mm_srli_epi32 (_mm_add_epi32 (_mm_mullo_epi32 (b, _mm_min_epi32 (_mm_srai_epi32 (_mm_mullo_epi32 (fac, t2), 8), lcap)), v128), 8), v255), b, fb);
 			cv = _mm_or_si128 (_mm_or_si128 (_mm_slli_epi32 (r, 16), _mm_slli_epi32 (g, 8)), _mm_or_si128 (b, vtag));
 			_mm_storeu_si128 ((__m128i *)out, cv);
 			for (k=0 ; k<m ; k++)
@@ -721,7 +737,6 @@ static void TC_AliasRun_SSE41 (const tc_aliasrun_t *a, int count, byte *pdest, s
 }
 
 /* AVX2 needs the CPU flag and the OS saving the YMM registers (XGETBV) */
-static int	r_simd_sse41;			// the CPU has SSE4.1 (for the four-pixel fill and model skins)
 
 static int R_SimdDetect (void)
 {
@@ -792,12 +807,12 @@ static void TC_BilerpRun_C (const byte *pbase, const unsigned *pbase32, int cw, 
 		y1 = y0 < maxy ? y0 + 1 : y0;
 		c00 = pbase32[y0*cw + x0];	c01 = pbase32[y0*cw + x1];
 		c10 = pbase32[y1*cw + x0];	c11 = pbase32[y1*cw + x1];
-		rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-		g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-		rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-		g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-		rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
-		g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+		rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+		g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+		rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+		g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+		rb  = ((rb0 * (256 - fy) + rb1 * fy + 0x800080) >> 8) & 0xFF00FF;
+		g   = ((g0  * (256 - fy) + g1  * fy + 0x008000) >> 8) & 0x00FF00;
 		*pdest32++ = rb | g | tag;
 		s += sstep;
 		t += tstep;

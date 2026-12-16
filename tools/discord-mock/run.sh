@@ -8,7 +8,7 @@ work=$(mktemp -d)
 trap 'kill $mock 2>/dev/null; rm -rf "$work"' EXIT
 mkdir "$work/mock" "$work/scratch"
 
-${CC:-cc} -std=gnu99 -Wall -Wno-unused-parameter -Wno-unknown-pragmas -g \
+${CC:-cc} -std=gnu99 -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wall -Wno-unused-parameter -Wno-unknown-pragmas -g \
   -o "$work/test_discord" \
   "$here/test_discord.c" "$root/client/cl_discord.c" "$root/client/discord_rpc.c" \
   "$root/sdl/discord_ipc.c" "$root/game/q_shared.c" -lm

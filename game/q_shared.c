@@ -1416,3 +1416,170 @@ void Info_SetValueForKey (char *s, char *key, char *value)
 //====================================================================
 
 
+
+/*
+============================================================================
+
+DETERMINISTIC MATHS
+
+sin, cos, tan, atan, atan2, acos and asin give the same bits on every
+platform: the C libraries don't (glibc, the Windows CRT and mingw-w64's x87
+routines differ in the last bit or two), and a last-bit difference in a view
+angle moves an edge or a texel and changes a frame's hash.  q_shared.h
+points those names here.  These are fdlibm's kernels (Sun Microsystems,
+freely usable), plain IEEE double adds and multiplies that every SSE2 or ARM
+compiler evaluates the same way as long as it doesn't fuse them
+(-ffp-contract=off, set in CMakeLists.txt).
+
+============================================================================
+*/
+
+static const double
+	det_pio2_1  = 1.57079632673412561417e+00,	// first 33 bits of pi/2
+	det_pio2_1t = 6.07710050650619224932e-11,	// pi/2 - det_pio2_1
+	det_invpio2 = 6.36619772367581382433e-01;	// 2/pi
+
+static double Det_KSin (double x, double y)
+{
+	const double	S1 = -1.66666666666666324348e-01, S2 = 8.33333333332248946124e-03,
+					S3 = -1.98412698298579493134e-04, S4 = 2.75573137070700676789e-06,
+					S5 = -2.50507602534068634195e-08, S6 = 1.58969099521155010221e-10;
+	double	z = x*x, v = z*x, r = S2 + z*(S3 + z*(S4 + z*(S5 + z*S6)));
+	return x - ((z*(0.5*y - v*r) - y) - v*S1);
+}
+
+static double Det_KCos (double x, double y)
+{
+	const double	C1 = 4.16666666666666019037e-02, C2 = -1.38888888888741095749e-03,
+					C3 = 2.48015872894767294178e-05, C4 = -2.75573143513906633035e-07,
+					C5 = 2.08757232129817482790e-09, C6 = -1.13596475577881948265e-11;
+	double	z = x*x, r = z*(C1 + z*(C2 + z*(C3 + z*(C4 + z*(C5 + z*C6)))));
+	double	hz = 0.5*z, w = 1.0 - hz;
+	return w + (((1.0 - w) - hz) + (z*r - x*y));
+}
+
+/* x = n * pi/2 + (*y0 + *y1), |*y0 + *y1| <= about pi/4; returns n & 3 */
+static int Det_Reduce (double x, double *y0, double *y1)
+{
+	double	fn, r, w;
+
+	// past 2^19 * pi/2 n * det_pio2_1 is no longer exact: no game angle
+	// in radians gets there
+	if (x > 823550.0 || x < -823550.0)
+		x = 0;
+	fn = x * det_invpio2;
+	fn = fn >= 0 ? (double)(long long)(fn + 0.5) : -(double)(long long)(0.5 - fn);
+	r = x - fn * det_pio2_1;
+	w = fn * det_pio2_1t;
+	*y0 = r - w;
+	*y1 = (r - *y0) - w;
+	return (int)((long long)fn & 3);
+}
+
+double Q_sin (double x)
+{
+	double	y0, y1;
+	switch (Det_Reduce (x, &y0, &y1))
+	{
+	case 0:		return Det_KSin (y0, y1);
+	case 1:		return Det_KCos (y0, y1);
+	case 2:		return -Det_KSin (y0, y1);
+	default:	return -Det_KCos (y0, y1);
+	}
+}
+
+double Q_cos (double x)
+{
+	double	y0, y1;
+	switch (Det_Reduce (x, &y0, &y1))
+	{
+	case 0:		return Det_KCos (y0, y1);
+	case 1:		return -Det_KSin (y0, y1);
+	case 2:		return -Det_KCos (y0, y1);
+	default:	return Det_KSin (y0, y1);
+	}
+}
+
+double Q_tan (double x)
+{
+	return Q_sin (x) / Q_cos (x);
+}
+
+double Q_atan (double x)
+{
+	static const double	atanhi[4] = { 4.63647609000806093515e-01, 7.85398163397448278999e-01,
+								9.82793723247329054082e-01, 1.57079632679489655800e+00 };
+	static const double	atanlo[4] = { 2.26987774529616870924e-17, 3.06161699786838301793e-17,
+								1.39033110312309984516e-17, 6.12323399573676603587e-17 };
+	static const double	aT[11] = {
+		3.33333333333329318027e-01, -1.99999999998764832476e-01, 1.42857142725034663711e-01,
+		-1.11111104054623557880e-01, 9.09088713343650656196e-02, -7.69187620504482999495e-02,
+		6.66107313738753120669e-02, -5.83357013379057348645e-02, 4.97687799461593236017e-02,
+		-3.65315727442169155270e-02, 1.62858201153657823623e-02 };
+	double	ax = x < 0 ? -x : x, z, w, s1, s2;
+	int		id;
+
+	if (x != x)
+		return x;
+	if (ax >= 7.3786976294838206464e19)		// 2^66
+		return x < 0 ? -atanhi[3] - atanlo[3] : atanhi[3] + atanlo[3];
+	if (ax < 0.4375)
+	{
+		if (ax < 1.0e-29)
+			return x;
+		id = -1;
+	}
+	else if (ax < 1.1875)
+	{
+		if (ax < 0.6875)	{ id = 0; ax = (2.0*ax - 1.0) / (2.0 + ax); }
+		else				{ id = 1; ax = (ax - 1.0) / (ax + 1.0); }
+	}
+	else if (ax < 2.4375)	{ id = 2; ax = (ax - 1.5) / (1.0 + 1.5*ax); }
+	else					{ id = 3; ax = -1.0 / ax; }
+
+	z = ax*ax;
+	w = z*z;
+	s1 = z*(aT[0] + w*(aT[2] + w*(aT[4] + w*(aT[6] + w*(aT[8] + w*aT[10])))));
+	s2 = w*(aT[1] + w*(aT[3] + w*(aT[5] + w*(aT[7] + w*aT[9]))));
+	if (id < 0)
+		return x - x*(s1 + s2);
+	z = atanhi[id] - ((ax*(s1 + s2) - atanlo[id]) - ax);
+	return x < 0 ? -z : z;
+}
+
+double Q_atan2 (double y, double x)
+{
+	const double	pi = 3.1415926535897931160e+00, pi_lo = 1.2246467991473531772e-16;
+	double			z;
+
+	if (x != x || y != y)
+		return x + y;
+	if (y == 0)
+		return (x > 0 || (x == 0 && 1/x > 0)) ? y : (y < 0 || 1/y < 0 ? -pi : pi);
+	if (x == 0)
+		return y > 0 ? pi/2 : -pi/2;
+	if (x == y && x > 0)
+		return pi/4;		// exact, as the C libraries give it
+	z = Q_atan ((y < 0 ? -y : y) / (x < 0 ? -x : x));
+	if (x < 0)
+		z = pi - (z - pi_lo);
+	return y < 0 ? -z : z;
+}
+
+double Q_asin (double x)
+{
+	if (x >= 1)
+		return x == 1 ? 1.57079632679489655800e+00 : (x - x) / (x - x);
+	if (x <= -1)
+		return x == -1 ? -1.57079632679489655800e+00 : (x - x) / (x - x);
+	return Q_atan2 (x, sqrt ((1.0 - x) * (1.0 + x)));
+}
+
+double Q_acos (double x)
+{
+	if (x >= 1)
+		return x == 1 ? 0 : (x - x) / (x - x);
+	if (x <= -1)
+		return x == -1 ? 3.1415926535897931160e+00 : (x - x) / (x - x);
+	return Q_atan2 (sqrt ((1.0 - x) * (1.0 + x)), x);
+}

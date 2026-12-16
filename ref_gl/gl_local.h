@@ -492,6 +492,8 @@ IMPLEMENTATION SPECIFIC FUNCTIONS
 
 void		GLimp_BeginFrame( float camera_separation );
 void		GLimp_EndFrame( void );
+void		GL_EndFrame( void );
+qboolean	GL_ReadFrame( byte *rgb, int w, int h );
 qboolean	GLimp_Init( void *hinstance, void *hWnd );
 void		GLimp_Shutdown( void );
 rserr_t	GLimp_SetMode( int *pwidth, int *pheight, int mode, qboolean fullscreen );

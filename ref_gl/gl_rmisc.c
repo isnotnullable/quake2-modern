@@ -266,3 +266,64 @@ void GL_UpdateSwapInterval( void )
 		}
 	}
 }
+/*
+==================
+Frame capture (cl_capture.c)
+
+With r_capture set, EndFrame keeps a copy of the finished frame: OpenGL
+reads the back buffer just before the swap, Vulkan reads its scene image
+once the frame is submitted.  GL_ReadFrame hands it over top row first.
+==================
+*/
+static cvar_t	*r_capture;
+static byte		*cap_buf;
+static int		cap_size, cap_w, cap_h;
+static qboolean	cap_valid;
+
+static void GL_CaptureRead (void)
+{
+	int		n = vid.width * vid.height * 3;
+
+	if (cap_size != n)
+	{
+		free (cap_buf);
+		cap_buf = malloc (n);
+		cap_size = cap_buf ? n : 0;
+	}
+	if (!cap_buf)
+		return;
+	cap_w = vid.width;
+	cap_h = vid.height;
+#ifndef REF_VK
+	qglPixelStorei (GL_PACK_ALIGNMENT, 1);
+#endif
+	qglReadPixels (0, 0, cap_w, cap_h, GL_RGB, GL_UNSIGNED_BYTE, cap_buf);
+	cap_valid = true;
+}
+
+void GL_EndFrame (void)
+{
+	if (!r_capture)
+		r_capture = ri.Cvar_Get ("r_capture", "0", 0);
+	cap_valid = false;
+#ifndef REF_VK
+	if (r_capture->value)
+		GL_CaptureRead ();
+#endif
+	GLimp_EndFrame ();
+#ifdef REF_VK
+	if (r_capture->value)
+		GL_CaptureRead ();
+#endif
+}
+
+qboolean GL_ReadFrame (byte *rgb, int w, int h)
+{
+	int		y;
+
+	if (!cap_valid || w != cap_w || h != cap_h)
+		return false;
+	for (y = 0 ; y < h ; y++)	// GL rows start at the bottom
+		memcpy (rgb + y * w * 3, cap_buf + (h - 1 - y) * w * 3, w * 3);
+	return true;
+}

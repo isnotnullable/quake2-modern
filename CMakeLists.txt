@@ -41,11 +41,61 @@ if(APPLE)
   add_definitions(-DGL_SILENCE_DEPRECATION)
 endif()
 
+# Real-world behaviour, not the standard's "undefined behaviour": the code
+# (id's and ours) may rely on what the hardware and compiler actually do, so
+# the optimizer must not assume UB never happens and delete code because of
+# it.  Every target here, bridge32 included when it is built in, gets:
+#   signed overflow wraps (two's complement), pointer arithmetic wraps,
+#   no type-based alias analysis (pointer casts and union punning just
+#   read the bytes), null checks are kept even after a dereference, and
+#   loops without side effects are not assumed to end.
+# MSVC does no type-based alias analysis and keeps null checks already;
+# its optimizer may assume signed overflow cannot happen, and the only
+# switch against that is undocumented (see below).  See "Real-world behaviour" in MODERN_CHANGES.md.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  # -fwrapv-pointer is GCC 8+ and Clang 20+; GCC's -fno-strict-overflow
+  # means both wraps (Clang before 20 takes it and ignores it, so GCC only).
+  # Each flag is checked, and one a compiler doesn't know is left out.
+  set(realworld -fwrapv -fwrapv-pointer -fno-strict-aliasing
+      -fno-delete-null-pointer-checks -fno-finite-loops)
+  if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    list(APPEND realworld -fno-strict-overflow)
+  endif()
+  include(CheckCCompilerFlag)
+  set(CMAKE_REQUIRED_FLAGS -Werror)
+  foreach(flag ${realworld})
+    string(MAKE_C_IDENTIFIER "Q2_HAS${flag}" var)
+    check_c_compiler_flag(${flag} ${var})
+    if(${var})
+      add_compile_options($<$<COMPILE_LANGUAGE:C>:${flag}>)
+    endif()
+  endforeach()
+  unset(CMAKE_REQUIRED_FLAGS)
+elseif(MSVC)
+  # MSVC's optimizer may assume signed overflow can't happen. Its only
+  # switch against that is undocumented and has changed name over the
+  # years, and current compilers reject both spellings (error C1007), so
+  # each is tried and used only if this compiler takes it.
+  include(CheckCCompilerFlag)
+  foreach(flag /d2UndefIntOverflow- /d2SSAOptimizerUndefinedIntOverflow-)
+    string(MAKE_C_IDENTIFIER "HAS${flag}" var)
+    check_c_compiler_flag(${flag} ${var})
+    if(${var})
+      add_compile_options($<$<COMPILE_LANGUAGE:C>:${flag}>)
+      break()
+    endif()
+  endforeach()
+endif()
+
 if(MSVC)
   add_compile_options(/W1)
   set(CMAKE_C_FLAGS_RELEASE "/O2 /Ob2 /DNDEBUG")
 else()
-  add_compile_options(-w -fno-strict-aliasing -fcommon -fno-delete-null-pointer-checks)
+  add_compile_options(-w -fcommon)
+  # no fused multiply-adds: a*b+c rounds twice on every CPU, so floating
+  # point gives the same bits on x86 and ARM (q_shared.c's maths, the
+  # renderers' frame hashes)
+  add_compile_options(-ffp-contract=off)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i.86|x86)$" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     # SSE2 scalar math instead of x87.  This matters a lot for the software
     # renderer's C paths: on x87 every (int)float cast compiles to a pair of
@@ -117,14 +167,14 @@ add_custom_target(buildinfo
 
 add_executable(quake2 WIN32
   client/cl_cin.c client/cl_ogv.c client/cl_ents.c client/cl_fx.c client/cl_input.c
-  client/cl_bench.c client/cl_inv.c client/cl_preset.c client/cl_subs.c client/cl_mods.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
-  client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
+  client/cl_bench.c client/cl_capture.c client/cl_inv.c client/cl_preset.c client/cl_subs.c client/cl_mods.c client/cl_main.c client/cl_newfx.c client/cl_parse.c
+  client/cl_portmap.c client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
   client/console.c client/keys.c client/menu.c client/qmenu.c
   client/snd_dma.c client/snd_mem.c client/snd_mix.c client/x86.c
   client/vid_menu.c client/cl_discord.c client/discord_rpc.c
   qcommon/cmd.c qcommon/cmodel.c qcommon/common.c qcommon/crc.c
   qcommon/cvar.c qcommon/files.c qcommon/md4.c qcommon/net_chan.c
-  qcommon/pmove.c
+  qcommon/net_portmap.c qcommon/pmove.c
   server/sv_ccmds.c server/sv_ents.c server/sv_game.c server/sv_init.c
   server/sv_main.c server/sv_send.c server/sv_user.c server/sv_world.c
   server/sv_bridge32.c server/sv_gamebench.c
@@ -135,12 +185,13 @@ add_executable(quake2 WIN32
   game/m_flash.c ${SHARED})
 if(WIN32)
   target_sources(quake2 PRIVATE win32/q2.rc win32/steam_win.c)
-  target_link_libraries(quake2 winmm ws2_32 wsock32 advapi32 winhttp)
+  target_link_libraries(quake2 winmm ws2_32 wsock32 iphlpapi advapi32 winhttp)
   if(NOT MSVC)
     target_link_libraries(quake2 -static-libgcc)
   endif()
 else()
-  target_link_libraries(quake2 m)
+  find_package(Threads REQUIRED)
+  target_link_libraries(quake2 m Threads::Threads)
 endif()
 target_link_libraries(quake2 xiph SDL3::SDL3-shared)
 add_dependencies(quake2 buildinfo)
@@ -236,6 +287,30 @@ if(WIN32 AND NOT MSVC)
   target_link_libraries(q2texprep -static-libgcc)
 elseif(UNIX)
   target_link_libraries(q2texprep m)
+endif()
+
+# tools/upscale-textures: runs the game-texture ONNX models with ONNX Runtime,
+# which it loads at run time (the x64 DirectML build on Windows, so 64-bit
+# builds only)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  add_executable(q2onnx tools/upscale-textures/q2onnx.c)
+  if(WIN32 AND NOT MSVC)
+    target_link_libraries(q2onnx -static-libgcc)
+  elseif(UNIX)
+    target_link_libraries(q2onnx m ${CMAKE_DL_LIBS})
+  endif()
+endif()
+
+# ------------------------------------------------ renderer test comparer
+# tools/rendertest: compares the renderers' captured frames as they play
+add_executable(rtcompare tools/rendertest/rtcompare.c)
+if(WIN32)
+  target_link_libraries(rtcompare ws2_32)
+  if(NOT MSVC)
+    target_link_libraries(rtcompare -static-libgcc)
+  endif()
+else()
+  target_link_libraries(rtcompare m)
 endif()
 
 # ----------------------------------------------------------- game library

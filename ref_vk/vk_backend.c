@@ -153,6 +153,7 @@ typedef struct
 	int					numtouched, maxtouched;
 	VkFence				flushfence;
 	VkCommandPool		oneshotpool;
+	VkCommandBuffer		oneshotcb;		// allocated once, reset with the pool
 
 	int					submit_count;	// submissions so far
 	int					completed;		// submissions known to be finished
@@ -401,12 +402,21 @@ static VkCommandBuffer VK_BeginOneShot( void )
 	VkCommandBufferBeginInfo	bi;
 	VkCommandBuffer				cb;
 
-	memset( &ai, 0, sizeof( ai ) );
-	ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	ai.commandPool = vk.oneshotpool;
-	ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-	ai.commandBufferCount = 1;
-	qvkAllocateCommandBuffers( vk.device, &ai, &cb );
+	// one command buffer, reused: resetting the pool returns it to the
+	// initial state but doesn't free it, so allocating one per call (every
+	// frame during frame capture) grew without limit until a 32-bit build
+	// ran out of address space after about 95,000 frames
+	if ( !vk.oneshotcb )
+	{
+		memset( &ai, 0, sizeof( ai ) );
+		ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		ai.commandPool = vk.oneshotpool;
+		ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		ai.commandBufferCount = 1;
+		if ( qvkAllocateCommandBuffers( vk.device, &ai, &vk.oneshotcb ) != VK_SUCCESS )
+			vk.oneshotcb = VK_NULL_HANDLE;
+	}
+	cb = vk.oneshotcb;
 
 	memset( &bi, 0, sizeof( bi ) );
 	bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -1975,6 +1985,9 @@ void VKB_ReleaseWindow( void )
 	vk.window = NULL;
 }
 
+static vkbuf_t	rb;			// VKB_ReadPixels' readback buffer, kept
+static byte		*rb_copy;
+
 void VKB_Shutdown( void )
 {
 	int i;
@@ -1983,6 +1996,10 @@ void VKB_Shutdown( void )
 	{
 		qvkDeviceWaitIdle( vk.device );
 		vk.completed = vk.submit_count;
+		if ( rb.buf )
+			VK_DestroyBuffer( &rb );
+		free( rb_copy );
+		rb_copy = NULL;
 		for ( i = 0; i < VK_MAX_TEXTURES; i++ )
 			VKB_DeleteTexture( i );
 		VK_CollectGarbage( true );
@@ -2380,7 +2397,50 @@ void VKB_ReadPixels( int x, int y, int width, int height, byte *rgb )
 
 	qvkDeviceWaitIdle( vk.device );
 	vk.completed = vk.submit_count;
-	VK_CreateBuffer( &buf, ( VkDeviceSize ) vk.width * vk.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT );
+	// one buffer kept for every read (frame capture reads every frame), in
+	// host-cached memory where the driver has it: reading write-combined
+	// memory a byte at a time took about 0.4 s a frame on a GTX 1080 Ti
+	if ( !rb.buf || rb.size != ( VkDeviceSize ) vk.width * vk.height * 4 )
+	{
+		VkBufferCreateInfo		bi;
+		VkMemoryRequirements	req;
+		VkMemoryAllocateInfo	ai;
+
+		if ( rb.buf )
+			VK_DestroyBuffer( &rb );
+		memset( &bi, 0, sizeof( bi ) );
+		bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+		bi.size = ( VkDeviceSize ) vk.width * vk.height * 4;
+		bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+		bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		if ( qvkCreateBuffer( vk.device, &bi, NULL, &rb.buf ) != VK_SUCCESS )
+			return;
+		qvkGetBufferMemoryRequirements( vk.device, rb.buf, &req );
+		memset( &ai, 0, sizeof( ai ) );
+		ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+		ai.allocationSize = req.size;
+		ai.memoryTypeIndex = VK_MemoryType( req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+			| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT );
+		if ( ai.memoryTypeIndex == UINT32_MAX )
+			ai.memoryTypeIndex = VK_MemoryType( req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+				| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT );
+		if ( ai.memoryTypeIndex == UINT32_MAX || qvkAllocateMemory( vk.device, &ai, NULL, &rb.mem ) != VK_SUCCESS )
+		{
+			qvkDestroyBuffer( vk.device, rb.buf, NULL );
+			memset( &rb, 0, sizeof( rb ) );
+			return;
+		}
+		qvkBindBufferMemory( vk.device, rb.buf, rb.mem, 0 );
+		if ( qvkMapMemory( vk.device, rb.mem, 0, VK_WHOLE_SIZE, 0, ( void ** ) &rb.map ) != VK_SUCCESS )
+		{
+			VK_DestroyBuffer( &rb );
+			return;
+		}
+		rb.size = bi.size;
+		free( rb_copy );
+		rb_copy = malloc( ( size_t ) bi.size );
+	}
+	buf = rb;
 
 	cb = VK_BeginOneShot();
 	memset( &region, 0, sizeof( region ) );
@@ -2391,6 +2451,13 @@ void VKB_ReadPixels( int x, int y, int width, int height, byte *rgb )
 	region.imageExtent.depth = 1;
 	qvkCmdCopyImageToBuffer( cb, vk.color.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf.buf, 1, &region );
 	VK_EndOneShot( cb );
+
+	// one linear copy out of the mapped memory, then the conversion
+	if ( rb_copy )
+	{
+		memcpy( rb_copy, buf.map, ( size_t ) buf.size );
+		buf.map = rb_copy;
+	}
 
 	// GL rows start at the bottom
 	for ( row = 0; row < height; row++ )
@@ -2403,5 +2470,4 @@ void VKB_ReadPixels( int x, int y, int width, int height, byte *rgb )
 			*rgb++ = src[2];
 		}
 	}
-	VK_DestroyBuffer( &buf );
 }

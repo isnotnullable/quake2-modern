@@ -1,0 +1,27 @@
+# The renderer test suite's 20 demos (baseq2/demos/<name>.dm2), played in
+# this order.  demo1 and demo2 come with the game.  The multiplayer demos are
+# public match recordings (not stored here: get them from their source and
+# rename them as below; the md5 says it's the same file).  The sp_ demos
+# are made from your own game files with record-sp.sh / record-sp.ps1.
+#
+# name                    md5                               what
+demo1                     -                                 id's demo (pak0), single player, base2
+demo2                     -                                 id's demo (pak0), single player, waste2
+stress32_q2dm1            cffce8cdd3dcefeb0c6d0a1c7f7ebad4  32 players, The Edge (the benchmark's stress demo)
+q2dm1_fuse_orzo           70e593cff26b5d87bca74d1478ec307f  1v1 fuse vs Orzo, The Edge
+q2dm1_4v4_va_vga          e9d694870c4d499fa5442c39108f3347  4v4 vA vs VGA, The Edge
+q2dm2_naymlis_randy       a4f5f3d6f07d9462a153d8800a3c0e06  1v1 naymlis vs randy, Tokay's Towers
+q2dm2_epoch_redeye        5cad8d8b4e21c027225b774569a7a95a  1v1 epoch vs RedEye, Tokay's Towers
+q2dm3_luci_epoch_1        4b275f41c23d315e2eed2b43aa345d86  1v1 dm-Luci vs epoch (map 1), The Frag Pipe
+q2dm3_luci_epoch_2        0ce3f1f1fdef1250fd4e56140c6ac762  1v1 dm-Luci vs epoch (map 2), The Frag Pipe
+q2dm3_thresh_immortal     ad0c0c60519866f2f585cb261b893650  1v1 Thresh vs Immortal, The Frag Pipe
+q2dm7_evilpope_raija      f66198b4870165e7740a7dd7d7a1d1af  1v1 evilpope vs raija, The Slimy Place
+q2dm7_b100d_skyline       1c491816c7118bf0b6c0e5fa95611c7a  1v1 B100D vs skyline, The Slimy Place
+q2dm7_4v4_niedobitki      184d1aad8a46df58d0d1c37e070ade99  4v4 Niedobitki vs dM, The Slimy Place
+q2dm8_vga_vl_nybar        13e8198f77e77644a166a2d7e2c67f4d  1v1 VGA vs VL, WareHouse
+q2dm8_4v4_va_vga          4700b50204b2940b10bd26a4604ae8bc  4v4 vA vs VGA, WareHouse
+sp_base1                  -                                 scripted single player: every weapon, monsters, water (base1)
+sp_mine1                  -                                 scripted single player (mine1)
+sp_power1                 -                                 scripted single player: under water (power1)
+sp_city1                  -                                 scripted single player: outdoor city (city1)
+sp_space                  -                                 scripted single player: space sky (space)

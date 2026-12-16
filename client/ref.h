@@ -125,7 +125,7 @@ typedef struct
 
 
 
-#define	API_VERSION		4		// 4: added DrawCinematic
+#define	API_VERSION		5		// 4: added DrawCinematic, 5: ReadFrame
 
 //
 // these are the functions exported by the refresh module
@@ -199,6 +199,13 @@ typedef struct
 	// the w*h rectangle.  serial changes whenever the picture does, so the
 	// refresh only has to upload a new frame once.
 	void	(*DrawCinematicRGBA) (int x, int y, int w, int h, int cols, int rows, const byte *rgba, int serial);
+
+	// The frame EndFrame just finished, as w*h pixels of R,G,B bytes,
+	// top row first (frame capture, cl_capture.c).  w and h are the
+	// render size in pixels.  The client sets r_capture 1 first, so a
+	// renderer that has to keep the picture at EndFrame knows to.
+	// Returns false if it can't.
+	qboolean	(*ReadFrame) (byte *rgb, int w, int h);
 
 } refexport_t;
 

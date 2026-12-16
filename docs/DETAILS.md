@@ -23,17 +23,19 @@ section below links to its full write-up there.
 12. [The Modern game and Modern extras](#the-modern-game-and-modern-extras)
 13. [Mods](#mods)
 14. [Starting a multiplayer game](#starting-a-multiplayer-game)
-15. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
-16. [Discord](#discord)
-17. [Tools](#tools)
-18. [Testing and CI](#testing-and-ci)
-19. [Known limitations](#known-limitations)
+15. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+16. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
+17. [Discord](#discord)
+18. [Tools](#tools)
+19. [Testing and CI](#testing-and-ci)
+20. [Known limitations](#known-limitations)
 
 ## Building
 
 CMake builds everything: the engine, the three renderers, the game library,
-the Modern game library, id's Capture the Flag game library and `q2texprep`
-(the texture tool). It needs SDL3. The full list of build
+the Modern game library, id's Capture the Flag game library, `q2texprep`
+(the texture tool) and, in 64-bit builds, `q2onnx` (runs the texture tool's
+game-texture models). It needs SDL3. The full list of build
 commands for every platform, cross-builds included, is in
 [MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building). In short:
 
@@ -46,6 +48,11 @@ commands for every platform, cross-builds included, is in
   `cmake -S . -B build && cmake --build build`.
 * **Windows from Linux** with MinGW-w64, 32-bit, or the experimental 64-bit
   build with bridge32: use the toolchain files in `cmake/`.
+
+Every build pins what the compiler and CPU really do where the C standard
+says "undefined" (wrapping overflow, no strict aliasing, null checks kept),
+so the optimizer can't delete code on that account; the flags and why are in
+[MODERN_CHANGES.md: Real-world behaviour](../MODERN_CHANGES.md#real-world-behaviour-not-undefined-behaviour).
 
 The output lands in `build/release/`, laid out like an install. You don't
 have to build it yourself: CI builds every push to `main`, and the zips are
@@ -118,8 +125,9 @@ with its [performance numbers](../MODERN_CHANGES.md#software-renderer-performanc
 * **Crash fixes** in id's software renderer, and a resolution limit raised
   from 1600x1200 to 5120x2880.
 * **True-colour look** (`sw_texfilter 1`, Video > texture look):
-  coloured lighting with OpenGL's brightness (`sw_lightcurve 1`; 0 is the
-  brighter 8-bit curve), bilinear textures, soft round particles, blended
+  coloured lighting on walls and models with OpenGL's brightness, and models
+  drawn as OpenGL draws them (`sw_lightcurve 1`; 0 is the brighter 8-bit curve
+  and the classic model skins), bilinear textures, soft round particles, blended
   translucency, 24-bit skies and true-colour screenshots, like OpenGL. The
   menus, HUD and console stay pixel-sharp. 0 is the classic 8-bit look,
   2 the older ordered-dither smoothing.
@@ -173,7 +181,7 @@ a share of the view. base2, the same frame in each renderer:
 
 Full write-up, with before and after examples:
 [AI-upscaled textures](../MODERN_CHANGES.md#ai-upscaled-textures).
-How to make them: [tools/upscale-textures](../tools/upscale-textures).
+How to make them: [tools/upscale-textures](../tools/upscale-textures) (`-Gui` opens a window with the options: AI model, including ones trained on game textures and one per kind of art, 2x or 4x, sharpening, grain, lettering, console background size, and a preview page to compare them before the full run).
 
 Two options in the Video menu, both off by default:
 
@@ -182,11 +190,13 @@ Two options in the Video menu, both off by default:
   the true-colour look on, walls near the camera at 2x and model skins at 4x.
 * **menu and HUD art** (`r_upscaled_pics 1`): menus, HUD and console art in
   every renderer (software: true colour). Lettering is drawn from the
-  original, smoothly scaled, so it is never misspelt or smeared. On wide
+  original, smoothly scaled, so it is never misspelt or smeared; the console
+  and menu font is the original's glyphs with sharp, smooth outlines. Signs
+  and other lettering on walls and skins keep the original's letters too. On wide
   screens the console background is a 16:9 version instead of a stretched one.
 
 The files are made on your own PC from your own pak files with Real-ESRGAN
-and `q2texprep`, and read from `baseq2/upscaled/`. Anything without an
+(or the game-texture models, through `q2onnx`) and `q2texprep`, and read from `baseq2/upscaled/`. Anything without an
 upscaled version keeps the original. Where the AI invents detail or loses the
 original's grain, the tool keeps or restores the original.
 
@@ -285,6 +295,23 @@ or cooperative to play the campaign together), then the kind of map
 and the map by name. Every map in your game folders is listed, id's
 deathmatch maps included, which id's own list left out.
 
+## Hosting a multiplayer game
+
+Full write-up: [Hosting a multiplayer game](../MODERN_CHANGES.md#hosting-a-multiplayer-game).
+
+When you start a game for more than one player, the game asks your router to
+open the server's UDP port (27910) to your PC, by UPnP or NAT-PMP, so nobody
+has to set up port forwarding. A few seconds after you are in the game, a
+notice at the top of the screen says where others can join
+("Others can join you at *address*:27910"), or what to do if the router
+couldn't help: UPnP is off, the router refused, another PC has the port, or a
+second router or your provider's shared address (CGNAT) is in the way. The
+port is closed again when the server stops.
+
+The start-server menu's **open router port** option (`net_upnp`, on by
+default) turns it off. `portmap` in the console shows the result again and
+`portmap retry` asks the router again.
+
 ## 32-bit mods in a 64-bit engine
 
 Full write-up: [32-bit mods in a 64-bit engine](../MODERN_CHANGES.md#32-bit-mods-in-a-64-bit-engine-bridge32).
@@ -330,16 +357,18 @@ is linked, so the engine stays GPL.
 |---|---|
 | [tools/benchmark](../tools/benchmark) | One command times every renderer on the benchmark demos and writes a results file (no personal data). `-Upload` opens a pull request with it, and `charts.py` draws the charts in [MODERN_CHANGES.md](../MODERN_CHANGES.md#other-machines). |
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
+| [tools/rendertest](../tools/rendertest) | The renderer test suite: plays 20 demos frame-exactly in every renderer at 100 frames of game time a second and scores every frame's RGB difference between them (`capture`, `rtcompare`, `report.py`). |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos, with a settings window and side-by-side previews. |
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 | [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
+| [tools/portmap-test](../tools/portmap-test) | Tests the router port opening against a pretend router (Linux), and against a real one from Windows. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
 automated runs from taking focus; the `setviewpos`, `viewpos`, `hurt`,
-`wait N` and `waitready` commands drive the scripted scenes. Every new and
+`wait N` and `waitready` commands drive the scripted scenes; `capture` (with the `capture_*` cvars) drives the renderer test suite. Every new and
 changed cvar and command is listed in
 [MODERN_CHANGES.md: New and changed cvars](../MODERN_CHANGES.md#new-and-changed-cvars).
 
@@ -357,10 +386,20 @@ changed cvar and command is listed in
 * The renderers are compared with the scripted scenes and with timedemo
   screenshots at fixed frames (`bench_shots`), which show the same picture on
   every run and machine.
+* The renderer test suite ([tools/rendertest](../tools/rendertest)) plays 20
+  demos frame-exactly in software, OpenGL and Vulkan and compares every frame.
+  On the owner's GTX 1080 Ti ([first full run](../tools/rendertest/results/2026-12-16-gtx1080ti/report.md))
+  OpenGL and Vulkan match within 0.006 to 0.027 (mean RGB difference out of
+  255). Software differed by 1.5 to 4.3 there, down from about 7 before it
+  started lighting walls and models the way OpenGL does (`sw_lightcurve`);
+  later changes took demo1 to about 0.7 in the cloud. The goal is
+  pixel-identical renderers.
 
 ## Known limitations
 
 The main ones: Windows release builds are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
-audio or controller support yet, and macOS hasn't been run on a real Mac. The current list is kept in
+audio or controller support yet, hosting for players outside your network
+needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and
+macOS hasn't been run on a real Mac. The current list is kept in
 [MODERN_CHANGES.md: Known limitations](../MODERN_CHANGES.md#known-limitations).

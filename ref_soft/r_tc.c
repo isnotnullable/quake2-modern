@@ -47,8 +47,28 @@ byte		tc_fullbright[256+4];	// +4: the AVX2 fill reads it four bytes at a time
 unsigned	tc_wallpal[256];
 byte		tc_wallfb[256+4];
 static int		tc_glcurve;			// the tables are for sw_lightcurve 1
+int			tc_lightcap = 1 << 24;	// see r_local.h
+int			r_alias_gllight;
+
+// OpenGL's intensity 2 (gl_image.c intensitytable): every colour channel
+// doubled and clamped, alpha kept, for skins drawn as OpenGL draws them
+static void TC_Intensity2 (unsigned *p, int n)
+{
+	int i;
+	for (i=0 ; i<n ; i++)
+	{
+		unsigned	c = p[i];
+		int			r = ((c >> 16) & 0xFF) * 2, g = ((c >> 8) & 0xFF) * 2, b = (c & 0xFF) * 2;
+		if (r > 255) r = 255;
+		if (g > 255) g = 255;
+		if (b > 255) b = 255;
+		p[i] = (c & 0xFF000000u) | (r << 16) | (g << 8) | b;
+	}
+}
 static float	tc_glmodulate;		// and this gl_modulate
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
+unsigned	*r_aliasskingl;
+int			r_aliasskinglw, r_aliasskinglh;
 unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
 int			r_aliasskinupshift;
 unsigned	tc_pal[256];
@@ -125,6 +145,15 @@ void R_TC_InitTables (void)
 		b = bright[row] * (1 - f) + bright[row < 63 ? row+1 : 63] * f;
 		tc_fac[k] = (int)(b * 256 + 0.5);
 	}
+
+	// models (sw_lightcurve 1): a vertex's light is OpenGL's shadedot,
+	// 0 to 2, stored as llight = shadedot * 512 << 4; the factor is it * 256,
+	// times the model's shadelight (the tint), capped at 1 as OpenGL
+	// clamps vertex colours
+	tc_lightcap = (sw_lightcurve->value != 0) ? 256 : 1 << 24;
+	if (sw_lightcurve->value != 0)
+		for (k=0 ; k<1024 ; k++)
+			tc_fac[k] = (k + 1) >> 1;
 
 	// walls: OpenGL uploads them through intensitytable (intensity 2,
 	// clamped) and lights every texel, fullbright colours included
@@ -460,9 +489,18 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 	byte		*pic;
 	int			pw, ph, w2, h2, x, y, sh = 1;
 
+	// a skin built for the other light curve: load it again
+	if (image->type == it_skin && image->uptried && image->upgl != tc_glcurve)
+	{
+		free (image->up32);
+		image->up32 = NULL;
+		image->uptried = 0;
+	}
+
 	if (image->up32 || image->uptried)
 		return image->up32;
 	image->uptried = 1;
+	image->upgl = tc_glcurve;
 	if (!image->pixels[0] || image->width < 1 || image->height < 1)
 		return NULL;
 
@@ -504,6 +542,8 @@ unsigned *R_TC_UpscaledPixels (image_t *image)
 		}
 	}
 	Upscaled_Free (pic);
+	if (image->up32 && image->type == it_skin && tc_glcurve)
+		TC_Intensity2 (image->up32, w2 * h2);
 	return image->up32;
 }
 
@@ -573,7 +613,7 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 		{
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
-				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * (2*fy + 1) + (1 << bshift)) >> (bshift + 1));
 		}
 
 		for (x=0 ; x<w2 ; x++)
@@ -591,12 +631,12 @@ static void R_TC_FillSurfaceUp (surfcache_t *cache, image_t *mt, int w, int h,
 			}
 			if (!tc_wallfb[srow[sx >> sh]])
 			{
-				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
-				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
-				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
-				r = (r * lr) >> 8;	if (r > 255) r = 255;
-				g = (g * lg) >> 8;	if (g > 255) g = 255;
-				b = (b * lb) >> 8;	if (b > 255) b = 255;
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 			}
 			dest[y*w2 + x] = (r << 16) | (g << 8) | b;
 			if (++sx >= smax2)
@@ -646,7 +686,7 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 		{
 			const int *g0 = bl + c*chanstride + ly*lw, *g1 = bl + c*chanstride + (ly+1)*lw;
 			for (x=0 ; x<ncols ; x++)
-				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * fy) >> bshift);
+				rowl[c][x] = g0[x] + (((g1[x] - g0[x]) * (2*fy + 1) + (1 << bshift)) >> (bshift + 1));
 		}
 
 		if (tc_fill_row && smax >= 8 && ncols == (w >> bshift) + 1)
@@ -665,12 +705,12 @@ void R_TC_FillSurface (surfcache_t *cache, msurface_t *surf, image_t *mt, int mi
 
 			if (!tc_wallfb[tex])
 			{
-				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * fx) >> bshift);
-				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * fx) >> bshift);
-				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * fx) >> bshift);
-				r = (r * lr) >> 8;	if (r > 255) r = 255;
-				g = (g * lg) >> 8;	if (g > 255) g = 255;
-				b = (b * lb) >> 8;	if (b > 255) b = 255;
+				int lr = rowl[0][lx] + (((rowl[0][lx+1] - rowl[0][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lg = rowl[1][lx] + (((rowl[1][lx+1] - rowl[1][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				int lb = rowl[2][lx] + (((rowl[2][lx+1] - rowl[2][lx]) * (2*fx + 1) + (1 << bshift)) >> (bshift + 1));
+				r = (r * lr + 128) >> 8;	if (r > 255) r = 255;
+				g = (g * lg + 128) >> 8;	if (g > 255) g = 255;
+				b = (b * lb + 128) >> 8;	if (b > 255) b = 255;
 			}
 			dest[y*w + x] = (r << 16) | (g << 8) | b;
 			if (++sx >= smax)
@@ -824,12 +864,12 @@ TC_INLINE void D_DrawSpans16_TC_Sh (espan_t *pspan, const spanparams_t *p, int v
 				c00 = pbase32[y0*cw32 + x0];	c01 = pbase32[y0*cw32 + x1];
 				c10 = pbase32[y1*cw32 + x0];	c11 = pbase32[y1*cw32 + x1];
 
-				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-				rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-				g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-				rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
-				g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+				rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+				g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+				rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+				g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+				rb  = ((rb0 * (256 - fy) + rb1 * fy + 0x800080) >> 8) & 0xFF00FF;
+				g   = ((g0  * (256 - fy) + g1  * fy + 0x008000) >> 8) & 0x00FF00;
 
 				*pdest32++ = rb | g | tag;
 
@@ -1266,8 +1306,15 @@ unsigned *R_TC_SkinPixels (image_t *image)
 
 	if (!tc_tables_ok)
 		R_TC_InitTables ();
+	// a skin built for the other light curve (intensity 2 or not): rebuild
+	if (image->pixels32 && image->type == it_skin && image->pix32gl != tc_glcurve)
+	{
+		free (image->pixels32);
+		image->pixels32 = NULL;
+	}
 	if (image->pixels32 || !image->pixels[0])
 		return image->pixels32;
+	image->pix32gl = tc_glcurve;
 
 	if (image->type == it_sky && (image->pixels32 = TC_LoadSkyTGA (image)) != NULL)
 		return image->pixels32;
@@ -1282,7 +1329,84 @@ unsigned *R_TC_SkinPixels (image_t *image)
 		// alpha byte: 0 for the transparent index 255 (sprites, keyed pics)
 		image->pixels32[i] = tc_pal[idx] | (idx == 255 ? 0 : 0xFF000000u);
 	}
+	if (image->type == it_skin && tc_glcurve)
+		TC_Intensity2 (image->pixels32, n);
 	return image->pixels32;
+}
+
+/*
+R_TC_GLSkin: a skin as gl_image.c GL_Upload32 makes it, for sw_lightcurve 1:
+its size rounded to a power of two and then down (gl_round_down 1), so a
+264x180 skin is 256x128; GL_ResampleTexture's four-tap point resample; then
+intensity 2.  Models then sample it as OpenGL does, at (s + 0.5) / width of
+the skin it was made from.
+*/
+unsigned *R_TC_GLSkin (image_t *image)
+{
+	const unsigned	*in;
+	unsigned		*out, *tmp, p1[4096], p2[4096], frac, fracstep;
+	int				w, h, gw, gh, i, j, k;
+
+	if (image->glskin)
+		return image->glskin;
+	in = R_TC_SkinPixels (image);
+	if (!in)
+		return NULL;
+	w = image->width;
+	h = image->height;
+	for (gw = 1 ; gw < w ; gw <<= 1)
+		;
+	if (gw > w)
+		gw >>= 1;
+	for (gh = 1 ; gh < h ; gh <<= 1)
+		;
+	if (gh > h)
+		gh >>= 1;
+	if (gw > 4096 || gh > 4096)
+		return NULL;
+	out = malloc (gw * gh * 4);
+	tmp = malloc (w * h * 4);
+	if (!out || !tmp)
+	{
+		free (out);
+		free (tmp);
+		return NULL;
+	}
+	// from the unlit colours: OpenGL scales the light after resampling
+	for (i=0 ; i<w*h ; i++)
+	{
+		byte idx = image->pixels[0][i];
+		tmp[i] = tc_pal[idx] | (idx == 255 ? 0 : 0xFF000000u);
+	}
+	fracstep = w * 0x10000 / gw;
+	frac = fracstep >> 2;
+	for (i=0 ; i<gw ; i++, frac += fracstep)
+		p1[i] = frac >> 16;
+	frac = 3 * (fracstep >> 2);
+	for (i=0 ; i<gw ; i++, frac += fracstep)
+		p2[i] = frac >> 16;
+	for (i=0 ; i<gh ; i++)
+	{
+		const unsigned	*r1 = tmp + w * (int)((i + 0.25) * h / gh);
+		const unsigned	*r2 = tmp + w * (int)((i + 0.75) * h / gh);
+		for (j=0 ; j<gw ; j++)
+		{
+			unsigned c = 0;
+			for (k=0 ; k<32 ; k+=8)
+			{
+				unsigned v = ((r1[p1[j]] >> k) & 0xFF) + ((r1[p2[j]] >> k) & 0xFF)
+					+ ((r2[p1[j]] >> k) & 0xFF) + ((r2[p2[j]] >> k) & 0xFF);
+				c |= (v >> 2) << k;
+			}
+			out[i*gw + j] = c;
+		}
+	}
+	free (tmp);
+	TC_Intensity2 (out, gw * gh);
+	image->glskin = out;
+	image->glw = gw;
+	image->glh = gh;
+	return out;
 }
 
 void R_TC_Shutdown (void)

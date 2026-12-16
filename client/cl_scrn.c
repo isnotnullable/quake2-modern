@@ -645,21 +645,6 @@ void SCR_Loading_f (void)
 SCR_TimeRefresh_f
 ================
 */
-int entitycmpfnc( const entity_t *a, const entity_t *b )
-{
-	/*
-	** all other models are sorted by model then skin
-	*/
-	if ( a->model == b->model )
-	{
-		return ( a->skin < b->skin ) ? -1 : ( a->skin > b->skin );
-	}
-	else
-	{
-		return ( a->model < b->model ) ? -1 : ( a->model > b->model );
-	}
-}
-
 void SCR_TimeRefresh_f (void)
 {
 	int		i;
@@ -1663,6 +1648,7 @@ void SCR_UpdateScreen (void)
 
 			SCR_DrawNet ();
 			SCR_CheckDrawCenterString ();
+			SCR_DrawPortMapNotice ();
 
 			if (scr_timegraph->value)
 				SCR_DebugGraph (cls.frametime*300, 0);
@@ -1691,4 +1677,5 @@ void SCR_UpdateScreen (void)
 		re.EndFrame();
 		CL_Bench_Stage (1, Sys_Microseconds () - t0);
 	}
+	CL_CaptureFrame ();
 }

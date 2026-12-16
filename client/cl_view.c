@@ -475,8 +475,6 @@ V_RenderView
 */
 void V_RenderView( float stereo_separation )
 {
-	extern int entitycmpfnc( const entity_t *, const entity_t * );
-
 	if (cls.state != ca_active)
 		return;
 
@@ -564,11 +562,16 @@ void V_RenderView( float stereo_separation )
 
 		cl.refdef.rdflags = cl.frame.playerstate.rdflags;
 
-		// sort entities for better cache locality
-        qsort( cl.refdef.entities, cl.refdef.num_entities, sizeof( cl.refdef.entities[0] ), (int (*)(const void *, const void *))entitycmpfnc );
+		// id sorted the entities here by model and skin for cache locality,
+		// by their pointers: that order (and qsort's order for equal keys)
+		// differs from one machine and one run to the next, and it is the
+		// order the renderers draw in, so two models at the same depth or
+		// two translucent ones came out differently.  They stay in the order
+		// they were added, which comes from the server's frame.
 	}
 
 	re.RenderFrame (&cl.refdef);
+	CL_CaptureViewDrawn ();
 	if (cl_stats->value)
 		Com_Printf ("ent:%i  lt:%i  part:%i\n", r_numentities, r_numdlights, r_numparticles);
 	if ( log_stats->value && ( log_stats_file != 0 ) )

@@ -43,6 +43,12 @@ int		gl_tex_solid_format = 3;
 int		gl_tex_alpha_format = 4;
 
 int		gl_filter_min = GL_LINEAR_MIPMAP_NEAREST;
+
+// false until GL_InitImages has set up the palette, gamma and texture
+// state.  The video menu asks for its banner's size from R_Init, before
+// that; an image loaded then was uploaded wrong (the AI-upscaled banner
+// came out solid white) and stayed cached, so nothing is loaded early.
+static qboolean	gl_images_ready;
 int		gl_filter_max = GL_LINEAR;
 
 void GL_SetTexturePalette( unsigned palette[256] )
@@ -1537,6 +1543,8 @@ image_t	*GL_FindImage (char *name, imagetype_t type)
 
 	if (!name)
 		return NULL;	//	ri.Sys_Error (ERR_DROP, "GL_FindImage: NULL name");
+	if (!gl_images_ready)
+		return NULL;
 	len = strlen(name);
 	if (len<5)
 		return NULL;	//	ri.Sys_Error (ERR_DROP, "GL_FindImage: bad name: %s", name);
@@ -1741,6 +1749,7 @@ void	GL_InitImages (void)
 			j = 255;
 		intensitytable[i] = j;
 	}
+	gl_images_ready = true;
 }
 
 /*
@@ -1753,6 +1762,7 @@ void	GL_ShutdownImages (void)
 	int		i;
 	image_t	*image;
 
+	gl_images_ready = false;
 	for (i=0, image=gltextures ; i<numgltextures ; i++, image++)
 	{
 		if (!image->registration_sequence)

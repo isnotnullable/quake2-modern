@@ -35,13 +35,16 @@ there. Nothing about how the game plays is changed.
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
 * **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
   to Join, off by default; not yet checked against the real Discord app.
+* **Hosting without port forwarding.** When you host a multiplayer game, it
+  asks your router to open the port (UPnP / NAT-PMP) and tells you where
+  friends can join, or what to do if the router won't.
 * **Windows, macOS and Linux** on SDL3, built with CMake.
-* **Tools** to benchmark every renderer, script test scenes and make the
-  AI-upscaled art.
+* **Tools** to benchmark every renderer, script test scenes, compare the
+  renderers frame by frame and make the AI-upscaled art.
 
-On the way, in open pull requests: hosting without port forwarding, and automated renderer tests. After that
-come the mod installer's download links, a server browser and controller
-support. See
+On the way, in open pull requests: automated renderer tests. After that come
+the mod installer's download links, a server browser and controller support.
+See
 [Status](MODERN_CHANGES.md#status) and [Plan](MODERN_CHANGES.md#plan).
 
 ## Getting it and playing
