@@ -76,6 +76,17 @@ scripted single-player demos (base1, mine1, power1 under water, city1,
 space) that fire every weapon at the monsters. `record-sp.sh` makes those
 from your own game files with `sp-body1.cfg` and `sp-body2.cfg`.
 
+## Results
+
+| Run | Machine | Software vs OpenGL | OpenGL vs Vulkan |
+|---|---|---|---|
+| [2026-12-16](results/2026-12-16-gtx1080ti/report.md) | 2990WX, GTX 1080 Ti, Windows; `main` at `ee1777b` | 1.51 to 4.30 mean (demo1 2.54; 7.02 before `sw_lightcurve`) | 0.006 to 0.027 mean |
+
+Numbers are the mean RGB difference out of 255 over every frame of a demo.
+The report has every demo and pair, the frame-by-frame charts and the known
+issues found (Vulkan's capture ending early on the longest demos, software
+hashes that differ between Windows and Linux builds).
+
 ## Cvars
 
 | cvar | default | meaning |
