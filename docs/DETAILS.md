@@ -5,7 +5,9 @@ what each feature does and which settings control it, and the tools that come
 with it. For the design notes behind each change, benchmark results, status,
 plan and the per-commit changelog, see
 [MODERN_CHANGES.md](../MODERN_CHANGES.md), the project's living document. Each
-section below links to its full write-up there.
+section below links to its full write-up there. Where the project stands and
+what's left: [Status](../MODERN_CHANGES.md#at-a-glance) and
+[Plan](../MODERN_CHANGES.md#whats-left-at-a-glance).
 
 ## Contents
 
@@ -398,7 +400,7 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: Windows release builds are still 32-bit (the 64-bit build runs
+The main ones: there are no releases yet (builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and

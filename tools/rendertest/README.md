@@ -85,7 +85,12 @@ from your own game files with `sp-body1.cfg` and `sp-body2.cfg`.
 Numbers are the mean RGB difference out of 255 over every frame of a demo.
 The report has every demo and pair, the frame-by-frame charts and the known
 issues found (Vulkan's capture ending early on the longest demos, software
-hashes that differ between Windows and Linux builds).
+hashes that differ between Windows and Linux builds). Both have been fixed since:
+Vulkan in [PR #85](https://github.com/isnotnullable/quake2-modern/pull/85)
+and the software hashes in
+[PR #86](https://github.com/isnotnullable/quake2-modern/pull/86); every fix
+the suite has led to is listed under
+[Renderer fixes](../../MODERN_CHANGES.md#renderer-fixes).
 
 ## Cvars
 
