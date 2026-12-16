@@ -43,6 +43,10 @@ typedef struct
 	const char	*party_id;		// NULL for no party
 	int			party_size, party_max;
 	const char	*join_secret;	// NULL for no Join button
+	// up to 2 link buttons (label, https URL); Discord ignores them when
+	// there's a join secret
+	int			num_buttons;
+	const char	*button_label[2], *button_url[2];
 } drpc_activity_t;
 
 // frames: 8-byte header (opcode, length; little-endian 32-bit) + JSON
@@ -69,6 +73,9 @@ int DRPC_ReplyJoinRequest (char *out, int outsize, const char *user_id,
 // to "connect": host is letters, digits, '.' and '-' only.  1 if valid.
 int DRPC_MakeSecret (char *out, int outsize, const char *hostport);
 int DRPC_ParseSecret (const char *secret, char *hostport, int outsize);
+
+// "host:port" as a join secret takes it (see DRPC_ParseSecret)
+int DRPC_ValidHostPort (const char *hostport);
 
 // a dotted IPv4 address (port allowed) on a LAN, loopback or link-local
 // network, which is never advertised.  Host names count as public.

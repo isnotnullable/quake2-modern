@@ -1758,12 +1758,12 @@ static void Interface_MenuInit( void )
 	}
 
 	{
-		static const char *discord_names[] = { "off", "what I play", "and Join", 0 };
+		static const char *discord_names[] = { "off", "what I play", "and Join", "Join link", 0 };
 		int d = ( int ) Cvar_Get( "cl_discord", "0", CVAR_ARCHIVE )->value;
 
 		M_InitSpin( &s_ui_discord_box, "Discord", 60, discord_names, DiscordFunc,
-			"shown on your profile; Join shares the server's address" );
-		s_ui_discord_box.curvalue = ( d >= 0 && d <= 2 ) ? d : 0;
+			"shown on your profile; Join and Join link share the server's address" );
+		s_ui_discord_box.curvalue = ( d >= 0 && d <= 3 ) ? d : 0;
 		Menu_AddItem( &s_ui_menu, &s_ui_discord_box );
 	}
 

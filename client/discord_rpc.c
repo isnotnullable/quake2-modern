@@ -453,6 +453,21 @@ int DRPC_SetActivity (char *out, int outsize, int pid,
 			W_Str (&w, a->join_secret, 128);
 			W_Raw (&w, "}");
 		}
+		if (!a->join_secret || !a->join_secret[0])
+		{
+			int	i, n = a->num_buttons > 2 ? 2 : a->num_buttons;
+
+			for (i = 0 ; i < n ; i++)
+			{
+				W_Raw (&w, i ? ",{\"label\":" : ",\"buttons\":[{\"label\":");
+				W_Str (&w, a->button_label[i], 32);
+				W_Raw (&w, ",\"url\":");
+				W_Str (&w, a->button_url[i], 512);
+				W_Raw (&w, "}");
+			}
+			if (n > 0)
+				W_Raw (&w, "]");
+		}
 		W_Raw (&w, ",\"instance\":false}");
 	}
 	W_Raw (&w, "},\"nonce\":\"");
@@ -520,6 +535,11 @@ static int ValidHostPort (const char *s)
 			return 0;
 	port = strtol (colon + 1, &end, 10);
 	return port >= 1 && port <= 65535;
+}
+
+int DRPC_ValidHostPort (const char *hostport)
+{
+	return ValidHostPort (hostport);
 }
 
 int DRPC_MakeSecret (char *out, int outsize, const char *hostport)

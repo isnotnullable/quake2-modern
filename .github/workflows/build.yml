@@ -2,7 +2,7 @@
 # and for macOS on pushes to main (and on demand). The zips under each run's
 # Artifacts are ready to drop next to a baseq2 folder that holds the game's
 # pak files (not included).  The Discord tests (tools/discord-mock) run on
-# every pull request and push too.
+# every pull request and push too (they cover the invite links as well).
 name: build
 
 on:

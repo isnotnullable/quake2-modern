@@ -171,7 +171,7 @@ add_executable(quake2 WIN32
   client/cl_portmap.c client/cl_pred.c client/cl_scrn.c client/cl_tent.c client/cl_view.c
   client/console.c client/keys.c client/menu.c client/qmenu.c
   client/snd_dma.c client/snd_mem.c client/snd_mix.c client/x86.c
-  client/vid_menu.c client/cl_discord.c client/discord_rpc.c
+  client/vid_menu.c client/cl_discord.c client/discord_rpc.c client/cl_links.c
   qcommon/cmd.c qcommon/cmodel.c qcommon/common.c qcommon/crc.c
   qcommon/cvar.c qcommon/files.c qcommon/md4.c qcommon/net_chan.c
   qcommon/net_portmap.c qcommon/pmove.c
@@ -180,7 +180,7 @@ add_executable(quake2 WIN32
   server/sv_bridge32.c server/sv_gamebench.c
   sdl/sys_sdl.c sdl/vid_sdl.c sdl/in_sdl.c sdl/snd_sdl.c sdl/cd_null.c sdl/http_sdl.c
   third_party/miniz/miniz.c
-  sdl/discord_ipc.c
+  sdl/discord_ipc.c sdl/gamedata.c sdl/links_sdl.c
   ${PLATFORM_SH} ${PLATFORM_NET}
   game/m_flash.c ${SHARED})
 if(WIN32)

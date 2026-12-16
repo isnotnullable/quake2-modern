@@ -1526,6 +1526,7 @@ void CL_InitLocal (void)
 	Cmd_AddCommand ("connect", CL_Connect_f);
 
 	CL_Discord_Init ();
+	CL_Links_Init ();
 	Cmd_AddCommand ("reconnect", CL_Reconnect_f);
 
 	Cmd_AddCommand ("rcon", CL_Rcon_f);
@@ -1743,6 +1744,7 @@ static void CL_FrameEnd (qboolean draw)
 	SCR_RunConsole ();
 
 	CL_Discord_Frame ();
+	CL_Links_Frame ();
 
 	cls.framecount++;
 

@@ -35,7 +35,7 @@ It reads in four parts:
 
 1. [Scope rule](#scope-rule)
 2. [Status](#status): [at a glance](#at-a-glance), [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
-3. [Plan](#plan): [what's left, at a glance](#whats-left-at-a-glance), [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
+3. [Plan](#plan): [what's left, at a glance](#whats-left-at-a-glance), [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [invite links](#invite-links-and-the-friend-download), [backlog](#backlog-not-soon)
 
 **What changed, by topic**
 
@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | No releases yet. CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
+| Builds | No release published yet: a release workflow (`release.yml`, run by hand) publishes the 32-bit Windows zip that invite links point to (PR #91). CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -109,7 +109,8 @@ Ground rules for everything below:
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Controller support, server browser, invite links, bots | Not started |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. The invite page and the first release go live when PR #91 merges |
+| Controller support, server browser, bots | Not started |
 
 ### Done
 
@@ -155,6 +156,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 - Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
+- Invite links and the friend download: `invite` copies a link to the game (`https://isnotnullable.github.io/quake2-modern/join/#<ip:port>`); the page offers "Open in Q2 Modern" (the `q2modern://` link the game registers, `cl_links`), the Windows download and `connect` as a fallback; a link clicked while the game runs joins in that copy; on first run the game finds the player's own Quake 2 (Steam libraries, GOG, common folders) or asks for the folder, and never ships game data (`gamedata`); `cl_discord 3` puts "Join game" and "Get Q2 Modern" buttons on the Discord profile; the site is published by `pages.yml` and the zip by `release.yml`; tested against a mock in CI ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91)); see [Invite links and the friend download](#invite-links-and-the-friend-download)
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 
 **Tools, tests and benchmarks**
@@ -173,6 +175,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
 | First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
+| Invite links: Discord bot | [Invite links](#invite-links-and-the-friend-download) | Approved by the owner on 2026-12-16: a public bot on Cloudflare Workers' free plan. Not started |
 | Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48); the application "q2-modern" is registered and its id is the default (PR #82). Next: the owner checks presence, Join and Ask to Join with a second account |
 
 ### Open pull requests
@@ -191,7 +194,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 2 | Water reflections in every renderer | Done |
 | 3 | Profiling round on the software renderer, OpenGL as the baseline | Under way: the main thread's own work (edge scan) is next |
 | 4 | SIMD pass on the software renderer | SSE2, SSE4.1 and AVX2 done for the hottest loops; NEON for ARM Macs not started |
-| 5 | Multiplayer | Done: mod installer (links still to fill in), hosting without port forwarding, Discord (real-app check still to do), railgun colours. Not started: invite links, server browser, bots |
+| 5 | Multiplayer | Done: mod installer (links still to fill in), hosting without port forwarding, Discord (real-app check still to do), invite links (Discord bot still to do), railgun colours. Not started: server browser, bots |
 | 6 | Controller support | Not started |
 | 7 | First-run setup, opening with the Pure Q2 / Modern question | The preset and the Modern game are done; first-run setup not started |
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
@@ -310,7 +313,10 @@ All rendering work comes first, then the other features.
      Jailbreak, Dday: Normandy, Zaero (single player), Chaos Deathmatch.
      Chaos Deathmatch replaced Digital Paint: Paintball 2, a standalone game
      whose Windows release is an installer `.exe` only (the owner's call).
-   - Join friends through invite links.
+   - Join friends through invite links: built
+     ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91)); a
+     Discord bot still to do. See
+     [Invite links and the friend download](#invite-links-and-the-friend-download).
    - Hosting without port forwarding: the game asks the router to open
      the server's port (UPnP IGD, NAT-PMP) and says where others can join
      (done, [PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)).
@@ -499,7 +505,7 @@ code, and forks can register their own.
 
 | cvar | default | meaning |
 |---|---|---|
-| `cl_discord` | 0 | 0 off, 1 Rich Presence only, 2 Rich Presence and Join / Ask to Join |
+| `cl_discord` | 0 | 0 off, 1 Rich Presence only, 2 Rich Presence and Join / Ask to Join, 3 Rich Presence with "Join game" and "Get Q2 Modern" buttons ([invite links](#invite-links-and-the-friend-download)) |
 | `cl_discord_appid` | `1582584593607819356` | the Discord application id: the project's "q2-modern" application, registered 2026-12-16. Not saved to `config.cfg` (so a new default always applies); forks set their own in `autoexec.cfg`. Empty turns everything off |
 | `cl_discord_address` | "" | public `ip:port` to advertise when hosting |
 
@@ -510,7 +516,7 @@ sent). With `developer 1` the connection's progress is printed.
 Off by default and always off in **Pure Q2**. The **Modern** preset turns on
 Rich Presence (`cl_discord 1`) but not Join, since Join shares the server's
 address with whoever clicks it. In the menus: Options > interface >
-Discord (off / what I play / and Join). Discord shows Rich Presence
+Discord (off / what I play / and Join / Join link). Discord shows Rich Presence
 publicly on the profile, which the menu row's help line says.
 
 **Steps, each its own pull request**
@@ -534,8 +540,59 @@ publicly on the profile, which the menu row's help line says.
 2. ~~**Join and Ask to Join** (`cl_discord 2`): join secret, party, the
    on-screen request with accept and decline, URL-scheme registration~~
    (built, [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)).
-3. **Tie-ins** with the rest of item 5: the same `q2m1:` address format as
-   the planned invite links, and Join from the server browser's entries.
+3. **Tie-ins** with the rest of item 5: invite links use the same
+   `q2m1:` address check (built, [PR #91](https://github.com/isnotnullable/quake2-modern/pull/91);
+   `cl_discord 3`), and Join from the server browser's entries (to do).
+
+### Invite links and the friend download
+
+Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
+doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
+and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
+and tested against a mock; the Discord bot is the next step.
+
+- **Only the engine is shared.** The download is this repository's GPL
+  build. id's game data is never in it, on the site or in a link; each
+  player needs their own copy of Quake 2.
+- **The link.** `invite` copies
+  `https://isnotnullable.github.io/quake2-modern/join/#<ip:port>` to the
+  clipboard. The address is the server the player is on; when hosting, it's
+  `cl_discord_address` or the address the router opened ([Hosting](#hosting-a-multiplayer-game)).
+  Single player, demos and private addresses are refused with a reason. The
+  address is after `#`, so it never reaches GitHub's servers.
+- **The invite page** (`site/join/`, published to GitHub Pages by
+  `pages.yml`) checks the address (`host:port` only), then offers "Open in
+  Q2 Modern" (`q2modern://connect/<ip:port>`), the Windows download
+  (`releases/latest/download/quake2-modern-windows-x86.zip`, published by
+  `release.yml`, run by hand) and `connect <ip:port>` as a fallback.
+- **The `q2modern://` link.** With `cl_links 1` (the default) the game
+  registers the link for the current user at start: `HKCU\Software\Classes`
+  on Windows, an `x-scheme-handler` `.desktop` file on Linux; `cl_links 0`
+  removes it. Not on macOS (no app bundle). A link opened while the game is
+  running is handed to that copy (a named mutex on Windows, a file lock
+  elsewhere, then `pending-connect.txt`), which connects; otherwise the game
+  starts and connects. A link is accepted only if it's a plain `host:port`.
+- **Finding the game data.** At start, unless `basedir` or `cddir` is given,
+  the game looks for `baseq2/pak0.pak` (a real pak, over 1 MB): first next to
+  itself, then the folder it remembered (`gamedata.txt`), then Steam (its
+  libraries from `libraryfolders.vdf`), GOG (from the registry), and common
+  folders. If none is found it asks: pick the folder, open the page on where
+  to get Quake 2, or quit. The folder found is used through `cddir`, so saves
+  and settings stay next to Q2 Modern. `gamedata` shows the folder in use;
+  `gamedata find` forgets it and searches again at the next start. A
+  dedicated server never asks.
+- **Discord.** `cl_discord 3` ("Join link" in the menu) puts two buttons on
+  the profile: "Join game" (the invite page for this game) and "Get Q2
+  Modern". Discord doesn't allow buttons together with the Join of
+  `cl_discord 2`, hence the separate mode.
+- **Next: the Discord bot.** The owner chose (2026-12-16) a public bot on
+  Cloudflare Workers' free plan, so it runs without the owner's PC and other
+  servers can add it. It answers a slash command (for example
+  `/q2 invite <ip:port>`) with the invite page and the download, using
+  Discord's HTTP interactions (the app's public key checks each request; no
+  bot token is stored in this repository). Nothing proprietary is linked into
+  the engine.
+
 
 ### Backlog (not soon)
 
@@ -1928,14 +1985,15 @@ All are saved to `config.cfg` unless noted.
 | `capture_seed` | 1 | `capture`: seed of the client effects' random numbers |
 | `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
-| `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
+| `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join, 3 "Join game" and "Get Q2 Modern" buttons instead (see [Discord integration](#discord-integration)) |
+| `cl_links` | 1 | registers the `q2modern://` link that invite pages open (see [Invite links](#invite-links-and-the-friend-download)); 0 removes it |
 | `cl_discord_appid` | `1582584593607819356` | Discord application id (the project's "q2-modern" application; not saved); empty turns the Discord code off |
 | `cl_discord_address` | "" | Discord: public `ip[:port]` to offer for Join when hosting |
 | `net_upnp` | 1 | when hosting for more than one player, ask the router to open the server's port (UPnP / NAT-PMP); 0 = never (see [Hosting a multiplayer game](#hosting-a-multiplayer-game)) |
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state), `invite` (copy a join link for the current game), `gamedata [find]` (the Quake 2 folder in use; `find` searches again at the next start).
 Command line: a command starts at an argument that begins with `+` and runs
 to the next argument that begins with `+`, or with `-` and a letter. id's
 parser also cut it at any `+` or `-` inside an argument, so a path such as
@@ -1943,7 +2001,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 
 ## Known limitations
 
-* No releases yet: builds come from the Artifacts of CI runs on `main`.
+* No release published yet: builds come from the Artifacts of CI runs on `main`. The release workflow (`release.yml`, PR #91) is ready and is run by hand.
 * Windows release builds are still 32-bit. The 64-bit Windows build runs on
   real hardware (the owner's 2990WX ran the software renderer's thread sweep
   with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
@@ -1966,6 +2024,10 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   approves, or through its proprietary SDK); invites are sent from
   Discord's own app. On macOS, Join works only while the game is running.
   Not yet checked against the real Discord app.
+* Invite links: the `q2modern://` link isn't registered on macOS (no app
+  bundle), so there the page's `connect` line is the way in. The release
+  zip is Windows 32-bit only. The address shared is the server's public
+  `ip:port`, as with Discord's Join.
 
 ## Project activity
 
@@ -2140,6 +2202,7 @@ nothing more landed until the owner was back.
 | PR #87 | docs: Renderer fixes, one list of every fix to how a renderer draws |
 | PR #88 | docs: reorganised to tell the project's story (status and plan at a glance, Done grouped by area); project activity with the owner and alone |
 | PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
+| PR #91 | invite links, the friend download, and game data found on first run |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2162,7 +2225,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #91
+  Invite links and the friend download: `invite`, the `q2modern://` link
+  (`cl_links`), the invite page (`site/`, `pages.yml`), the Windows release
+  (`release.yml`), game data found on first run (`gamedata`), and
+  `cl_discord 3` ("Join game" and "Get Q2 Modern" buttons); tests against
+  the mock.
+  - `pending` isnotnullable (Opus 5.5): Invite links, the friend download and finding the game data
+
+- **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
   (`1582584593607819356`), is `cl_discord_appid`'s default, so
   `cl_discord 1` or 2 is all a player sets; the id is no longer saved to

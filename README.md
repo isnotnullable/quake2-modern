@@ -50,6 +50,10 @@ that feedback matters is measured in
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
 * **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
   to Join, off by default; not yet checked against the real Discord app.
+* **Invite links.** `invite` copies a link to your game. A friend without
+  Q2 Modern gets the download from it; on first run Q2 Modern finds their own
+  Quake 2 (Steam, GOG or a folder they pick), and the link joins your game.
+  No game data is ever shared.
 * **Hosting without port forwarding.** When you host a multiplayer game, it
   asks your router to open the port (UPnP / NAT-PMP) and tells you where
   friends can join, or what to do if the router won't.
@@ -61,8 +65,9 @@ that feedback matters is measured in
 
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
-and macOS only builds. There are no releases yet. A few things are built but
-not yet checked in the real world: Discord against the real Discord app, and
+and macOS only builds. No release is published yet; the release workflow that
+invite links download from is ready. A few things are built but
+not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
 the router port opening against a router with UPnP on. The mod installer
 works, but its download links are still to fill in. Area by area:
 [Status at a glance](MODERN_CHANGES.md#at-a-glance).
@@ -73,8 +78,8 @@ works, but its download links are still to fill in. Area by area:
   frames that match OpenGL pixel for pixel (demo1 is at 0.70 mean RGB
   difference out of 255, from 7.02; see
   [Renderer fixes](MODERN_CHANGES.md#renderer-fixes)).
-* **Multiplayer:** the mods' download links, invite links, a server browser
-  and optional bots.
+* **Multiplayer:** the mods' download links, a Discord bot for invite
+  links, a server browser and optional bots.
 * **Controller support**, with no aim assist beyond the original game's.
 * **First-run setup**, starting with the Pure Q2 / Modern question.
 * **Quality of life:** quicksave slots, a colourblind-friendly HUD.
@@ -85,14 +90,15 @@ The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-gla
 
 ## Getting it and playing
 
-1. **Get a build.** There are no releases yet. Download the zip for your system
-   from the Artifacts of the latest
+1. **Get a build.** Download the Windows zip from the
+   [latest release](https://github.com/isnotnullable/quake2-modern/releases/latest)
+   once one is published, or the zip for your system from the Artifacts of the latest
    [build run on `main`](https://github.com/isnotnullable/quake2-modern/actions/workflows/build.yml?query=branch%3Amain),
    or [build it yourself](docs/DETAILS.md#building).
-2. **Add your game data.** This repository holds source code only. Copy the
-   build next to the `baseq2` folder of a copy of Quake 2 that you own (the
-   game library goes into `baseq2/`, and the build's `modern/` and `ctf/`
-   folders next to it).
+2. **Add your game data.** This repository holds source code only; you need
+   a copy of Quake 2 that you own. Unzip the build anywhere: on first run it
+   finds Quake 2 from Steam or GOG, or asks for the folder. You can also copy
+   the build next to the game's `baseq2` folder as before.
 3. **Play.** Start `quake2.exe` (`quake2` on macOS and Linux). Pick the
    renderer in the Video menu, and Pure Q2 or Modern and the optional extras
    in Options.
