@@ -33,8 +33,9 @@ section below links to its full write-up there.
 ## Building
 
 CMake builds everything: the engine, the three renderers, the game library,
-the Modern game library, id's Capture the Flag game library and `q2texprep`
-(the texture tool). It needs SDL3. The full list of build
+the Modern game library, id's Capture the Flag game library, `q2texprep`
+(the texture tool) and, in 64-bit builds, `q2onnx` (runs the texture tool's
+game-texture models). It needs SDL3. The full list of build
 commands for every platform, cross-builds included, is in
 [MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building). In short:
 
@@ -190,7 +191,7 @@ Two options in the Video menu, both off by default:
   screens the console background is a 16:9 version instead of a stretched one.
 
 The files are made on your own PC from your own pak files with Real-ESRGAN
-and `q2texprep`, and read from `baseq2/upscaled/`. Anything without an
+(or the game-texture models, through `q2onnx`) and `q2texprep`, and read from `baseq2/upscaled/`. Anything without an
 upscaled version keeps the original. Where the AI invents detail or loses the
 original's grain, the tool keeps or restores the original.
 

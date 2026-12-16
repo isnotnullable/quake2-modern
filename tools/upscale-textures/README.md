@@ -45,11 +45,14 @@ its [dither](https://openmodeldb.info/models/4x-Textures-GTAV-rgt-s-dither) vari
 handle dithering, as in Quake II's palette art) and [4xTextureDAT2_otf](https://openmodeldb.info/models/4x-TextureDAT2-otf),
 all trained on GTA V's textures (CC BY 4.0). On the preview samples they keep the originals'
 colour speckle and shapes more faithfully than Real-ESRGAN, which invents bolder detail
-(deeper floor grooves) and washes colour out. They are ONNX files, run by `onnx-upscale.py`
-with ONNX Runtime on the GPU through DirectML; they need Python 3.9+ (`winget install
-Python.Python.3.12`). The first use makes `bin\onnx-venv`, installs `onnxruntime-directml`,
-`numpy` and `pillow` into it, and downloads the model into `bin\onnx`. They are transformer
-models, slower than Real-ESRGAN; `-Tile 128` if the GPU runs out of memory.
+(deeper floor grooves) and washes colour out. They are ONNX files, run by `q2onnx`
+(`q2onnx.c`, plain C, built with the game's 64-bit builds: copy `q2onnx.exe` next to
+`quake2.exe`) with ONNX Runtime on the GPU through DirectML. ONNX Runtime isn't linked: the
+first use downloads Microsoft's DirectML build of it (25 MB, `onnxruntime.dll` and
+`DirectML.dll`, checked by SHA-256; it is published as a package on pypi.org, but no Python is
+used) into `bin\onnxruntime-<version>`, and the model into `bin\onnx`. Without `q2onnx.exe`
+(32-bit builds) the tool falls back to `onnx-upscale.py`, which needs Python 3.9+. They are
+transformer models, slower than Real-ESRGAN; `-Tile 128` if the GPU runs out of memory.
 
 **Preview**: `-Preview` (or Preview in the window) makes only a handful of samples (four
 walls, a crate, base1's sign, three skins, a menu item, the console font, the help screen and

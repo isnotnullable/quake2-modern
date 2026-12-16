@@ -239,6 +239,18 @@ elseif(UNIX)
   target_link_libraries(q2texprep m)
 endif()
 
+# tools/upscale-textures: runs the game-texture ONNX models with ONNX Runtime,
+# which it loads at run time (the x64 DirectML build on Windows, so 64-bit
+# builds only)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  add_executable(q2onnx tools/upscale-textures/q2onnx.c)
+  if(WIN32 AND NOT MSVC)
+    target_link_libraries(q2onnx -static-libgcc)
+  elseif(UNIX)
+    target_link_libraries(q2onnx m ${CMAKE_DL_LIBS})
+  endif()
+endif()
+
 # ------------------------------------------------ renderer test comparer
 # tools/rendertest: compares the renderers' captured frames as they play
 add_executable(rtcompare tools/rendertest/rtcompare.c)
