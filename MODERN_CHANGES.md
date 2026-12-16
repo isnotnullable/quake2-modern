@@ -116,7 +116,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #83](https://github.com/isnotnullable/quake2-modern/pull/83): 16:9 console background sides from patches of the original's grain, no mirror
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
 
 ## Plan
@@ -1938,7 +1937,8 @@ they were re-authored in UTC with the same content.)
   patches of its grain from random places, instead of a mirror image.
   - `b14cb32` isnotnullable (Opus 5.5): 16:9 console: quilt the sides from the original's grain instead of mirroring
   - `7080dce` isnotnullable (Opus 5.5): Docs: quilted console sides
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #83
+  - `0045a15` isnotnullable (Opus 5.5): Changelog: PR #83
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #83 ready to merge
 
 - **`876f94c`** · 2026-12-16 02:34 · isnotnullable (Opus 5.5) · merge of PR #81
   Builds pin real-world behaviour instead of "undefined behaviour":
