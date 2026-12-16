@@ -494,6 +494,103 @@ static void Sys_FindGameDir (void)
 
 /*
 ==================
+Sys_CopyText
+
+To the clipboard (the invite command); 1 on success.
+==================
+*/
+int Sys_CopyText (const char *text)
+{
+	return SDL_SetClipboardText (text) ? 1 : 0;
+}
+
+/*
+==================
+Sys_PrepareStart
+
+Before the engine starts:
+  - a q2modern:// link on the command line becomes "+connect <address>",
+    or, when the game is already running, is handed to it (and this copy
+    quits: returns false)
+  - when there's no game data here, the player's own install is found
+    (gamedata.c) and read through "+set cddir"
+==================
+*/
+int  Sys_IsLink (const char *arg);
+int  Sys_LinkAddress (const char *link, char *out, int size);
+int  Sys_FirstInstance (void);
+int  Sys_PassLink (const char *address);
+int  Sys_FindGameData (int may_ask, char *out, int size);
+
+static qboolean Sys_PrepareStart (int *pargc, char ***pargv)
+{
+	static char		*args[50];		// common.c's MAX_NUM_ARGVS
+	static char		address[300], data[1024], quoted[1030];
+	int				argc = *pargc, n = 0, i, found;
+	char			**argv = *pargv;
+	qboolean		dedicated = false, has_cddir = false, has_basedir = false;
+	const char		*link = NULL;
+
+	for (i = 1 ; i < argc ; i++)
+	{
+		if (Sys_IsLink (argv[i]))
+			link = argv[i];
+		else if (!strcmp (argv[i], "dedicated") && i + 1 < argc && atoi (argv[i+1]))
+			dedicated = true;
+		else if (!strcmp (argv[i], "cddir"))
+			has_cddir = true;
+		else if (!strcmp (argv[i], "basedir"))
+			has_basedir = true;
+	}
+
+	address[0] = 0;
+	if (link && !Sys_LinkAddress (link, address, sizeof(address)))
+		address[0] = 0;		// a bad link: just start
+
+	// one copy per install: a second one started by a link passes it on
+	if (!Sys_FirstInstance () && link)
+	{
+		if (address[0])
+			Sys_PassLink (address);
+		return false;
+	}
+
+	data[0] = 0;
+	if (!has_cddir && !has_basedir)
+	{
+		found = Sys_FindGameData (!dedicated, data, sizeof(data));
+		if (found < 0)
+			return false;		// the player chose Quit
+		if (strchr (data, '"'))
+			data[0] = 0;
+	}
+
+	if (!link && !data[0])
+		return true;			// nothing to change
+
+	args[n++] = argv[0];
+	if (data[0])
+	{
+		args[n++] = "+set";
+		args[n++] = "cddir";
+		Com_sprintf (quoted, sizeof(quoted), "\"%s\"", data);	// may hold spaces
+		args[n++] = quoted;
+	}
+	for (i = 1 ; i < argc && n < 50 - 2 ; i++)
+		if (argv[i] != link)
+			args[n++] = argv[i];
+	if (address[0])
+	{
+		args[n++] = "+connect";
+		args[n++] = address;
+	}
+	*pargc = n;
+	*pargv = args;
+	return true;
+}
+
+/*
+==================
 main
 ==================
 */
@@ -512,6 +609,10 @@ int main (int argc, char **argv)
 	}
 
 	Sys_FindGameDir ();
+
+	// game data, q2modern:// links (see gamedata.c and links_sdl.c)
+	if (!Sys_PrepareStart (&argc, &argv))
+		return 0;
 
 	Qcommon_Init (argc, argv);
 	oldtime = Sys_Milliseconds ();

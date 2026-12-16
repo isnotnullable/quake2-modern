@@ -1,0 +1,19 @@
+[
+  {
+    "name": "q2",
+    "description": "Quake II with Q2 Modern",
+    "integration_types": [0, 1],
+    "contexts": [0, 1, 2],
+    "options": [
+      {
+        "type": 1,
+        "name": "invite",
+        "description": "Post a link that joins your game (friends without Q2 Modern get it there)",
+        "options": [
+          { "type": 3, "name": "address", "description": "Your game's public ip:port (type invite or portmap in the game's console)", "required": true, "max_length": 261 }
+        ]
+      },
+      { "type": 1, "name": "get", "description": "Where to get Q2 Modern" }
+    ]
+  }
+]

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Join a Q2 Modern game</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="../style.css"></head>
+<body><main>
+<img class="logo" src="../icon.png" alt="">
+<h1>Join a Quake II game</h1>
+<div id="ok" hidden>
+<p>Your friend is playing at <code id="addr"></code>.</p>
+<p><a class="btn" id="open" href="#">Open in Q2 Modern</a></p>
+<h2>Don't have Q2 Modern yet?</h2>
+<ol>
+<li><a href="https://github.com/isnotnullable/quake2-modern/releases/latest/download/quake2-modern-windows-x86.zip">Download Q2 Modern for Windows</a> and unzip it anywhere.</li>
+<li>Run <code>quake2.exe</code> once. It finds your own copy of Quake II (<a href="../#game-data">you need one</a>) and sets up join links.</li>
+<li>Come back to this page and press <b>Open in Q2 Modern</b>.</li>
+</ol>
+<p class="muted">If the button does nothing, open the console in Q2 Modern (the ~ key) and type <code id="cmd"></code></p>
+</div>
+<p id="bad" class="err" hidden>This join link is incomplete or broken. Ask your friend to send it again (they type <code>invite</code> in the console).</p>
+</main>
+<script>
+(function () {
+  var a = decodeURIComponent(location.hash.slice(1)).trim();
+  // host:port, where host is a name or IPv4 address; nothing else is accepted
+  var m = /^([A-Za-z0-9.-]{1,253}):(\d{1,5})$/.exec(a);
+  var port = m ? +m[2] : 0;
+  if (!m || port < 1 || port > 65535 || /^[.-]|[.-]$|\.\./.test(m[1])) {
+    document.getElementById('bad').hidden = false;
+    return;
+  }
+  document.getElementById('addr').textContent = a;
+  document.getElementById('cmd').textContent = 'connect ' + a;
+  document.getElementById('open').href = 'q2modern://connect/' + a;
+  document.getElementById('ok').hidden = false;
+})();
+</script>
+</body></html>

@@ -19,6 +19,9 @@ See the GNU General Public License for more details.
 //   cl_discord 0          off (the default, and always in Pure Q2)
 //   cl_discord 1          Rich Presence
 //   cl_discord 2          Rich Presence, Join and Ask to Join
+//   cl_discord 3          Rich Presence and a "Join game" button with the
+//                         invite link (cl_links.c): works for friends who
+//                         don't have Q2 Modern yet, but no Ask to Join
 //   cl_discord_appid      the Discord application id (the project's "q2-modern"
 //                         application by default; "" turns it all off)
 //   cl_discord_address    public ip:port to advertise when hosting
@@ -99,7 +102,7 @@ static int DS_Mode (void)
 
 	if (!cl_discord_appid->string[0])
 		return 0;
-	return m < 0 ? 0 : m > 2 ? 2 : m;
+	return m < 0 ? 0 : m > 3 ? 3 : m;
 }
 
 static qboolean DS_Send (int op, const char *json)
@@ -169,35 +172,14 @@ static int DS_PlayerCount (int maxclients)
 }
 
 // the public address to put in the join secret, or false for none
-static qboolean DS_JoinAddress (char *out, int size)
-{
-	char	*a;
-
-	if (Com_ServerState ())
-	{
-		// hosting: only the address the player gave
-		if (!cl_discord_address->string[0])
-			return false;
-		a = cl_discord_address->string;
-		if (!strchr (a, ':'))
-			a = va("%s:%i", a, PORT_SERVER);
-	}
-	else
-		a = NET_AdrToString (cls.netchan.remote_address);
-	if (DRPC_IsPrivateAddress (a))
-		return false;
-	DS_Copy (out, a, size);
-	return true;
-}
-
 static void DS_Build (int mode, char *details, char *state, int size,
-					  char *party, char *secret, int *count, int *max)
+					  char *party, char *secret, char *joinurl, int *count, int *max)
 {
 	static const char *skills[] = {"Easy", "Medium", "Hard", "Nightmare"};
-	char	map[64], title[80], addr[128], *mode_name;
+	char	map[64], title[80], addr[128], *mode_name, *why;
 	int		maxclients, sv, skill;
 
-	details[0] = state[0] = party[0] = secret[0] = 0;
+	details[0] = state[0] = party[0] = secret[0] = joinurl[0] = 0;
 	*count = *max = 0;
 
 	sv = Com_ServerState ();
@@ -253,10 +235,18 @@ static void DS_Build (int mode, char *details, char *state, int size,
 	*count = DS_PlayerCount (maxclients);
 	*max = maxclients;
 
-	// everyone on the same server is in the same party
-	if (mode >= 2 && DS_JoinAddress (addr, sizeof(addr))
-		&& DRPC_MakeSecret (secret, 128, addr))
+	// everyone on the same server is in the same party.  Mode 2 offers
+	// Discord's own Join (needs Q2 Modern installed), mode 3 a button with
+	// the invite link, which also works for friends who don't have it yet;
+	// Discord takes one or the other, not both
+	if (mode >= 2 && CL_InviteAddress (addr, sizeof(addr), &why))
+	{
+		if (mode == 2)
+			DRPC_MakeSecret (secret, 128, addr);
+		else
+			Com_sprintf (joinurl, 256, "%sjoin/#%s", INVITE_PAGE, addr);
 		Com_sprintf (party, 64, "q2m1-%08x", DRPC_Hash (addr));
+	}
 	else
 		Com_sprintf (party, 64, "q2m1-%08x",
 			DRPC_Hash (NET_AdrToString (cls.netchan.remote_address)));
@@ -264,12 +254,12 @@ static void DS_Build (int mode, char *details, char *state, int size,
 
 static void DS_UpdatePresence (int mode, qboolean force)
 {
-	char			details[160], state[160], party[64], secret[160];
+	char			details[160], state[160], party[64], secret[160], joinurl[256];
 	char			json[2048], place[160];
 	drpc_activity_t	a;
-	int				count, max, now;
+	int				count, max, now, nb = 0;
 
-	DS_Build (mode, details, state, sizeof(details), party, secret, &count, &max);
+	DS_Build (mode, details, state, sizeof(details), party, secret, joinurl, &count, &max);
 
 	// the clock restarts when the place changes (a new map, the menus)
 	Com_sprintf (place, sizeof(place), "%s", details);
@@ -287,6 +277,18 @@ static void DS_UpdatePresence (int mode, qboolean force)
 	a.party_size = count;
 	a.party_max = max;
 	a.join_secret = secret[0] ? secret : NULL;
+	if (!a.join_secret)
+	{
+		// buttons, seen by others: the invite, and where to get the game
+		if (joinurl[0])
+		{
+			a.button_label[nb] = "Join game";
+			a.button_url[nb++] = joinurl;
+		}
+		a.button_label[nb] = "Get Q2 Modern";
+		a.button_url[nb++] = INVITE_PAGE;
+	}
+	a.num_buttons = nb;
 
 	// compare without the nonce
 	if (DRPC_SetActivity (json, sizeof(json), DIPC_Pid (), &a, 0) < 0)
@@ -501,7 +503,7 @@ static void DS_Register (int mode)
 		DIPC_RegisterScheme (ds.registered_id, 0);
 		ds.registered_id[0] = 0;
 	}
-	if (mode >= 2)
+	if (mode == 2)
 	{
 		if (!ds.registered_id[0])
 		{
@@ -583,7 +585,7 @@ void CL_Discord_Frame (void)
 	if (ds.state != DS_READY)
 		return;
 
-	DS_Subscribe (mode >= 2);
+	DS_Subscribe (mode == 2);
 	DS_UpdatePresence (mode, false);
 
 	for (i = 0 ; i < ds.numreq ; )

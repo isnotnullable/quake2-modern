@@ -28,9 +28,10 @@ what's left: [Status](../MODERN_CHANGES.md#at-a-glance) and
 15. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 16. [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine)
 17. [Discord](#discord)
-18. [Tools](#tools)
-19. [Testing and CI](#testing-and-ci)
-20. [Known limitations](#known-limitations)
+18. [Invite links and finding the game data](#invite-links-and-finding-the-game-data)
+19. [Tools](#tools)
+20. [Testing and CI](#testing-and-ci)
+21. [Known limitations](#known-limitations)
 
 ## Building
 
@@ -352,8 +353,34 @@ is linked, so the engine stays GPL.
   `cl_discord_address` to your public address.
 * The game shows up in Discord as "q2-modern", the project's Discord
   application (`cl_discord_appid`). `discord_status` shows the state.
+* `cl_discord 3` ("Join link" in the menu) shows "Join game" and "Get Q2
+  Modern" buttons on your profile instead of Join: they open the
+  [invite page](#invite-links-and-finding-the-game-data), so friends without
+  Q2 Modern can join too.
 * Invites are sent from Discord's own app; there's no friends list in the
   game.
+
+## Invite links and finding the game data
+
+Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invite-links-and-the-friend-download).
+
+* `invite` copies a link to the game you're in, such as
+  `https://isnotnullable.github.io/quake2-modern/join/#203.0.113.5:27910`.
+  When you host, the address is the one your router opened (or
+  `cl_discord_address`); single player, demos and LAN-only addresses are refused.
+* The page offers "Open in Q2 Modern", the Windows download, and
+  `connect <address>` for the console.
+* "Open in Q2 Modern" uses the `q2modern://` link the game registers for you
+  on Windows and Linux (`cl_links 1`, the default; 0 removes it). If the game
+  is already running, that copy joins.
+* On first run the game looks for Quake 2's `baseq2/pak0.pak`: next to the
+  game, then Steam's libraries, GOG and the usual folders. If it can't find
+  it, it asks you to pick the folder. It remembers the folder; saves and
+  settings stay next to Q2 Modern. `gamedata` shows the folder,
+  `gamedata find` searches again at the next start. `+set basedir` or
+  `+set cddir` skip the search.
+* In Discord, the bot ([tools/discord-bot](../tools/discord-bot)) posts the
+  same link: `/q2 invite address:<ip:port>`.
 
 ## Tools
 
@@ -367,6 +394,7 @@ is linked, so the engine stays GPL.
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 | [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
+| [tools/discord-bot](../tools/discord-bot) | The public Discord bot (Cloudflare Workers): `/q2 invite address:<ip:port>` posts a join link, `/q2 get` the download. Its README has the deploy steps. |
 | [tools/portmap-test](../tools/portmap-test) | Tests the router port opening against a pretend router (Linux), and against a real one from Windows. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
@@ -383,7 +411,10 @@ changed cvar and command is listed in
   pull request and push to `main`, and a universal macOS build for pushes to
   `main`. The built files are under each run's Artifacts. The Discord tests
   ([tools/discord-mock](../tools/discord-mock)) run on every pull request
-  and push, with AddressSanitizer and UBSan.
+  and push, with AddressSanitizer and UBSan; they cover the invite links and
+  the game-data search too. `pages.yml` publishes the invite page (`site/`)
+  on pushes to `main`, and `release.yml`, run by hand, publishes the Windows
+  zip the page links to.
 * Windows is played on real hardware. Linux has been run-tested in a virtual
   display (Mesa). macOS builds in CI but hasn't been run on a
   real Mac.
@@ -404,7 +435,7 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: there are no releases yet (builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
+The main ones: no release is published yet (builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and

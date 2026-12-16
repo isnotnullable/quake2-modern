@@ -17,7 +17,13 @@ need neither Discord nor the game data.
   in the menus, single player, multiplayer and hosting, the update rate
   limit, Join only for public addresses, the bad secret refused, the request
   accepted, reconnecting, the launch command registered and removed, and
-  everything cleared and quiet when turned off.
+  everything cleared and quiet when turned off. It also tests the invite
+  links (`client/cl_links.c`, `sdl/links_sdl.c`): parsing `q2modern://`
+  links and refusing bad ones, one running copy taking links from a second,
+  the link registered and removed, `invite` for a remote server, LAN and
+  hosting, the `cl_discord 3` buttons, and finding the game data
+  (`sdl/gamedata.c`) in a fake Steam library, a remembered folder and next
+  to the game. `sdlshim/` stands in for SDL, so no window opens.
 
 Run it on Linux or macOS (a C compiler and Python 3):
 

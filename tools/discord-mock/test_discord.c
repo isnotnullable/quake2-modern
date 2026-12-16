@@ -56,7 +56,25 @@ static int		numcvars;
 static struct { char name[32]; xcommand_t f; } cmds[MAX_TEST_CMDS];
 static int		numcmds;
 
+static char		clipboard[512];
+static pmstate_t	pm_state = PM_IDLE;
+static char			pm_ext[48];
+
 int Sys_Milliseconds (void) { return fake_ms; }
+int Sys_CopyText (const char *t) { snprintf (clipboard, sizeof(clipboard), "%s", t); return 1; }
+char *FS_Gamedir (void) { return "./baseq2"; }
+int NET_PortMap_Status (pmstate_t *state, int *port, char *extip, char *lanip, int ipsize, int *error)
+{
+	*state = pm_state;
+	*port = 27910;
+	if (extip)
+		snprintf (extip, ipsize, "%s", pm_ext);
+	return 1;
+}
+static char		*cmd_argv[4];
+static int		cmd_argc;
+int Cmd_Argc (void) { return cmd_argc; }
+char *Cmd_Argv (int i) { return i < cmd_argc ? cmd_argv[i] : ""; }
 char *NET_AdrToString (netadr_t a) { (void)a; return remote; }
 int Com_ServerState (void) { return server_state; }
 void Cbuf_AddText (char *text) { strncat (cbuf, text, sizeof(cbuf) - strlen (cbuf) - 1); }
@@ -101,6 +119,16 @@ static void Set (char *name, char *value)
 	v->string = strdup (value);
 	v->value = atof (value);
 	v->modified = true;
+}
+
+char *Cvar_VariableString (char *name)
+{
+	int		i;
+
+	for (i = 0 ; i < numcvars ; i++)
+		if (!strcmp (cvars[i].name, name))
+			return cvars[i].string;
+	return "";
 }
 
 float Cvar_VariableValue (char *name)
@@ -387,6 +415,16 @@ static void TestClient (const char *mockdir, const char *scratch)
 	SetMap ("The Edge", "maps/q2dm1.bsp", "8", 2);
 	CHECK (Step (6000, "q2m1:203.0.113.9:27910", 1), "hosting with cl_discord_address");
 
+	// mode 3: a "Join game" button with the invite link instead of a secret
+	server_state = 0;
+	strcpy (remote, "203.0.113.5:27910");
+	Set ("cl_discord", "3");
+	SetMap ("The Edge", "maps/q2dm1.bsp", "8", 4);
+	CHECK (Step (6000, "\"buttons\":[{\"label\":\"Join game\",\"url\":\"" INVITE_PAGE "join/#203.0.113.5:27910\"}", 1), "join button");
+	LastActivity (act, sizeof(act));
+	CHECK (!strstr (act, "secrets") && strstr (act, "Get Q2 Modern"), act);
+	CHECK (stat (path, &st) != 0, "no Discord launch command in mode 3");
+
 	// off: presence cleared, launch command removed, nothing more sent
 	Set ("cl_discord", "0");
 	Step (100, NULL, 0);
@@ -396,6 +434,148 @@ static void TestClient (const char *mockdir, const char *scratch)
 	before = CountInLog ("");
 	Step (30000, NULL, 0);
 	CHECK (CountInLog ("") == before, "nothing sent while off");
+}
+
+/*
+==============================================================================
+
+INVITE LINKS AND GAME DATA (cl_links.c, sdl/links_sdl.c, sdl/gamedata.c)
+
+==============================================================================
+*/
+
+int  Sys_IsLink (const char *arg);
+int  Sys_LinkAddress (const char *link, char *out, int size);
+int  Sys_FirstInstance (void);
+int  Sys_PassLink (const char *address);
+int  Sys_TakePassedLink (char *out, int size);
+int  Sys_RegisterLinks (int on);
+int  Sys_FindGameData (int may_ask, char *out, int size);
+int  Sys_IsGameDataDir (const char *dir);
+void Sys_ForgetGameData (void);
+
+static void MakePak (const char *dir, int good)
+{
+	char	path[1200];
+	FILE	*f;
+	int		i;
+
+	snprintf (path, sizeof(path), "mkdir -p '%s/baseq2'", dir);
+	if (system (path))
+		return;
+	snprintf (path, sizeof(path), "%s/baseq2/pak0.pak", dir);
+	f = fopen (path, "wb");
+	fwrite (good ? "PACK" : "JUNK", 1, 4, f);
+	for (i = 0 ; i < 1100000 ; i++)
+		fputc (0, f);
+	fclose (f);
+}
+
+static void TestLinks (const char *scratch)
+{
+	char	out[300], path[1200], game[1100];
+	int		fd2;
+	FILE	*f;
+	struct stat	st;
+
+	printf ("invite links\n");
+	snprintf (game, sizeof(game), "%s/game", scratch);
+	snprintf (path, sizeof(path), "mkdir -p '%s'", game);
+	CHECK (system (path) == 0, "scratch game folder");
+	CHECK (chdir (game) == 0, "into the game folder");
+
+	CHECK (Sys_IsLink ("q2modern://connect/1.2.3.4:27910") && Sys_IsLink ("Q2MODERN:x"), "is a link");
+	CHECK (!Sys_IsLink ("+connect") && !Sys_IsLink ("q2modernx://"), "not a link");
+	CHECK (Sys_LinkAddress ("q2modern://connect/203.0.113.5:27910/", out, sizeof(out)) && !strcmp (out, "203.0.113.5:27910"), out);
+	CHECK (Sys_LinkAddress ("q2modern:connect/play.example.org%3A27911", out, sizeof(out)) && !strcmp (out, "play.example.org:27911"), out);
+	CHECK (Sys_LinkAddress ("q2modern://203.0.113.5:27910?x=1", out, sizeof(out)) && !strcmp (out, "203.0.113.5:27910"), out);
+	CHECK (!Sys_LinkAddress ("q2modern://connect/1.2.3.4:27910;quit", out, sizeof(out)), "command in a link refused");
+	CHECK (!Sys_LinkAddress ("q2modern://connect/1.2.3.4%20+exec%20x:1", out, sizeof(out)), "escaped space refused");
+	CHECK (!Sys_LinkAddress ("q2modern://connect/", out, sizeof(out)), "empty link refused");
+
+	// one copy at a time; a second one passes its link on
+	CHECK (Sys_FirstInstance () == 1, "first copy");
+	fd2 = Sys_FirstInstance ();
+	CHECK (fd2 == 0, "second copy sees the first");
+	CHECK (Sys_PassLink ("203.0.113.5:27910"), "link passed");
+	CHECK (Sys_TakePassedLink (out, sizeof(out)) && !strcmp (out, "203.0.113.5:27910"), "link taken");
+	CHECK (!Sys_TakePassedLink (out, sizeof(out)), "taken once");
+	f = fopen ("pending-connect.txt", "w");
+	fputs ("1.2.3.4:27910\nquit\n", f);
+	fclose (f);
+	CHECK (Sys_TakePassedLink (out, sizeof(out)) && !strcmp (out, "1.2.3.4:27910"), "only the address line");
+	f = fopen ("pending-connect.txt", "w");
+	fputs ("1.2.3.4:27910;quit\n", f);
+	fclose (f);
+	CHECK (!Sys_TakePassedLink (out, sizeof(out)), "a bad passed link refused");
+
+	// the running game picks a passed link up
+	CL_Links_Init ();
+	cbuf[0] = 0;
+	Sys_PassLink ("198.51.100.7:27911");
+	fake_ms += 1000;
+	CL_Links_Frame ();
+	CHECK (!strcmp (cbuf, "connect 198.51.100.7:27911\n"), cbuf);
+	snprintf (path, sizeof(path), "%s/applications/q2modern.desktop", scratch);
+	CHECK (stat (path, &st) == 0, "q2modern links registered (cl_links 1)");
+	Set ("cl_links", "0");
+	CL_Links_Frame ();
+	CHECK (stat (path, &st) != 0, "q2modern links removed (cl_links 0)");
+
+	// invite
+	cls.state = ca_active;
+	server_state = 0;
+	SetMap ("The Edge", "maps/q2dm1.bsp", "8", 3);
+	strcpy (remote, "203.0.113.5:27910");
+	clipboard[0] = 0;
+	Run ("invite");
+	CHECK (!strcmp (clipboard, INVITE_PAGE "join/#203.0.113.5:27910"), clipboard);
+	strcpy (remote, "192.168.1.20:27910");
+	clipboard[0] = 0;
+	Run ("invite");
+	CHECK (!clipboard[0], "no invite to a LAN server");
+	server_state = 2;		// hosting
+	Set ("cl_discord_address", "");
+	pm_state = PM_OPEN;
+	strcpy (pm_ext, "198.51.100.40");
+	Run ("invite");
+	CHECK (!strcmp (clipboard, INVITE_PAGE "join/#198.51.100.40:27910"), clipboard);
+	pm_state = PM_NOROUTER;
+	clipboard[0] = 0;
+	Run ("invite");
+	CHECK (!clipboard[0], "no invite when the router didn't open the port");
+	pm_state = PM_IDLE;
+	server_state = 0;
+
+	printf ("game data\n");
+	// a Steam library in libraryfolders.vdf, and a fake game in it
+	setenv ("HOME", scratch, 1);
+	snprintf (path, sizeof(path), "mkdir -p '%s/.local/share/Steam/steamapps'", scratch);
+	CHECK (system (path) == 0, "fake Steam");
+	snprintf (path, sizeof(path), "%s/.local/share/Steam/steamapps/libraryfolders.vdf", scratch);
+	f = fopen (path, "w");
+	fprintf (f, "\"libraryfolders\"\n{\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"%s/My Library\"\n\t}\n}\n", scratch);
+	fclose (f);
+	snprintf (path, sizeof(path), "%s/My Library/steamapps/common/Quake 2", scratch);
+	MakePak (path, 0);
+	CHECK (!Sys_IsGameDataDir (path), "not a pak file");
+	CHECK (Sys_FindGameData (0, out, sizeof(out)) == 0 && !out[0], "nothing found, nothing asked");
+	MakePak (path, 1);
+	CHECK (Sys_IsGameDataDir (path), "a pak file");
+	CHECK (Sys_FindGameData (1, out, sizeof(out)) == 1 && !strcmp (out, path), "found in a Steam library (with spaces)");
+	f = fopen ("gamedata.txt", "r");
+	CHECK (f != NULL, "remembered");
+	if (f)
+		fclose (f);
+	// remembered: found even when Steam's list is gone
+	snprintf (game, sizeof(game), "%s/.local/share/Steam/steamapps/libraryfolders.vdf", scratch);
+	remove (game);
+	CHECK (Sys_FindGameData (0, out, sizeof(out)) == 1 && !strcmp (out, path), "the remembered folder");
+	Sys_ForgetGameData ();
+	CHECK (Sys_FindGameData (0, out, sizeof(out)) == 0, "forgotten");
+	// data right here: nothing to do
+	MakePak (".", 1);
+	CHECK (Sys_FindGameData (1, out, sizeof(out)) == 1 && !out[0], "game data here");
 }
 
 int main (int argc, char **argv)
@@ -411,6 +591,7 @@ int main (int argc, char **argv)
 
 	TestUnits ();
 	TestClient (argv[1], argv[3]);
+	TestLinks (argv[3]);
 
 	printf ("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

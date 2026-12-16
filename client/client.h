@@ -517,6 +517,14 @@ void CL_Discord_Draw (void);
 void CL_Discord_Shutdown (void);
 
 //
+// cl_links.c (invite links, game data)
+//
+#define INVITE_PAGE	"https://isnotnullable.github.io/quake2-modern/"
+void CL_Links_Init (void);
+void CL_Links_Frame (void);
+qboolean CL_InviteAddress (char *out, int size, char **why);
+
+//
 // cl_demo.c
 //
 void CL_WriteDemoMessage (void);
