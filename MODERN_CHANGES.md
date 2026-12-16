@@ -181,6 +181,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 - [PR #82](https://github.com/isnotnullable/quake2-modern/pull/82): Discord, the project's application id as `cl_discord_appid`'s default
+- [PR #89](https://github.com/isnotnullable/quake2-modern/pull/89): software crash on Windows in models' perspective-correct skins
 
 ## Plan
 
@@ -898,6 +899,7 @@ owner's GTX 1080 Ti unless they say otherwise.
 
 | PR | Fix | Effect |
 |---|---|---|
+| [#89](https://github.com/isnotnullable/quake2-modern/pull/89) | Crash fixed: at a pixel just outside a model triangle, #79's perspective drawer could convert an out-of-range skin position to a pointer below the skin | the Windows build crashed in stress32 (frame 2333) and q2dm3_thresh_immortal (frame 37644); pixels against OpenGL unchanged |
 | [#86](https://github.com/isnotnullable/quake2-modern/pull/86) | The same frames on every platform: its own sin, cos, tan and atan (fdlibm) instead of the C library's, no fused multiply-add (`-ffp-contract=off`), and entities drawn in a fixed order instead of sorted by memory address | Windows and Linux builds used to agree on only 89% of demo1's frames and 25% of the stress demo's; the check on the new build is under way |
 | [#79](https://github.com/isnotnullable/quake2-modern/pull/79) | Models drawn as OpenGL draws them: perspective-correct skins, OpenGL's power-of-two skin size, OpenGL's roll direction | demo1 to 0.73 in the cloud |
 | [#78](https://github.com/isnotnullable/quake2-modern/pull/78) | Wall light sampled at texel centres, as OpenGL's lightmap | part of 2.61 to 0.73 |
@@ -942,6 +944,11 @@ to. It only gained the frame readback for `capture` ([#66](https://github.com/is
   hyperblaster bolts): a polygon whose right edge clamped to no rows at all
   made `R_PolygonDrawSpans` walk past the end of its span list. It now
   returns early.
+* **Crash in models' perspective-correct skins** (Windows, stress32 and
+  q2dm3_thresh_immortal): at a pixel centre just outside a model triangle,
+  where 1/z is nearly 0, the skin position could be far past 2^31, and the
+  float-to-int conversion turned it into a pointer below the skin. It is now
+  clamped to the skin first ([PR #89](https://github.com/isnotnullable/quake2-modern/pull/89)).
 * **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
   with "Bad modeltype": explosions, beams and lasers still on screen kept
   model pointers from the renderer that had just been unloaded. They are now
@@ -2124,6 +2131,7 @@ nothing more landed until the owner was back.
 | PR #73 | upscalers: settings window and previews; cinematics look options |
 | PR #87 | docs: Renderer fixes, one list of every fix to how a renderer draws |
 | PR #88 | docs: reorganised to tell the project's story (status and plan at a glance, Done grouped by area); project activity with the owner and alone |
+| PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2146,7 +2154,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #88
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #89
+  Software crash on Windows fixed (stress32 frame 2333, q2dm3_thresh_immortal
+  frame 37644): PR #79's perspective model drawer clamps the skin position
+  before converting it; past 2^31 the conversion gave a pointer below the skin.
+  - `11cd5a8` isnotnullable (Opus 5.5): ref_soft: clamp the perspective model skin position before converting it (Windows crash)
+  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #89
+
+- **`2b328e5`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #88
   Docs reorganised to tell the project's story: README as the front page
   (the goal, where it stands, what's left, how to get it, every doc and what
   it's for, how the project is made); in this file the four parts, status and
@@ -2156,7 +2171,7 @@ they were re-authored in UTC with the same content.)
   (`scripts/activity_modes.py`, `docs/activity/`). Nothing about what changed
   when was removed.
   - `3a39c8f` isnotnullable (Opus 5.5): Docs: tell the project's story; project activity with the owner and alone
-  - `pending` isnotnullable (Opus 5.5): Known limitations: the 64-bit build still fetches bridge32 at its PR #17
+  - `a905906` isnotnullable (Opus 5.5): Known limitations: the 64-bit build still fetches bridge32 at its PR #17
 
 - **`34093fb`** · 2026-12-16 17:02 · isnotnullable (Opus 5.5) · merge of PR #87
   Docs: Renderer fixes, one list of every fix to how a renderer draws (found
