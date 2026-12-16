@@ -168,7 +168,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). First full run on the owner's PC (GTX 1080 Ti, `main` at `ee1777b`): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30. Goal: pixel-identical renderers; demo1 on the PC is now 0.70 (from 7.02). Fixed since: Vulkan's capture ending early on the five longest demos (PR #85, rerun under way) and software frames differing between Windows and Linux (PR #86, cross-platform check next). Open: the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes) |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: pixel-identical renderers |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -899,7 +899,7 @@ owner's GTX 1080 Ti unless they say otherwise.
 | PR | Fix | Effect |
 |---|---|---|
 | [#89](https://github.com/isnotnullable/quake2-modern/pull/89) | Crash fixed: at a pixel just outside a model triangle, #79's perspective drawer could convert an out-of-range skin position to a pointer below the skin | the Windows build crashed in stress32 (frame 2333) and q2dm3_thresh_immortal (frame 37644); both now run to the end on the PC, pixels against OpenGL unchanged |
-| [#86](https://github.com/isnotnullable/quake2-modern/pull/86) | The same frames on every platform: its own sin, cos, tan and atan (fdlibm) instead of the C library's, no fused multiply-add (`-ffp-contract=off`), and entities drawn in a fixed order instead of sorted by memory address | Windows and Linux builds used to agree on only 89% of demo1's frames and 25% of the stress demo's; with the same game data they now match on every frame (demo1, stress32, the first 8,000 of q2dm3_thresh_immortal) |
+| [#86](https://github.com/isnotnullable/quake2-modern/pull/86) | The same frames on every platform: its own sin, cos, tan and atan (fdlibm) instead of the C library's, no fused multiply-add (`-ffp-contract=off`), and entities drawn in a fixed order instead of sorted by memory address | Windows and Linux builds used to agree on only 89% of demo1's frames and 25% of the stress demo's; with the same game data they now match on every frame (with #89: all of demo1 and stress32_q2dm1, the first 30,000 of q2dm3_thresh_immortal); the cloud also needed the PC's `baseq2/players` |
 | [#79](https://github.com/isnotnullable/quake2-modern/pull/79) | Models drawn as OpenGL draws them: perspective-correct skins, OpenGL's power-of-two skin size, OpenGL's roll direction | demo1 to 0.73 in the cloud |
 | [#78](https://github.com/isnotnullable/quake2-modern/pull/78) | Wall light sampled at texel centres, as OpenGL's lightmap | part of 2.61 to 0.73 |
 | [#77](https://github.com/isnotnullable/quake2-modern/pull/77) | True colour rounds to nearest, as GPUs filter and blend | part of 2.61 to 0.73 |
@@ -912,7 +912,7 @@ owner's GTX 1080 Ti unless they say otherwise.
 
 | PR | Fix | Effect |
 |---|---|---|
-| [#85](https://github.com/isnotnullable/quake2-modern/pull/85) | The one-shot command buffer is reused instead of allocated anew each time | long sessions ran out of memory after about 95,000 frames (16 minutes at 100 fps) and quit |
+| [#85](https://github.com/isnotnullable/quake2-modern/pull/85) | The one-shot command buffer is reused instead of allocated anew each time | long sessions ran out of memory after about 95,000 frames (16 minutes at 100 fps) and quit; the [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md) draws all 120,281 frames of the longest demo |
 | [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Frame readback for `capture`: one host-cached buffer, one copy | 2.3 to 33 frames a second while capturing |
 
 ### OpenGL
@@ -927,6 +927,8 @@ to. It only gained the frame readback for `capture` ([#66](https://github.com/is
 * OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
 * q2dm2_naymlis_randy: on the demo's last frame the renderers are at
   different game times.
+* q2dm7_b100d_skyline: software on the PC stopped early (frame 71,466 before
+  PR #89, 70,318 on `34093fb`); to rerun with PR #89.
 
 ## Software renderer
 
@@ -1213,6 +1215,9 @@ GCC and Clang build with `-ffp-contract=off` so no machine fuses `a*b+c`
 where another doesn't; and the client no longer sorts the scene's entities
 by their pointers before drawing (that order changed with memory addresses
 and is the draw order for models at the same depth or translucent ones).
+With those and PR #89, every frame matches between the owner's PC and the
+cloud (all of demo1 and stress32_q2dm1, the first 30,000 of
+q2dm3_thresh_immortal), given the same game data, `baseq2/players` included.
 
 A frame hands the threads about a dozen batches of work with short serial
 gaps between them. The main thread spins for a batch to finish rather
@@ -2153,13 +2158,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #89
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5)
+  Renderer test suite: the five long demos again on the GTX 1080 Ti (PR #85's
+  Vulkan fix: every frame drawn; software 0.66 to 1.26 against OpenGL),
+  software pixel-identical between Windows and Linux with PRs #86 and #89,
+  and the note that frame hashes need the same `baseq2/players` on both.
+
+- **`00883b9`** · 2026-12-16 18:13 · isnotnullable (Opus 5.5) · merge of PR #89
   Software crash on Windows fixed (stress32 frame 2333, q2dm3_thresh_immortal
   frame 37644): PR #79's perspective model drawer clamps the skin position
   before converting it; past 2^31 the conversion gave a pointer below the skin.
   - `11cd5a8` isnotnullable (Opus 5.5): ref_soft: clamp the perspective model skin position before converting it (Windows crash)
   - `756429b` isnotnullable (Opus 5.5): Docs and changelog: PR #89
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #89 ready to merge
+  - `4406046` isnotnullable (Opus 5.5): Changelog: PR #89 ready to merge
 
 - **`2b328e5`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #88
   Docs reorganised to tell the project's story: README as the front page

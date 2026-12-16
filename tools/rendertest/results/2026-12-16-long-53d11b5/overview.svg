@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" font-family="Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="16" y="22" font-size="15" font-weight="600" fill="#191919">How far apart the renderers are, per demo</text>
+<text x="16" y="40" font-size="12" fill="#666666">Mean RGB difference over every frame (0 = identical pixels, 255 = opposite)</text>
+<rect x="16" y="50" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="30" y="59" font-size="12" fill="#191919">Software vs OpenGL</text>
+<rect x="166" y="50" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="180" y="59" font-size="12" fill="#191919">Software vs Vulkan</text>
+<rect x="316" y="50" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="330" y="59" font-size="12" fill="#191919">OpenGL vs Vulkan</text>
+<line x1="190.0" x2="190.0" y1="66" y2="274" stroke="#e6e6e6"/>
+<text x="190.0" y="290" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="365.0" x2="365.0" y1="66" y2="274" stroke="#e6e6e6"/>
+<text x="365.0" y="290" font-size="11" fill="#666666" text-anchor="middle">0.5</text>
+<line x1="540.0" x2="540.0" y1="66" y2="274" stroke="#e6e6e6"/>
+<text x="540.0" y="290" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<line x1="715.0" x2="715.0" y1="66" y2="274" stroke="#e6e6e6"/>
+<text x="715.0" y="290" font-size="11" fill="#666666" text-anchor="middle">1.5</text>
+<line x1="890.0" x2="890.0" y1="66" y2="274" stroke="#e6e6e6"/>
+<text x="890.0" y="290" font-size="11" fill="#666666" text-anchor="middle">2</text>
+<text x="182" y="88.0" font-size="12" fill="#191919" text-anchor="end">q2dm1_4v4_va_vga</text>
+<rect x="190" y="70" width="439.9" height="8" rx="2" fill="#257de0"/>
+<text x="633.9" y="77" font-size="10" fill="#666666">1.26</text>
+<rect x="190" y="80" width="440.1" height="8" rx="2" fill="#f47230"/>
+<text x="634.1" y="87" font-size="10" fill="#666666">1.26</text>
+<rect x="190" y="90" width="3.6" height="8" rx="2" fill="#00b894"/>
+<text x="182" y="128.0" font-size="12" fill="#191919" text-anchor="end">q2dm3_thresh_immortal</text>
+<rect x="190" y="110" width="248.7" height="8" rx="2" fill="#257de0"/>
+<text x="442.7" y="117" font-size="10" fill="#666666">0.71</text>
+<rect x="190" y="120" width="249.1" height="8" rx="2" fill="#f47230"/>
+<text x="443.1" y="127" font-size="10" fill="#666666">0.71</text>
+<rect x="190" y="130" width="3.3" height="8" rx="2" fill="#00b894"/>
+<text x="182" y="168.0" font-size="12" fill="#191919" text-anchor="end">q2dm7_b100d_skyline</text>
+<rect x="190" y="150" width="273.9" height="8" rx="2" fill="#257de0"/>
+<text x="467.9" y="157" font-size="10" fill="#666666">0.78</text>
+<rect x="190" y="160" width="274.2" height="8" rx="2" fill="#f47230"/>
+<text x="468.2" y="167" font-size="10" fill="#666666">0.78</text>
+<rect x="190" y="170" width="3.1" height="8" rx="2" fill="#00b894"/>
+<text x="182" y="208.0" font-size="12" fill="#191919" text-anchor="end">q2dm7_4v4_niedobitki</text>
+<rect x="190" y="190" width="331.4" height="8" rx="2" fill="#257de0"/>
+<text x="525.4" y="197" font-size="10" fill="#666666">0.95</text>
+<rect x="190" y="200" width="331.7" height="8" rx="2" fill="#f47230"/>
+<text x="525.7" y="207" font-size="10" fill="#666666">0.95</text>
+<rect x="190" y="210" width="3.7" height="8" rx="2" fill="#00b894"/>
+<text x="182" y="248.0" font-size="12" fill="#191919" text-anchor="end">q2dm8_4v4_va_vga</text>
+<rect x="190" y="230" width="232.4" height="8" rx="2" fill="#257de0"/>
+<text x="426.4" y="237" font-size="10" fill="#666666">0.66</text>
+<rect x="190" y="240" width="232.7" height="8" rx="2" fill="#f47230"/>
+<text x="426.7" y="247" font-size="10" fill="#666666">0.66</text>
+<rect x="190" y="250" width="3.3" height="8" rx="2" fill="#00b894"/>
+</svg>

@@ -394,7 +394,9 @@ changed cvar and command is listed in
   OpenGL and Vulkan match within 0.006 to 0.027 (mean RGB difference out of
   255). Software differed by 1.5 to 4.3 there, down from about 7 before it
   started lighting walls and models the way OpenGL does (`sw_lightcurve`);
-  later changes took demo1 to 0.70 on the same PC. The goal is
+  later changes took demo1 to 0.70 on the same PC, and the five long demos
+  to 0.66 to 1.26 ([rerun](../tools/rendertest/results/2026-12-16-long-53d11b5/report.md)).
+  Software gives the same pixels on Windows and Linux. The goal is
   pixel-identical renderers; every fix so far is listed under
   [Renderer fixes](../MODERN_CHANGES.md#renderer-fixes).
 
