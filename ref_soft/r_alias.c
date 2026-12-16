@@ -254,6 +254,51 @@ typedef struct
 
 aliasbatchedtransformdata_t aliasbatchedtransformdata;
 
+aliaspersp_t	r_aliaspersp;
+
+/*
+R_AliasPerspPlanes: r_aliaspersp for one whole triangle, before any clipping
+(a clipped piece lies on the same planes).  Pixel x, y of the span drawer
+samples screen position x, y here, which is OpenGL's pixel centre: the
+projection's centre already has the half pixel taken off.
+*/
+static void R_AliasPerspPlanes (const finalvert_t *a, const finalvert_t *b, const finalvert_t *c, int use)
+{
+	const finalvert_t	*v[3] = { a, b, c };
+	double	x[3], y[3], f[4][3], det;
+	int		i, k;
+
+	r_aliaspersp.ok = 0;
+	if (!use)
+		return;
+	for (i=0 ; i<3 ; i++)
+	{
+		double z = v[i]->xyz[2], q;
+		if (z < ALIAS_Z_CLIP_PLANE)
+			return;		// behind the near plane: the affine steps
+		q = 1.0 / z;
+		x[i] = v[i]->xyz[0] * aliasxscale * q + aliasxcenter;
+		y[i] = v[i]->xyz[1] * aliasyscale * q + aliasycenter;
+		f[0][i] = q;
+		f[1][i] = (v[i]->s >> 16) * q;
+		f[2][i] = (v[i]->t >> 16) * q;
+		f[3][i] = v[i]->l * q;
+	}
+	det = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+	if (fabs (det) < 1e-6)
+		return;
+	r_aliaspersp.x0 = x[0];
+	r_aliaspersp.y0 = y[0];
+	for (k=0 ; k<4 ; k++)
+	{
+		double d1 = f[k][1] - f[k][0], d2 = f[k][2] - f[k][0];
+		r_aliaspersp.f[k][0] = f[k][0];
+		r_aliaspersp.f[k][1] = (d1 * (y[2] - y[0]) - d2 * (y[1] - y[0])) / det;
+		r_aliaspersp.f[k][2] = ((x[1] - x[0]) * d2 - (x[2] - x[0]) * d1) / det;
+	}
+	r_aliaspersp.ok = 1;
+}
+
 void R_AliasPreparePoints (void)
 {
 	int			i;
@@ -263,6 +308,7 @@ void R_AliasPreparePoints (void)
 	finalvert_t	finalverts[MAXALIASVERTS +
 						((CACHE_SIZE - 1) / sizeof(finalvert_t)) + 3];
 	finalvert_t	*pfinalverts;
+	int			persp;
 
 //PGM
 	iractive = (r_newrefdef.rdflags & RDF_IRGOGGLES && currententity->flags & RF_IR_VISIBLE);
@@ -287,6 +333,8 @@ void R_AliasPreparePoints (void)
 
 // clip and draw all triangles
 //
+	persp = r_tc_frame && r_aliasskin32 && sw_lightcurve->value && !iractive
+		&& !(currententity->flags & (RF_SHELL_RED|RF_SHELL_GREEN|RF_SHELL_BLUE|RF_SHELL_DOUBLE|RF_SHELL_HALF_DAM));
 	pstverts = (dstvert_t *)((byte *)s_pmdl + s_pmdl->ofs_st);
 	ptri = (dtriangle_t *)((byte *)s_pmdl + s_pmdl->ofs_tris);
 
@@ -311,6 +359,7 @@ void R_AliasPreparePoints (void)
 			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
 			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
 
+			R_AliasPerspPlanes (pfv[2], pfv[1], pfv[0], persp);
 			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
 			{	// totally unclipped
 				aliastriangleparms.a = pfv[2];
@@ -346,6 +395,7 @@ void R_AliasPreparePoints (void)
 			pfv[2]->s = pstverts[ptri->index_st[2]].s << 16;
 			pfv[2]->t = pstverts[ptri->index_st[2]].t << 16;
 
+			R_AliasPerspPlanes (pfv[0], pfv[1], pfv[2], persp);
 			if ( ! (pfv[0]->flags | pfv[1]->flags | pfv[2]->flags) )
 			{	// totally unclipped
 				aliastriangleparms.a = pfv[0];
@@ -379,6 +429,11 @@ void R_AliasSetUpTransform (void)
 // TODO: could cache lazily, stored in the entity
 // 
 	angles[ROLL] = currententity->angles[ROLL];
+	// sw_lightcurve 1, as OpenGL: its R_RotateForEntity turns a model the
+	// other way round its roll axis (it negates pitch for models, not roll),
+	// so a rolled model (the view weapon as it bobs, gibs) leans the other way
+	if (sw_lightcurve->value && r_tc_frame)
+		angles[ROLL] = -angles[ROLL];
 	angles[PITCH] = currententity->angles[PITCH];
 	angles[YAW] = currententity->angles[YAW];
 	AngleVectors( angles, s_alias_forward, s_alias_right, s_alias_up );
@@ -887,6 +942,9 @@ static qboolean R_AliasSetupSkin (void)
 	// r_upscaled: the AI-upscaled skin at 2x (opaque true-colour spans)
 	r_aliasskinup = (r_aliasskin32 && r_tc_upmode) ? R_TC_UpscaledPixels (pskindesc) : NULL;
 	r_aliasskinupshift = r_aliasskinup ? pskindesc->upshift : 0;
+	r_aliasskingl = (r_aliasskin32 && !r_aliasskinup && sw_lightcurve->value) ? R_TC_GLSkin (pskindesc) : NULL;
+	r_aliasskinglw = r_aliasskingl ? pskindesc->glw : 0;
+	r_aliasskinglh = r_aliasskingl ? pskindesc->glh : 0;
 	r_affinetridesc.skinwidth = pskindesc->width;
 	r_affinetridesc.skinheight = pskindesc->height;
 
@@ -1289,6 +1347,7 @@ void R_AliasDrawModel (void)
 		s_ziscale = (float)0x8000 * (float)0x10000;
 
 	R_AliasPreparePoints ();
+	r_aliaspersp.ok = 0;
 
 	if ( ( currententity->flags & RF_WEAPONMODEL ) && ( r_lefthand->value == 1.0F ) )
 	{

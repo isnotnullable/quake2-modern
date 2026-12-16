@@ -67,6 +67,8 @@ static void TC_Intensity2 (unsigned *p, int n)
 }
 static float	tc_glmodulate;		// and this gl_modulate
 unsigned	*r_aliasskin32;		// skin of the alias model being drawn, or NULL
+unsigned	*r_aliasskingl;
+int			r_aliasskinglw, r_aliasskinglh;
 unsigned	*r_aliasskinup;		// its upscaled copy at 2x or 4x, or NULL
 int			r_aliasskinupshift;
 unsigned	tc_pal[256];
@@ -1330,6 +1332,81 @@ unsigned *R_TC_SkinPixels (image_t *image)
 	if (image->type == it_skin && tc_glcurve)
 		TC_Intensity2 (image->pixels32, n);
 	return image->pixels32;
+}
+
+/*
+R_TC_GLSkin: a skin as gl_image.c GL_Upload32 makes it, for sw_lightcurve 1:
+its size rounded to a power of two and then down (gl_round_down 1), so a
+264x180 skin is 256x128; GL_ResampleTexture's four-tap point resample; then
+intensity 2.  Models then sample it as OpenGL does, at (s + 0.5) / width of
+the skin it was made from.
+*/
+unsigned *R_TC_GLSkin (image_t *image)
+{
+	const unsigned	*in;
+	unsigned		*out, *tmp, p1[4096], p2[4096], frac, fracstep;
+	int				w, h, gw, gh, i, j, k;
+
+	if (image->glskin)
+		return image->glskin;
+	in = R_TC_SkinPixels (image);
+	if (!in)
+		return NULL;
+	w = image->width;
+	h = image->height;
+	for (gw = 1 ; gw < w ; gw <<= 1)
+		;
+	if (gw > w)
+		gw >>= 1;
+	for (gh = 1 ; gh < h ; gh <<= 1)
+		;
+	if (gh > h)
+		gh >>= 1;
+	if (gw > 4096 || gh > 4096)
+		return NULL;
+	out = malloc (gw * gh * 4);
+	tmp = malloc (w * h * 4);
+	if (!out || !tmp)
+	{
+		free (out);
+		free (tmp);
+		return NULL;
+	}
+	// from the unlit colours: OpenGL scales the light after resampling
+	for (i=0 ; i<w*h ; i++)
+	{
+		byte idx = image->pixels[0][i];
+		tmp[i] = tc_pal[idx] | (idx == 255 ? 0 : 0xFF000000u);
+	}
+	fracstep = w * 0x10000 / gw;
+	frac = fracstep >> 2;
+	for (i=0 ; i<gw ; i++, frac += fracstep)
+		p1[i] = frac >> 16;
+	frac = 3 * (fracstep >> 2);
+	for (i=0 ; i<gw ; i++, frac += fracstep)
+		p2[i] = frac >> 16;
+	for (i=0 ; i<gh ; i++)
+	{
+		const unsigned	*r1 = tmp + w * (int)((i + 0.25) * h / gh);
+		const unsigned	*r2 = tmp + w * (int)((i + 0.75) * h / gh);
+		for (j=0 ; j<gw ; j++)
+		{
+			unsigned c = 0;
+			for (k=0 ; k<32 ; k+=8)
+			{
+				unsigned v = ((r1[p1[j]] >> k) & 0xFF) + ((r1[p2[j]] >> k) & 0xFF)
+					+ ((r2[p1[j]] >> k) & 0xFF) + ((r2[p2[j]] >> k) & 0xFF);
+				c |= (v >> 2) << k;
+			}
+			out[i*gw + j] = c;
+		}
+	}
+	free (tmp);
+	TC_Intensity2 (out, gw * gh);
+	image->glskin = out;
+	image->glw = gw;
+	image->glh = gh;
+	return out;
 }
 
 void R_TC_Shutdown (void)
