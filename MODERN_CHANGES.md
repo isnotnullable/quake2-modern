@@ -115,7 +115,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #80](https://github.com/isnotnullable/quake2-modern/pull/80): texture tool's game-texture models in C (`q2onnx`), no Python
 
 ## Plan
 
@@ -1894,7 +1893,8 @@ they were re-authored in UTC with the same content.)
   loads ONNX Runtime with DirectML when it runs; no Python needed.
   - `ac639c0` isnotnullable (Opus 5.5): Upscale textures: run the game-texture models in C (q2onnx), no Python
   - `b44a0d3` isnotnullable (Opus 5.5): Docs: q2onnx runs the game-texture models without Python
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #80
+  - `afc8c0d` isnotnullable (Opus 5.5): Changelog: PR #80
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #80 ready to merge
 
 - **`0da20c6`** · 2026-12-16 00:19 · isnotnullable (Opus 5.5) · merge of PR #75
   AI texture tool: an options window (model, 2x/4x, sharpen, grain,
