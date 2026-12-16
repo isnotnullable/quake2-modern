@@ -116,7 +116,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #86](https://github.com/isnotnullable/quake2-modern/pull/86): same software frames on every platform
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
 - [PR #84](https://github.com/isnotnullable/quake2-modern/pull/84): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
 
@@ -1960,7 +1959,8 @@ they were re-authored in UTC with the same content.)
   multiply-adds, and the scene's entities drawn in the order they were added
   instead of sorted by pointer.
   - `bcd8225` isnotnullable (Opus 5.5): Same software frames on every platform: own trig maths, no FMA, entities in a fixed order
-  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #86
+  - `744d3af` isnotnullable (Opus 5.5): Docs and changelog: PR #86
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #86 ready to merge
 
 - **`53d11b5`** · 2026-12-16 · isnotnullable (Opus 5.5)
   Changelog: PR #85 merge hash filled in.
