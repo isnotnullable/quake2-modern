@@ -126,7 +126,8 @@ $Defs = @(
 		Help = "Shown only in preview clips (Preview clip length above 0)." },
 	@{ Name = "Resolution"; Label = "Output size"; Type = "text"; Group = "Output"; Default = "desktop"
 		Help = "desktop = your primary monitor's resolution, or WxH such as 2560x1440. The 4:3 picture fits inside it unless Stretch is on." },
-	@{ Name = "Stretch"; Label = "Stretch to fill the size"; Type = "switch"; Group = "Output"; Default = $false },
+	@{ Name = "Stretch"; Label = "Stretch to fill the size"; Type = "switch"; Group = "Output"; Default = $false
+		Help = "Fill the output size exactly instead of keeping the 4:3 picture shape." },
 	@{ Name = "Deband"; Label = "Deband"; Type = "switch"; Group = "Output"; Default = $false
 		Help = "Smooths stepped colour gradients left by the 256-colour palette." },
 	@{ Name = "Sharpen"; Label = "Sharpen"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 1; Step = 0.1; Decimals = 1
@@ -135,7 +136,8 @@ $Defs = @(
 		Help = "Fine moving grain at the output size, to hide the smooth plastic look AI upscales can have. 0 = off." },
 	@{ Name = "Quality"; Label = "Theora quality"; Type = "number"; Group = "Output"; Default = 9; Min = 0; Max = 10; Step = 1; NoSweep = $true
 		Help = "Video encoder quality, 10 = best. Bigger files at higher values." },
-	@{ Name = "PreviewFrames"; Label = "Preview: sample frames"; Type = "number"; Group = "Preview"; Default = 6; Min = 1; Max = 30; Step = 1; NoSweep = $true },
+	@{ Name = "PreviewFrames"; Label = "Preview: sample frames"; Type = "number"; Group = "Preview"; Default = 6; Min = 1; Max = 30; Step = 1; NoSweep = $true
+		Help = "How many still frames, spread across the videos, each preview upscales." },
 	@{ Name = "PreviewClip"; Label = "Preview: clip length (seconds)"; Type = "number"; Group = "Preview"; Default = 0; Min = 0; Max = 10; Step = 0.5; Decimals = 1; NoSweep = $true
 		Help = "Also make a short moving clip per sample, to judge flicker and interpolation. Slower; 0 = stills only." }
 )

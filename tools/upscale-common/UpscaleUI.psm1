@@ -212,8 +212,9 @@ function Show-UpscaleOptions {
 				$row++
 			}
 		}
-		# a filler row takes the spare height, so the rows above stay packed
-		[void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle("Percent", 100)))
+		# an empty last row keeps the rows above packed at the top (a 100%
+		# filler row made AutoScroll show a scrollbar for nothing)
+		[void]$grid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle("AutoSize")))
 		$grid.RowCount = $row + 1
 		$page.Controls.Add($grid)
 		$tabs.TabPages.Add($page)
