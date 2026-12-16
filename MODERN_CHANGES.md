@@ -99,6 +99,7 @@ Ground rules for everything below:
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 - Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
 - Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
+- AI cinematics at any output size (desktop resolution by default) ([PR #71](https://github.com/isnotnullable/quake2-modern/pull/71)), and a settings window with side-by-side previews for both AI upscalers, with deband and light sharpening on by default for the cinematics ([PR #73](https://github.com/isnotnullable/quake2-modern/pull/73)); see [HD and AI-upscaled videos](#hd-and-ai-upscaled-videos)
 
 ### In progress
 
@@ -116,8 +117,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
-- [PR #84](https://github.com/isnotnullable/quake2-modern/pull/84): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
 
 ## Plan
 
@@ -1275,6 +1274,10 @@ Options > cinematics picks which version plays (`cin_mode`):
   defaults to the desktop resolution with the 4:3 picture fitted inside it;
   `-Resolution WxH` picks any size and `-Stretch` fills it.
   Changing the size later only re-encodes, from the kept frames.
+  `upscale.ps1 -Gui` opens a settings window (model, denoise, interpolation,
+  deband, sharpen, grain, size) whose Preview button upscales sample frames
+  and opens a side-by-side comparison page; the texture tool shares the window
+  and page ([`tools/upscale-common`](tools/upscale-common)).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
@@ -1953,14 +1956,36 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #86
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #73
+  Upscalers: settings window and previews; cinematics look options.
+  `tools/upscale-common`: an options window built from each tool's option
+  list (tabs, remembered choices, compare one option across its values) and a
+  preview page (every previewed setting side by side, zoom, nearest/smooth,
+  before/after slider, the full-run command per setting), for both upscalers.
+  `upscale.ps1 -Gui`, `-Preview`/`-Sweep`, `-Model` (animevideov3, x4plus,
+  x4plus-anime, lanczos), `-Denoise`, `-Interp` (RIFE model or none),
+  `-Deband` (now on by default), `-Sharpen` (unsharp mask, 0.25 by default), `-Grain`; videos
+  are re-made when their settings change; `upscale.sh` gets `DEBAND`,
+  `SHARPEN`, `GRAIN`. Defaults chosen from previews on the owner's PC.
+  - `eba4efc` isnotnullable (Opus 5.5): Upscale tools: options window and preview page; cinematics look options
+  - `aff86a3` isnotnullable (Opus 5.5): Merge main (PR #71) into the upscale options branch
+  - `518236f` isnotnullable (Opus 5.5): Docs: upscaler settings window and previews; changelog hashes for PR #71
+  - `04a64b2` isnotnullable (Opus 5.5): Docs: PR #73 in open pull requests
+  - `25b59cd` isnotnullable (Opus 5.5): Options window: rows packed at the top, each option's explanation shown under it
+  - `15366e0` isnotnullable (Opus 5.5): Options window: no needless scrollbar; explanations for Stretch and sample frames
+  - `b1b174b` isnotnullable (Opus 5.5): Preview page: 1x by default (upscaled pictures pixel for pixel, the original stretched to match), larger tiles, zoomed views start on the centre
+  - `38dd6a9` isnotnullable (Opus 5.5): Upscaler previews from the PC: wider comparison steps, deband on by default, unsharp sharpening; clip preview and page-open fixes
+  - `a4c046e` isnotnullable (Opus 5.5): Upscaler: sharpen 0.25 by default (offsets deband's softening); preview page tells apart sets that share a label
+  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #64 to #86) into the upscale options branch
+
+- **`aad1533`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #86
   Same software frames on every platform: sin, cos, tan and the arc
   functions from q_shared.c instead of the C library, no fused
   multiply-adds, and the scene's entities drawn in the order they were added
   instead of sorted by pointer.
   - `bcd8225` isnotnullable (Opus 5.5): Same software frames on every platform: own trig maths, no FMA, entities in a fixed order
   - `744d3af` isnotnullable (Opus 5.5): Docs and changelog: PR #86
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #86 ready to merge
+  - `37107b6` isnotnullable (Opus 5.5): Changelog: PR #86 ready to merge
 
 - **`53d11b5`** · 2026-12-16 · isnotnullable (Opus 5.5)
   Changelog: PR #85 merge hash filled in.
@@ -2066,7 +2091,7 @@ they were re-authored in UTC with the same content.)
   - `2952b49` isnotnullable (Opus 5.5): Merge main (PRs #48, #49, #70, #71, #72); changelog: PR #66 ready to merge
   - `51e27c7` isnotnullable (Opus 5.5): Merge main (PR #68) into claude/project-thread-nc7d8s
   - `f7f8773` isnotnullable (Opus 5.5): Merge main (PR #74) into claude/project-thread-nc7d8s
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #64) into claude/project-thread-nc7d8s
+  - `ee1777b` isnotnullable (Opus 5.5): Merge main (PR #64) into claude/project-thread-nc7d8s
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
