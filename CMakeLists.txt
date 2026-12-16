@@ -200,7 +200,7 @@ add_dependencies(quake2 buildinfo)
 # emulator library (github.com/isnotnullable/bridge32, MIT).  On by default
 # for 64-bit Windows, opt-in (-DQ2_BRIDGE32=ON) on 64-bit Linux and macOS.
 # Point BRIDGE32_DIR at a checkout, or leave it empty to fetch the pinned
-# commit.
+# commit (bridge32 PR #43, the candidate for its 1.0).
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
   if(WIN32)
     option(Q2_BRIDGE32 "Load 32-bit gamex86.dll mods through bridge32" ON)
@@ -219,7 +219,7 @@ if(Q2_BRIDGE32)
     include(FetchContent)
     FetchContent_Declare(bridge32
       GIT_REPOSITORY https://github.com/isnotnullable/bridge32.git
-      GIT_TAG 6537904e6523ccdfd66d1aad688bd9d4e26b8182)
+      GIT_TAG d286f02b0517772a11807163bf6a2a8b2a713e0d)
     FetchContent_GetProperties(bridge32)
     if(NOT bridge32_POPULATED)
       FetchContent_Populate(bridge32)
