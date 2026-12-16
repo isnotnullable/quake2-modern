@@ -115,7 +115,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #79](https://github.com/isnotnullable/quake2-modern/pull/79): software models drawn as OpenGL draws them (perspective-correct skins, OpenGL's skin sizes, its roll)
 
 ## Plan
 
@@ -1866,7 +1865,8 @@ they were re-authored in UTC with the same content.)
   direction); demo1 against OpenGL 1.79 -> 0.73 of 255, visibly different
   pixels 3.52% -> 0.83%.
   - `f107409` isnotnullable (Opus 5.5): ref_soft: true-colour models drawn as OpenGL draws them (sw_lightcurve 1)
-  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #79
+  - `fad7548` isnotnullable (Opus 5.5): Docs and changelog: PR #79
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #79 ready to merge
 
 - **`1ec9b12`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
   Pixel-identical renderers, step 4: wall light sampled at texel centres
