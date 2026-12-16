@@ -124,6 +124,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
 
 **Display, UI, sound and input**
 
@@ -182,6 +183,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
+- [PR #91](https://github.com/isnotnullable/quake2-modern/pull/91): invite links, the friend download and finding the game data
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 
 ## Plan
@@ -850,7 +852,9 @@ Results, 1,000 scripted frames per map:
   agree. An x87 build of the same sources differs for a while (80-bit
   intermediates), as it would natively.
 * **Speed.** Game code per 100 ms server frame, median of each run (the PC
-  ran each three times; they agree within a few percent):
+  ran each three times; they agree within a few percent). This table was
+  measured with bridge32 at its PR #17 (`6537904`); the newer bridge32 the
+  build now fetches is about a third faster (next item):
 
 | map | native 32-bit | bridged (JIT) | ratio |
 |---|---:|---:|---:|
@@ -863,6 +867,29 @@ Results, 1,000 scripted frames per map:
   don't notice it; a 32-player server with bots would want the native 64-bit
   `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
   64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
+* **bridge32 at its PR #43 (`d286f02`, 2026-12-16).** The build now fetches
+  bridge32's latest `main`, the candidate for its version 1.0, with the
+  translator work of its PRs #18 to #43 (integer code, x87 and SSE frames
+  near native speed on its own benchmark). In a cloud container (64-bit
+  Linux, `gamebench 1000`, three runs of each, median of the per-run
+  medians), against the native 64-bit `game.so` on the same machine:
+
+| map | native 64-bit | bridged, `6537904` | bridged, `d286f02` | faster by |
+|---|---:|---:|---:|---:|
+| base1 | 36 µs | 112 µs (3.1x) | 82 µs (2.3x) | 27% |
+| base2 | 49 µs | 164 µs (3.3x) | 115 µs (2.4x) | 30% |
+| jail1 | 52 µs | 189 µs (3.6x) | 110 µs (2.1x) | 42% |
+
+  Every frame's checksum, position and health are the same in all 15 runs
+  of each map: native, and the CI's 32-bit `gamex86.dll` and the owner's
+  installed one, each bridged with both commits. The slowest frames
+  (99th percentile) are a little slower than before, about 250 to 360 µs
+  against 230 to 350 µs, probably because the newer JIT translates larger
+  pieces of code the first time it meets them (not measured). The gap to
+  native is wider here than on bridge32's own benchmark, which doesn't
+  include the engine's side of a bridged game (the edict mirror and the
+  calls between host and guest); where that time goes hasn't been profiled.
+  Not yet timed on the owner's PC.
 
 ## Display
 
@@ -2007,7 +2034,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
   for frame, PR #65), but it is built only with MinGW and isn't shipped as a
   release yet.
-* The 64-bit build fetches bridge32 at its PR #17 (`6537904`, 2026-12-15, set in `CMakeLists.txt`), so the translator work since then (bridge32 PRs #18 to #38: integer code from 3.2x to 1.1x of native, x87 game frames from 2.9x to 1.1x on its benchmark) isn't in it yet, and the 2.6x to 3.1x game-code cost above was measured on that older commit.
+* The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0. bridge32 has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -2203,6 +2230,7 @@ nothing more landed until the owner was back.
 | PR #88 | docs: reorganised to tell the project's story (status and plan at a glance, Done grouped by area); project activity with the owner and alone |
 | PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
 | PR #91 | invite links, the friend download, and game data found on first run |
+| PR #92 | 64-bit build: bridge32 at its 1.0 candidate (PR #43), bridged game code about a third faster |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2230,8 +2258,19 @@ they were re-authored in UTC with the same content.)
   (`cl_links`), the invite page (`site/`, `pages.yml`), the Windows release
   (`release.yml`), game data found on first run (`gamedata`), and
   `cl_discord 3` ("Join game" and "Get Q2 Modern" buttons); tests against
-  the mock.
+  the mock. Also fixes the macOS build, red since the CTF game went in: id's
+  `stricmp` calls in `ctf/` use `Q_stricmp`, and `CTFDrop_Flag` is void like
+  every item's drop.
   - `pending` isnotnullable (Opus 5.5): Invite links, the friend download and finding the game data
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #92); CTF game builds on macOS again (`Q_stricmp`, flag drop returns void)
+
+- **`f60b29a`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #92
+  64-bit build: bridge32 fetched at its PR #43 (`d286f02`), the candidate
+  for its 1.0, instead of PR #17 (`6537904`); bridged game code 27% to 42%
+  faster in a cloud container, every frame the same as native on base1,
+  base2 and jail1.
+  - `8341517` isnotnullable (Opus 5.5): 64-bit build: bridge32 at its 1.0 candidate
+  - `9b1488d` isnotnullable (Opus 5.5): Docs: changelog hash for the bridge32 update
 
 - **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"

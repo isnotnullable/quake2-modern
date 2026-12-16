@@ -1,0 +1,8 @@
+name = "q2modern-bot"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The application's public key (Developer Portal > General Information).
+# It is public: it only checks that requests come from Discord.
+DISCORD_PUBLIC_KEY = ""

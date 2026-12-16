@@ -327,7 +327,9 @@ MIT-licensed x86-32 emulator. `sv_bridge32 1` uses the `gamex86.dll` even when
 a native game is there (from the next map).
 
 The bridged game matches the native one frame for frame on base1, base2 and
-jail1, at 2.6x to 3.1x the game code's cost, about 0.2 ms a server frame.
+jail1. The game code costs about 2.1x to 2.4x native with the bridge32 the
+build now fetches (its 1.0 candidate; 2.6x to 3.1x with the older one), well
+under 0.2 ms a server frame.
 `gamebench <frames> [file]` on a dedicated server measures that on a scripted
 run and checksums the world every frame.
 
