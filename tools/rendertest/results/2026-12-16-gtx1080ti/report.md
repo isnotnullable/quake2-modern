@@ -22,7 +22,9 @@ against OpenGL on demo1 from 2.54 to about 0.73 in the cloud.
   q2dm8_4v4_va_vga (about 95,000 frames and more), Vulkan's capture ends 39 to
   118 frames before the other two. Its `frames.csv` is cut off in the middle of
   a line, so the process ended abruptly. Those demos are marked incomplete; the
-  frames all three drew are compared.
+  frames all three drew are compared. Fixed in PR #85: the
+  [rerun of the five](../2026-12-16-long-53d11b5/report.md) has Vulkan
+  drawing every frame.
 * **q2dm2_naymlis_randy**: on the demo's very last frame the three renderers
   are at different game times (rtcompare stops there), an edge case at the
   end of the demo.
@@ -32,6 +34,9 @@ against OpenGL on demo1 from 2.54 to about 0.73 in the cloud.
   level (`sw_simd` 0 to 3) gives the same hashes on one machine, and 1 and 4
   threads do too, so the rest comes from the platforms: the 32-bit Windows
   build against the 64-bit Linux one (C library maths, compiler output).
+  Fixed in PRs #86 and #89: every frame is now identical (see the
+  [rerun](../2026-12-16-long-53d11b5/report.md)). Part of the multiplayer
+  difference was game data: the cloud lacked `baseq2/players`.
 
 ![Mean RGB difference per demo](overview.svg)
 
