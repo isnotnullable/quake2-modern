@@ -388,9 +388,12 @@ changed cvar and command is listed in
   every run and machine.
 * The renderer test suite ([tools/rendertest](../tools/rendertest)) plays 20
   demos frame-exactly in software, OpenGL and Vulkan and compares every frame.
-  OpenGL and Vulkan match within 0.01 to 0.02 (mean RGB difference out of 255).
-  Software differs by about 5 to 7, mostly in world lighting, model shading and
-  the HUD art. The goal is pixel-identical renderers.
+  On the owner's GTX 1080 Ti ([first full run](../tools/rendertest/results/2026-12-16-gtx1080ti/report.md))
+  OpenGL and Vulkan match within 0.006 to 0.027 (mean RGB difference out of
+  255). Software differed by 1.5 to 4.3 there, down from about 7 before it
+  started lighting walls and models the way OpenGL does (`sw_lightcurve`);
+  later changes took demo1 to about 0.7 in the cloud. The goal is
+  pixel-identical renderers.
 
 ## Known limitations
 

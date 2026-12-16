@@ -104,7 +104,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools merged in PR #66. Full run under way: software in the cloud (frame hashes) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each): 4 of 20 demos done before a reboot, OpenGL against Vulkan 0.01 to 0.03 mean RGB difference, software against them 5.3 to 9.9. Goal: pixel-identical renderers; the differences ranked by cause (world light curve, models, lightmap detail, HUD, particles) went to the renderer work, and PRs #72 to #79 (`sw_lightcurve`) have taken software against OpenGL on demo1 from 7.03 to 0.73 of 255 in the cloud |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md) | First full run on the owner's PC (GTX 1080 Ti, `main` at `ee1777b`, before PRs #77 to #79): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 (demo1 2.54, from 7.02 before `sw_lightcurve`). Goal: pixel-identical renderers; PRs #72 to #79 have taken demo1 to 0.73 in the cloud. Open: Vulkan's capture ends 39 to 118 frames early on the five longest demos; software hashes differ between the Windows and Linux builds (platform maths), though every SIMD level and thread count matches |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -117,6 +117,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
+- [PR #NN](https://github.com/isnotnullable/quake2-modern/pull/NN): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
 
 ## Plan
 
@@ -1909,6 +1910,7 @@ nothing more landed until the owner was back.
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
 | PR #83 | 16:9 console background: sides from patches of the original's grain, no mirror |
+| PR #NN | renderer test suite: first full run on the GTX 1080 Ti |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1932,13 +1934,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #83
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #NN
+  Renderer test suite: the first full run (20 demos, software, OpenGL and
+  Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
+  `tools/rendertest/results/2026-12-16-gtx1080ti`; changelog hashes for PRs
+  #66 and #83.
+  - `pending` isnotnullable (Opus 5.5): Renderer test suite: first full run on the GTX 1080 Ti
+
+- **`0ca1b29`** · 2026-12-16 02:49 · isnotnullable (Opus 5.5) · merge of PR #83
   16:9 console background: each side is the original's row shading plus
   patches of its grain from random places, instead of a mirror image.
   - `b14cb32` isnotnullable (Opus 5.5): 16:9 console: quilt the sides from the original's grain instead of mirroring
   - `7080dce` isnotnullable (Opus 5.5): Docs: quilted console sides
   - `0045a15` isnotnullable (Opus 5.5): Changelog: PR #83
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #83 ready to merge
+  - `9d4a6d9` isnotnullable (Opus 5.5): Changelog: PR #83 ready to merge
 
 - **`876f94c`** · 2026-12-16 02:34 · isnotnullable (Opus 5.5) · merge of PR #81
   Builds pin real-world behaviour instead of "undefined behaviour":
@@ -2003,7 +2012,7 @@ they were re-authored in UTC with the same content.)
   - `dd3c3f3` isnotnullable (Opus 5.5): Changelog: PR #76
   - `9f315bf` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
 
-- **`c218b5a`** · 2026-12-15 22:45 · isnotnullable (Opus 5.5) · merge of PR #66
+- **`c218b5a`** · 2026-12-15 22:37 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
   fixed 100 frames of game time a second with seeded effects and reads
   every frame back; `rtcompare` compares the renderers frame by frame as
