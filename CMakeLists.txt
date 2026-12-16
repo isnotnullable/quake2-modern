@@ -50,9 +50,8 @@ endif()
 #   read the bytes), null checks are kept even after a dereference, and
 #   loops without side effects are not assumed to end.
 # MSVC does no type-based alias analysis and keeps null checks already;
-# its optimizer does assume signed overflow cannot happen, which
-# /d2UndefIntOverflow- turns off (undocumented, also used by Firefox and
-# WebKit for the same reason).  See "Real-world behaviour" in MODERN_CHANGES.md.
+# its optimizer may assume signed overflow cannot happen, and the only
+# switch against that is undocumented (see below).  See "Real-world behaviour" in MODERN_CHANGES.md.
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   # -fwrapv-pointer is GCC 8+ and Clang 20+; GCC's -fno-strict-overflow
   # means both wraps (Clang before 20 takes it and ignores it, so GCC only).
@@ -73,7 +72,19 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   endforeach()
   unset(CMAKE_REQUIRED_FLAGS)
 elseif(MSVC)
-  add_compile_options($<$<COMPILE_LANGUAGE:C>:/d2UndefIntOverflow->)
+  # MSVC's optimizer may assume signed overflow can't happen. Its only
+  # switch against that is undocumented and has changed name over the
+  # years, and current compilers reject both spellings (error C1007), so
+  # each is tried and used only if this compiler takes it.
+  include(CheckCCompilerFlag)
+  foreach(flag /d2UndefIntOverflow- /d2SSAOptimizerUndefinedIntOverflow-)
+    string(MAKE_C_IDENTIFIER "HAS${flag}" var)
+    check_c_compiler_flag(${flag} ${var})
+    if(${var})
+      add_compile_options($<$<COMPILE_LANGUAGE:C>:${flag}>)
+      break()
+    endif()
+  endforeach()
 endif()
 
 if(MSVC)

@@ -98,7 +98,7 @@ Ground rules for everything below:
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 - Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
-- Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags and MSVC's `/d2UndefIntOverflow-`, bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
+- Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 
 ### In progress
 
@@ -552,14 +552,18 @@ real-world behaviour official, in `CMakeLists.txt`, for every target
 
 | Behaviour | GCC / Clang | MSVC |
 |---|---|---|
-| Signed integer overflow wraps (two's complement) | `-fwrapv` | `/d2UndefIntOverflow-` (undocumented; Firefox and WebKit use it for the same reason) |
+| Signed integer overflow wraps (two's complement) | `-fwrapv` | no switch: see below |
 | Pointer arithmetic wraps | `-fwrapv-pointer` (GCC 8+, Clang 20+), `-fno-strict-overflow` (GCC) | not exploited |
 | No type-based alias analysis: pointer casts and union punning read the bytes | `-fno-strict-aliasing` | MSVC never does type-based alias analysis |
 | Null checks kept even after a dereference | `-fno-delete-null-pointer-checks` | MSVC doesn't remove them |
 | Loops with no side effects are not assumed to end | `-fno-finite-loops` (GCC 10+, Clang 12+) | not exploited |
 
 Each GCC/Clang flag is checked first, and one the compiler doesn't know is
-left out. There are no C++ units; if one is added, union punning works there
+left out. MSVC is the gap: since its 2016 optimizer it may assume signed
+overflow can't happen, and the only switch against that is undocumented
+(`/d2UndefIntOverflow-`, earlier `/d2SSAOptimizerUndefinedIntOverflow-`).
+The build tries both, but the Visual Studio 2022 in CI rejects both
+(error C1007), so MSVC builds get neither; the MinGW builds have the full set. There are no C++ units; if one is added, union punning works there
 too under these flags (GCC, Clang and MSVC all define it in practice).
 `tools/discord-mock` and `tools/portmap-test` build their test programs with
 the same flags. The Visual C++ 6 project files and the 1997 makefiles
@@ -1931,7 +1935,7 @@ they were re-authored in UTC with the same content.)
   Builds pin real-world behaviour instead of "undefined behaviour":
   `-fwrapv`, `-fwrapv-pointer`, `-fno-strict-aliasing`,
   `-fno-delete-null-pointer-checks`, `-fno-finite-loops` on GCC/Clang,
-  `/d2UndefIntOverflow-` on MSVC, bridge32 included; demo1 fps unchanged,
+  bridge32 included (MSVC has no working switch for signed overflow); demo1 fps unchanged,
   frames pixel-identical.
 
 - **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
