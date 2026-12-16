@@ -1755,8 +1755,9 @@ they were re-authored in UTC with the same content.)
   before/after slider, the full-run command per setting), for both upscalers.
   `upscale.ps1 -Gui`, `-Preview`/`-Sweep`, `-Model` (animevideov3, x4plus,
   x4plus-anime, lanczos), `-Denoise`, `-Interp` (RIFE model or none),
-  `-Deband`, `-Sharpen`, `-Grain`; videos are re-made when their settings
-  change; `upscale.sh` gets `DEBAND`, `SHARPEN`, `GRAIN`.
+  `-Deband` (now on by default), `-Sharpen` (unsharp mask), `-Grain`; videos
+  are re-made when their settings change; `upscale.sh` gets `DEBAND`,
+  `SHARPEN`, `GRAIN`. Defaults chosen from previews on the owner's PC.
 
 - **`b3ef7a7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
   upscale-cinematics: any output size, desktop resolution by default.

@@ -23,7 +23,8 @@ video) with those settings and opens a page in your browser: the original and ev
 setting you have previewed so far side by side, zoom from fit to 8x, nearest or smooth
 scaling, a before/after slider (click two captions) and, for each setting, the command
 line that makes the full set with it. **Compare in preview** makes one preview per value
-of one option (every model, five sharpen steps, and so on). **Run full** makes all the
+of one option (every model; denoise 0/2/4/6/10; sharpen 0 to 1 in quarters; grain
+0/4/8/12/20). **Run full** makes all the
 videos. Without the window: `-Preview` (with `-Sweep <option>`), and `-PreviewReset`
 starts the page over. Previews live in `upscale-work\preview`.
 
@@ -34,8 +35,8 @@ starts the page over. Previews live in `upscale-work\preview`.
 | `-Interp` | `rife-v4.6` | `rife-v4`, `rife-anime`, or `none` to keep 14 fps |
 | `-Resolution` | `desktop` | output size, see below |
 | `-Stretch` | off | fill the size instead of fitting 4:3 inside it |
-| `-Deband` | off | smooths stepped gradients from the 256-colour palette |
-| `-Sharpen 0..1` | 0 | contrast adaptive sharpening at the output size |
+| `-Deband` | on | smooths stepped gradients from the 256-colour palette in dark backgrounds, edges untouched; `-Deband:$false` turns it off |
+| `-Sharpen 0..1` | 0 | unsharp mask at the output size; 1 is strong and can halo |
 | `-Grain 0..20` | 0 | fine moving film grain at the output size |
 | `-Quality 0..10` | 9 | Theora quality |
 
@@ -43,6 +44,15 @@ Each combination of model, denoise and interpolation keeps its own frames in the
 folder, so going back to one costs nothing, and changing only the output options
 (size, deband, sharpen, grain, quality) re-encodes from the kept frames, a minute or two
 per video. A video is re-made when its settings differ from the ones it was made with.
+
+What the previews showed on the owner's PC (6 frames at 1920x1440, GTX 1080 Ti): the model
+matters most. animevideov3 removes the dithering and keeps edges clean, with slightly
+blotchy dark flat areas; x4plus is crisper and more "plastic"; x4plus-anime is flattest,
+with the strongest contour steps in dark gradients; Lanczos keeps the dither as a checker
+texture. Deband softens those contour steps without touching edges, so it is on by
+default. Denoise, sharpen and grain change little at low values, so the comparison steps
+go up to their strong end. RIFE warps fast debris a little (the end cinematic); slow
+pans stay stable.
 
 Output size: your desktop resolution by default, or any size with `-Resolution WxH`
 (Linux: `RES=WxH`). The picture keeps its 4:3 shape and fits inside that size, so a

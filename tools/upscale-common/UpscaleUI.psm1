@@ -77,6 +77,8 @@ function Expand-UpscaleSweep([object[]]$Options, [hashtable]$Values, $Sweep) {
 		"choice" { (Get-OptionChoiceList $d).Value }
 		"switch" { @($false, $true) }
 		"number" {
+			# a tool can give the values worth comparing
+			if ($d.SweepValues) { @($d.SweepValues); break }
 			$step = if ($d.Step) { [double]$d.Step } else { 1 }
 			$c = [double]$Values[$d.Name]
 			$dec = if ($null -ne $d.Decimals) { [int]$d.Decimals } else { 0 }
@@ -114,7 +116,10 @@ function Format-UpscaleArgs([object[]]$Options, [hashtable]$Values) {
 	$a = @()
 	foreach ($d in $Options) {
 		$x = $Values[$d.Name]
-		if ($d.Type -eq "switch") { if ($x) { $a += "-$($d.Name)" }; continue }
+		if ($d.Type -eq "switch") {
+			if ([bool]$x -ne [bool]$d.Default) { $a += $(if ($x) { "-$($d.Name)" } else { "-$($d.Name):`$false" }) }
+			continue
+		}
 		if ([string]$x -eq [string]$d.Default) { continue }
 		$s = [string]$x
 		if ($d.Type -eq "number") { $s = ([double]$x).ToString([Globalization.CultureInfo]::InvariantCulture) }
@@ -156,7 +161,9 @@ function Show-UpscaleOptions {
 		$page = New-Object System.Windows.Forms.TabPage
 		$page.Text = $g
 		$grid = New-Object System.Windows.Forms.TableLayoutPanel
-		$grid.Dock = "Fill"; $grid.AutoScroll = $true; $grid.ColumnCount = 2
+		# the grid takes its own height and the tab scrolls only when it must
+		$page.AutoScroll = $true
+		$grid.Dock = "Top"; $grid.AutoSize = $true; $grid.AutoSizeMode = "GrowAndShrink"; $grid.ColumnCount = 2
 		$grid.Padding = New-Object System.Windows.Forms.Padding(8)
 		[void]$grid.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle("AutoSize")))
 		[void]$grid.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle("Percent", 100)))
@@ -385,7 +392,12 @@ function Write-UpscalePreviewPage {
 	$index = Join-Path $Dir "index.html"
 	Set-Content -Encoding UTF8 $index $html
 	if ($Open) {
-		try { Start-Process $index } catch { Write-Host "Open $index in your browser" }
+		# explorer hands the page to the default browser and returns at once;
+		# Start-Process on the .html itself could wait on the browser
+		try {
+			if ($env:OS -eq "Windows_NT") { Start-Process -FilePath "explorer.exe" -ArgumentList "`"$index`"" }
+			else { Start-Process $index }
+		} catch { Write-Host "Open $index in your browser" }
 	}
 	return $index
 }

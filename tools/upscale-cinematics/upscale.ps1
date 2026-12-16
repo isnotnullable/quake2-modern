@@ -38,7 +38,7 @@ param(
 	[string]$Model = "realesr-animevideov3",	# realesrgan-x4plus, realesrgan-x4plus-anime, lanczos (no AI)
 	[string]$Interp = "rife-v4.6",			# none (keep 14 fps), rife-v4, rife-anime
 	[int]$Denoise = 0,				# 0-10, before upscaling
-	[switch]$Deband,
+	[switch]$Deband,				# on unless -Deband:$false
 	[double]$Sharpen = 0,				# 0-1, contrast adaptive sharpening after scaling
 	[int]$Grain = 0,				# 0-20, film grain at the output size
 	[int]$Quality = 9,				# theora quality 0-10
@@ -66,6 +66,7 @@ function Invoke-Native([scriptblock]$Block) {
 	try { & $Block } finally { $ErrorActionPreference = $saved }
 }
 
+if (-not $PSBoundParameters.ContainsKey("Deband")) { $Deband = $true }
 # old spelling: -Interp 1 / -Interp 0
 if ($Interp -eq "1") { $Interp = "rife-v4.6" } elseif ($Interp -eq "0") { $Interp = "none" }
 
@@ -115,7 +116,7 @@ $Defs = @(
 			@{ Value = "realesrgan-x4plus-anime"; Label = "x4plus-anime: flat, clean shading" },
 			@{ Value = "lanczos"; Label = "no AI (Lanczos only), for comparison" })
 		Help = "Real-ESRGAN model for the 4x upscale (320x240 to 1280x960)." },
-	@{ Name = "Denoise"; Label = "Denoise before upscaling"; Type = "number"; Group = "Upscale"; Default = 0; Min = 0; Max = 10; Step = 1
+	@{ Name = "Denoise"; Label = "Denoise before upscaling"; Type = "number"; Group = "Upscale"; Default = 0; Min = 0; Max = 10; Step = 1; SweepValues = @(0, 2, 4, 6, 10)
 		Help = "Smooths the 8-bit palette dithering before the AI sees it (hqdn3d, spatial and temporal). 0 = off. Higher is cleaner but loses fine detail." },
 	@{ Name = "Interp"; Label = "Frame interpolation"; Type = "choice"; Group = "Upscale"; Default = "rife-v4.6"
 		Choices = @(
@@ -128,11 +129,11 @@ $Defs = @(
 		Help = "desktop = your primary monitor's resolution, or WxH such as 2560x1440. The 4:3 picture fits inside it unless Stretch is on." },
 	@{ Name = "Stretch"; Label = "Stretch to fill the size"; Type = "switch"; Group = "Output"; Default = $false
 		Help = "Fill the output size exactly instead of keeping the 4:3 picture shape." },
-	@{ Name = "Deband"; Label = "Deband"; Type = "switch"; Group = "Output"; Default = $false
-		Help = "Smooths stepped colour gradients left by the 256-colour palette." },
-	@{ Name = "Sharpen"; Label = "Sharpen"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 1; Step = 0.1; Decimals = 1
-		Help = "Contrast adaptive sharpening at the output size. 0 = off." },
-	@{ Name = "Grain"; Label = "Film grain"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 20; Step = 2
+	@{ Name = "Deband"; Label = "Deband"; Type = "switch"; Group = "Output"; Default = $true
+		Help = "Smooths stepped colour gradients left by the 256-colour palette (dark backgrounds); edges stay sharp. On by default." },
+	@{ Name = "Sharpen"; Label = "Sharpen"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 1; Step = 0.25; Decimals = 2; SweepValues = @(0, 0.25, 0.5, 0.75, 1)
+		Help = "Unsharp mask at the output size; 1 is strong and can halo. 0 = off." },
+	@{ Name = "Grain"; Label = "Film grain"; Type = "number"; Group = "Output"; Default = 0; Min = 0; Max = 20; Step = 2; SweepValues = @(0, 4, 8, 12, 20)
 		Help = "Fine moving grain at the output size, to hide the smooth plastic look AI upscales can have. 0 = off." },
 	@{ Name = "Quality"; Label = "Theora quality"; Type = "number"; Group = "Output"; Default = 9; Min = 0; Max = 10; Step = 1; NoSweep = $true
 		Help = "Video encoder quality, 10 = best. Bigger files at higher values." },
@@ -202,7 +203,9 @@ function Get-PostFilter([hashtable]$c, [int]$w, [int]$h) {
 	$f = @()
 	if ($c.Deband) { $f += "deband=1thr=0.02:2thr=0.02:3thr=0.02:range=16:blur=1" }
 	$f += "scale=${w}:${h}:flags=lanczos"
-	if ([double]$c.Sharpen -gt 0) { $f += "cas=strength=" + ([double]$c.Sharpen).ToString([Globalization.CultureInfo]::InvariantCulture) }
+	# unsharp mask on luma, 5x5, amount up to 2: contrast adaptive sharpening
+	# (cas) barely changed an AI upscale that is already crisp
+	if ([double]$c.Sharpen -gt 0) { $f += "unsharp=luma_msize_x=5:luma_msize_y=5:luma_amount=" + (2 * [double]$c.Sharpen).ToString([Globalization.CultureInfo]::InvariantCulture) }
 	if ([int]$c.Grain -gt 0) { $f += "noise=c0s=$([int]$c.Grain):c0f=t+u" }
 	return ($f -join ",")
 }
@@ -356,7 +359,8 @@ function Invoke-Preview([object[]]$sets) {
 					Copy-Item -Force (Join-Path $s.Source.Src ("{0:d6}.png" -f ($start + $k))) (Join-Path $cd ("{0:d6}.png" -f ($k + 1)))
 				}
 			}
-			$srcClip = Join-Path $cd "original.webm"
+			# beside the frame folder, not in it: RIFE reads every file in its input folder
+			$srcClip = Join-Path $win "$id-clip$len-original.webm"
 			if (-not (Test-Path $srcClip)) {
 				Invoke-Native { & $Ffmpeg -v error -y -framerate 14 -i (Join-Path $cd "%06d.png") -c:v libvpx-vp9 -lossless 1 -pix_fmt yuv444p $srcClip 2>$null }
 			}
@@ -395,11 +399,8 @@ function Invoke-Preview([object[]]$sets) {
 		}
 		$runOpts = $Defs | Where-Object { $PreviewOnly -notcontains $_.Name }
 		$args1 = Format-UpscaleArgs $runOpts $c
-		$label = if ($Sweep -and $c.ContainsKey($Sweep)) {
-			$d = $Defs | Where-Object { $_.Name -eq $Sweep }
-			$rest = Format-UpscaleArgs ($runOpts | Where-Object { $_.Name -ne $Sweep }) $c
-			"$($d.Label): $($c[$Sweep])" + $(if ($rest) { "  ($rest)" } else { "" })
-		} elseif ($args1) { $args1 } else { "default settings" }
+		# the same settings always get the same label, whichever sweep made them
+		$label = if ($args1) { $args1 } else { "default settings" }
 		$cmd = "powershell -ExecutionPolicy Bypass -File `"$PSCommandPath`" -GameDir `"$GameDir`""
 		if ($args1) { $cmd += " $args1" }
 		$pageSets += @{ Id = $setId; Label = $label; Summary = (Format-UpscaleSummary $runOpts $c) + " | $($size[0])x$($size[1])"; Command = $cmd }
