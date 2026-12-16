@@ -1940,11 +1940,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #85
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5)
+  Changelog: PR #85 merge hash filled in.
+- **`9314e93`** · 2026-12-16 12:21 · isnotnullable (Opus 5.5) · merge of PR #85
   Vulkan: reading frames back no longer allocates a command buffer each
   time, so long renderer test captures don't run out of memory near 95,000
   frames.
-  - `pending` isnotnullable (Opus 5.5): Vulkan: reuse the one-shot command buffer
+  - `de88e74` isnotnullable (Opus 5.5): Vulkan: reuse the one-shot command buffer
 - **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
   Renderer test suite: the first full run (20 demos, software, OpenGL and
   Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
