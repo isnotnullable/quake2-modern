@@ -92,6 +92,10 @@ if(MSVC)
   set(CMAKE_C_FLAGS_RELEASE "/O2 /Ob2 /DNDEBUG")
 else()
   add_compile_options(-w -fcommon)
+  # no fused multiply-adds: a*b+c rounds twice on every CPU, so floating
+  # point gives the same bits on x86 and ARM (q_shared.c's maths, the
+  # renderers' frame hashes)
+  add_compile_options(-ffp-contract=off)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i.86|x86)$" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     # SSE2 scalar math instead of x87.  This matters a lot for the software
     # renderer's C paths: on x87 every (int)float cast compiles to a pair of
