@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upscale preview</title>
+<style>
+:root { --bg: #16181b; --panel: #202328; --line: #33373e; --text: #e6e6e6; --dim: #9aa0a8; --accent: #d9a441; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; }
+h1 { font-size: 17px; margin: 0 0 8px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.bar label { color: var(--dim); }
+button, select { background: #2c3036; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; font: inherit; cursor: pointer; }
+button.on { border-color: var(--accent); color: var(--accent); }
+.hint { color: var(--dim); font-size: 12px; }
+#setsBox { border-bottom: 1px solid var(--line); padding: 6px 16px; }
+#setsBox > summary { cursor: pointer; color: var(--dim); padding: 2px 0; }
+#sets { display: grid; gap: 3px; max-height: 32vh; overflow: auto; padding-top: 4px; }
+.set { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: start; padding: 3px 8px; background: var(--panel); border-radius: 4px; }
+.set details > summary { cursor: pointer; list-style: none; }
+.set .lab { font-weight: 600; }
+.set .sum, .set .time { color: var(--dim); font-size: 12px; }
+.set code { display: block; font-size: 12px; color: #c8d0da; word-break: break-all; }
+main { padding: 12px 16px 40px; }
+.sample { margin: 0 0 22px; }
+.sample h2 { font-size: 15px; margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; }
+.kind { font-size: 11px; font-weight: 600; color: #111; background: var(--accent); border-radius: 3px; padding: 1px 6px; }
+.row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+figure { margin: 0; flex: 0 0 auto; background: var(--panel); border: 2px solid transparent; border-radius: 5px; padding: 4px; }
+figure.sel { border-color: var(--accent); }
+figcaption { font-size: 12px; color: var(--dim); padding: 3px 2px 0; max-width: var(--vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.view { width: var(--vw); height: var(--vh); overflow: auto; background: #0c0d0f; }
+.view img, .view video { display: block; }
+.px img, .px video { image-rendering: pixelated; image-rendering: crisp-edges; }
+.missing { width: var(--vw); height: var(--vh); display: grid; place-items: center; color: var(--dim); font-size: 12px; background: #0c0d0f; }
+#cmp { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; z-index: 10; flex-direction: column; }
+#cmp.open { display: flex; }
+#cmp .top { display: flex; gap: 12px; align-items: center; padding: 8px 14px; }
+#cmp .stage { flex: 1; overflow: auto; position: relative; cursor: ew-resize; }
+#cmp .pair { position: relative; margin: auto; }
+#cmp .pair > * { position: absolute; left: 0; top: 0; }
+#cmp .cut { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
+#cmp .tagl, #cmp .tagr { position: fixed; bottom: 12px; background: rgba(0,0,0,.7); padding: 2px 8px; border-radius: 3px; font-size: 12px; }
+#cmp .tagl { left: 14px; } #cmp .tagr { right: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="bar">
+    <span><label>Zoom</label> <span id="zoom"></span></span>
+    <span><label>Scaling</label> <button id="px">nearest</button></span>
+    <span><label>Tile</label> <select id="size"><option value="240">small</option><option value="360">medium</option><option value="540" selected>large</option><option value="800">huge</option><option value="1200">full</option></select></span>
+    <span class="hint">1x shows the upscaled pictures pixel for pixel, with the original stretched to the same size; "fit" shrinks everything into the tile. Click two captions to compare them with a slider. Scroll a picture to pan; the row follows.</span>
+  </div>
+</header>
+<details id="setsBox" open><summary id="setsHead">Previewed settings</summary><div id="sets"></div></details>
+<main id="samples"></main>
+<div id="cmp">
+  <div class="top"><b id="cmpTitle"></b><span class="hint">Move the mouse to slide; Esc closes.</span><button id="cmpClose">Close</button></div>
+  <div class="stage" id="stage"><div class="pair" id="pair"></div><div class="cut" id="cut"></div></div>
+  <span class="tagl" id="tagl"></span><span class="tagr" id="tagr"></span>
+</div>
+<script>
+const M = /*MANIFEST*/null;
+const zooms = ["fit", 1, 2, 4, 8];
+const key = "upscale-preview:" + (M && M.title || "");
+const saved = JSON.parse(localStorage.getItem(key) || "{}");
+const st = { zoom: saved.zoom ?? 1, px: saved.px ?? !!(M && M.pixelated), size: saved.size ?? 540, hidden: saved.hidden || {} };
+let sel = [];
+const save = () => localStorage.setItem(key, JSON.stringify(st));
+const el = (t, a = {}, ...kids) => { const e = document.createElement(t); Object.assign(e, a); for (const k of kids) e.append(k); return e; };
+const isVid = p => /\.(webm|mp4|ogv)$/i.test(p || "");
+const media = p => isVid(p) ? el("video", { src: p, autoplay: true, loop: true, muted: true, playsInline: true }) : el("img", { src: p, loading: "lazy" });
+
+function bar() {
+  document.getElementById("title").textContent = document.title = (M && M.title) || "Upscale preview";
+  const z = document.getElementById("zoom"); z.innerHTML = "";
+  for (const v of zooms) {
+    const b = el("button", { textContent: v === "fit" ? "fit" : v + "x" });
+    if (v === st.zoom) b.className = "on";
+    b.onclick = () => { st.zoom = v; save(); bar(); render(); };
+    z.append(b, " ");
+  }
+  const px = document.getElementById("px");
+  px.textContent = st.px ? "nearest (pixels)" : "smooth";
+  px.onclick = () => { st.px = !st.px; save(); bar(); render(); };
+  const sz = document.getElementById("size");
+  sz.value = st.size; sz.onchange = () => { st.size = +sz.value; save(); render(); };
+}
+
+// two sets with one label (defaults changed between previews) get their time added
+function labels() {
+  const n = {};
+  for (const s of M.sets || []) n[s.label] = (n[s.label] || 0) + 1;
+  for (const s of M.sets || []) s.shown = n[s.label] > 1 && s.time ? `${s.label} (${s.time.slice(11)})` : s.label;
+}
+
+function sets() {
+  labels();
+  const box = document.getElementById("sets"); box.innerHTML = "";
+  for (const s of (M.sets || []).slice().reverse()) {
+    const cb = el("input", { type: "checkbox", checked: !st.hidden[s.id] });
+    cb.onchange = () => { if (cb.checked) delete st.hidden[s.id]; else st.hidden[s.id] = 1; save(); render(); };
+    const copy = el("button", { textContent: "copy command" });
+    copy.onclick = () => navigator.clipboard.writeText(s.command || "").then(() => { copy.textContent = "copied"; setTimeout(() => copy.textContent = "copy command", 1200); });
+    box.append(el("div", { className: "set" }, cb,
+      el("details", {}, el("summary", {}, el("span", { className: "lab", textContent: s.shown + "  " }), el("span", { className: "time", textContent: (s.time || "") + "  (details)" })),
+        el("div", { className: "sum", textContent: s.summary || "" }), s.command ? el("code", { textContent: s.command }) : ""),
+      s.command ? copy : el("span")));
+  }
+  document.getElementById("setsHead").textContent = `Previewed settings (${(M.sets || []).length}): untick to hide, open one for its settings and command line`;
+}
+
+// size every picture in a row to the same box, scaled from the largest one
+function layout(row) {
+  const items = [...row.querySelectorAll(".view > img, .view > video")];
+  const natW = Math.max(...items.map(i => i.naturalWidth || i.videoWidth || 0));
+  const natH = Math.max(...items.map(i => i.naturalHeight || i.videoHeight || 0));
+  if (!natW || !natH) return;
+  const vw = st.size, vh = Math.round(st.size * natH / natW);
+  row.style.setProperty("--vw", vw + "px"); row.style.setProperty("--vh", vh + "px");
+  const w = st.zoom === "fit" ? vw : natW * st.zoom / (window.devicePixelRatio || 1);
+  for (const i of items) { i.style.width = w + "px"; i.style.height = (w * natH / natW) + "px"; }
+  // start zoomed views on the middle of the picture, where the action is
+  row._sync = true;
+  for (const v of row.querySelectorAll(".view")) { v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; v.scrollTop = (v.scrollHeight - v.clientHeight) / 2; }
+  requestAnimationFrame(() => row._sync = false);
+}
+
+function render() {
+  const main = document.getElementById("samples"); main.innerHTML = "";
+  const shown = (M.sets || []).filter(s => !st.hidden[s.id]);
+  for (const smp of M.samples || []) {
+    const row = el("div", { className: "row" + (st.px ? " px" : "") });
+    row.style.setProperty("--vw", st.size + "px"); row.style.setProperty("--vh", Math.round(st.size * .75) + "px");
+    const cols = [{ id: "_src", label: "original", path: smp.source }].concat(shown.map(s => ({ id: s.id, label: s.shown, path: smp.results && smp.results[s.id] })));
+    for (const c of cols) {
+      const fig = el("figure");
+      const cap = el("figcaption", { textContent: c.label, title: c.label });
+      if (c.path) {
+        const m = media(c.path);
+        m.onload = m.onloadedmetadata = () => layout(row);
+        const v = el("div", { className: "view" }, m);
+        v.onscroll = () => {
+          if (row._sync) return; row._sync = true;
+          const fx = v.scrollLeft / Math.max(1, v.scrollWidth - v.clientWidth), fy = v.scrollTop / Math.max(1, v.scrollHeight - v.clientHeight);
+          for (const o of row.querySelectorAll(".view")) if (o !== v) { o.scrollLeft = fx * (o.scrollWidth - o.clientWidth); o.scrollTop = fy * (o.scrollHeight - o.clientHeight); }
+          requestAnimationFrame(() => row._sync = false);
+        };
+        fig.append(v, cap);
+        cap.onclick = () => pick(fig, { label: c.label, path: c.path, sample: smp.name });
+      } else fig.append(el("div", { className: "missing", textContent: "not in this preview" }), cap);
+      row.append(fig);
+    }
+    main.append(el("section", { className: "sample" },
+      el("h2", {}, smp.kind ? el("span", { className: "kind", textContent: smp.kind }) : "", smp.name || smp.id), row));
+  }
+  sel = [];
+}
+
+function pick(fig, item) {
+  if (sel.length && sel[0].item.sample !== item.sample) { sel.forEach(s => s.fig.classList.remove("sel")); sel = []; }
+  const i = sel.findIndex(s => s.fig === fig);
+  if (i >= 0) { fig.classList.remove("sel"); sel.splice(i, 1); return; }
+  fig.classList.add("sel"); sel.push({ fig, item });
+  if (sel.length === 2) { compare(sel[0].item, sel[1].item); sel.forEach(s => s.fig.classList.remove("sel")); sel = []; }
+}
+
+function compare(a, b) {
+  const cmp = document.getElementById("cmp"), pair = document.getElementById("pair"), stage = document.getElementById("stage"), cut = document.getElementById("cut");
+  document.getElementById("cmpTitle").textContent = a.sample;
+  document.getElementById("tagl").textContent = a.label; document.getElementById("tagr").textContent = b.label;
+  pair.innerHTML = "";
+  pair.className = "pair" + (st.px ? " px" : "");
+  const ma = media(a.path), mb = media(b.path);
+  pair.append(mb, ma);
+  let split = .5;
+  const size = () => {
+    const nw = Math.max(ma.naturalWidth || ma.videoWidth || 0, mb.naturalWidth || mb.videoWidth || 0);
+    const nh = Math.max(ma.naturalHeight || ma.videoHeight || 0, mb.naturalHeight || mb.videoHeight || 0);
+    if (!nw) return;
+    let w = st.zoom === "fit" ? Math.min(stage.clientWidth, stage.clientHeight * nw / nh) : nw * st.zoom / (window.devicePixelRatio || 1);
+    const h = w * nh / nw;
+    for (const m of [ma, mb]) { m.style.width = w + "px"; m.style.height = h + "px"; }
+    pair.style.width = w + "px"; pair.style.height = h + "px";
+    pair.style.marginTop = Math.max(0, (stage.clientHeight - h) / 2) + "px";
+    draw();
+  };
+  const draw = () => {
+    const w = pair.offsetWidth;
+    ma.style.clipPath = `inset(0 ${(1 - split) * w}px 0 0)`;
+    cut.style.left = (pair.offsetLeft + split * w - stage.scrollLeft) + "px";
+  };
+  for (const m of [ma, mb]) { m.onload = m.onloadedmetadata = size; }
+  stage.onmousemove = e => { const r = pair.getBoundingClientRect(); split = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); draw(); };
+  stage.onscroll = draw;
+  window.onresize = size;
+  cmp.classList.add("open");
+}
+document.getElementById("cmpClose").onclick = () => document.getElementById("cmp").classList.remove("open");
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("cmp").classList.remove("open"); });
+
+if (!M) document.body.textContent = "No preview data.";
+else { bar(); sets(); render(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 380" width="940" height="380" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="940" height="380" fill="#ffffff"/>
+<text x="56" y="30" font-size="17" font-weight="600" fill="#1f1f1f">Commits written per hour: with the owner giving feedback, and AI left alone</text>
+<text x="56" y="52" font-size="13" fill="#5c5c5c">277 commits on main from 2026-12-14 17:17 to 2026-12-16 17:00 UTC; shaded: the owner was writing to the AI</text>
+<rect x="56" y="64" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="74" y="74" font-size="12" fill="#1f1f1f">with the owner</text>
+<rect x="186" y="64" width="12" height="12" rx="2" fill="#e0802b"/>
+<text x="204" y="74" font-size="12" fill="#1f1f1f">AI alone</text>
+<rect x="61.1" y="96" width="184.8" height="214" fill="#eef4fc"/>
+<rect x="432.5" y="96" width="17.7" height="214" fill="#eef4fc"/>
+<rect x="469.1" y="96" width="56.4" height="214" fill="#eef4fc"/>
+<rect x="539.0" y="96" width="19.2" height="214" fill="#eef4fc"/>
+<rect x="601.1" y="96" width="28.8" height="214" fill="#eef4fc"/>
+<rect x="651.2" y="96" width="20.7" height="214" fill="#eef4fc"/>
+<rect x="690.8" y="96" width="12.6" height="214" fill="#eef4fc"/>
+<rect x="916.4" y="96" width="3.6" height="214" fill="#eef4fc"/>
+<line x1="56" x2="920" y1="310.0" y2="310.0" stroke="#e7e7e7"/>
+<text x="48" y="314.0" font-size="11" text-anchor="end" fill="#5c5c5c">0</text>
+<line x1="56" x2="920" y1="256.5" y2="256.5" stroke="#e7e7e7"/>
+<text x="48" y="260.5" font-size="11" text-anchor="end" fill="#5c5c5c">10</text>
+<line x1="56" x2="920" y1="203.0" y2="203.0" stroke="#e7e7e7"/>
+<text x="48" y="207.0" font-size="11" text-anchor="end" fill="#5c5c5c">20</text>
+<line x1="56" x2="920" y1="149.5" y2="149.5" stroke="#e7e7e7"/>
+<text x="48" y="153.5" font-size="11" text-anchor="end" fill="#5c5c5c">30</text>
+<line x1="56" x2="920" y1="96.0" y2="96.0" stroke="#e7e7e7"/>
+<text x="48" y="100.0" font-size="11" text-anchor="end" fill="#5c5c5c">40</text>
+<rect x="93.0" y="267.2" width="16.0" height="42.8" fill="#257de0"><title>2026-12-14 19:00 UTC: 8 commits, with the owner</title></rect>
+<rect x="111.0" y="208.3" width="16.0" height="101.7" fill="#257de0"><title>2026-12-14 20:00 UTC: 19 commits, with the owner</title></rect>
+<rect x="129.0" y="245.8" width="16.0" height="64.2" fill="#257de0"><title>2026-12-14 21:00 UTC: 12 commits, with the owner</title></rect>
+<rect x="147.0" y="240.4" width="16.0" height="69.6" fill="#257de0"><title>2026-12-14 22:00 UTC: 13 commits, with the owner</title></rect>
+<rect x="165.0" y="170.9" width="16.0" height="139.1" fill="#257de0"><title>2026-12-14 23:00 UTC: 26 commits, with the owner</title></rect>
+<rect x="183.0" y="144.2" width="16.0" height="165.8" fill="#257de0"><title>2026-12-15 00:00 UTC: 31 commits, with the owner</title></rect>
+<rect x="201.0" y="208.3" width="16.0" height="101.7" fill="#257de0"><title>2026-12-15 01:00 UTC: 19 commits, with the owner</title></rect>
+<rect x="219.0" y="224.4" width="16.0" height="85.6" fill="#257de0"><title>2026-12-15 02:00 UTC: 16 commits, with the owner</title></rect>
+<rect x="237.0" y="256.5" width="16.0" height="53.5" fill="#257de0"><title>2026-12-15 03:00 UTC: 10 commits, with the owner</title></rect>
+<rect x="237.0" y="213.7" width="16.0" height="42.8" fill="#e0802b"><title>2026-12-15 03:00 UTC: 8 commits, AI alone</title></rect>
+<rect x="255.0" y="277.9" width="16.0" height="32.1" fill="#e0802b"><title>2026-12-15 04:00 UTC: 6 commits, AI alone</title></rect>
+<rect x="273.0" y="277.9" width="16.0" height="32.1" fill="#e0802b"><title>2026-12-15 05:00 UTC: 6 commits, AI alone</title></rect>
+<rect x="291.0" y="299.3" width="16.0" height="10.7" fill="#e0802b"><title>2026-12-15 06:00 UTC: 2 commits, AI alone</title></rect>
+<rect x="417.0" y="304.6" width="16.0" height="5.4" fill="#257de0"><title>2026-12-15 13:00 UTC: 1 commits, with the owner</title></rect>
+<rect x="435.0" y="283.2" width="16.0" height="26.8" fill="#257de0"><title>2026-12-15 14:00 UTC: 5 commits, with the owner</title></rect>
+<rect x="471.0" y="272.6" width="16.0" height="37.4" fill="#257de0"><title>2026-12-15 16:00 UTC: 7 commits, with the owner</title></rect>
+<rect x="489.0" y="165.6" width="16.0" height="144.4" fill="#257de0"><title>2026-12-15 17:00 UTC: 27 commits, with the owner</title></rect>
+<rect x="507.0" y="272.6" width="16.0" height="37.4" fill="#257de0"><title>2026-12-15 18:00 UTC: 7 commits, with the owner</title></rect>
+<rect x="525.0" y="304.6" width="16.0" height="5.4" fill="#257de0"><title>2026-12-15 19:00 UTC: 1 commits, with the owner</title></rect>
+<rect x="525.0" y="299.3" width="16.0" height="5.3" fill="#e0802b"><title>2026-12-15 19:00 UTC: 1 commits, AI alone</title></rect>
+<rect x="543.0" y="235.1" width="16.0" height="74.9" fill="#257de0"><title>2026-12-15 20:00 UTC: 14 commits, with the owner</title></rect>
+<rect x="579.0" y="293.9" width="16.0" height="16.1" fill="#e0802b"><title>2026-12-15 22:00 UTC: 3 commits, AI alone</title></rect>
+<rect x="597.0" y="288.6" width="16.0" height="21.4" fill="#257de0"><title>2026-12-15 23:00 UTC: 4 commits, with the owner</title></rect>
+<rect x="597.0" y="261.9" width="16.0" height="26.8" fill="#e0802b"><title>2026-12-15 23:00 UTC: 5 commits, AI alone</title></rect>
+<rect x="615.0" y="283.2" width="16.0" height="26.8" fill="#257de0"><title>2026-12-16 00:00 UTC: 5 commits, with the owner</title></rect>
+<rect x="651.0" y="251.2" width="16.0" height="58.8" fill="#257de0"><title>2026-12-16 02:00 UTC: 11 commits, with the owner</title></rect>
+<rect x="687.0" y="304.6" width="16.0" height="5.4" fill="#257de0"><title>2026-12-16 04:00 UTC: 1 commits, with the owner</title></rect>
+<rect x="831.0" y="261.9" width="16.0" height="48.1" fill="#e0802b"><title>2026-12-16 12:00 UTC: 9 commits, AI alone</title></rect>
+<line x1="74.0" x2="74.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="74.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">18:00</text>
+<text x="74.0" y="344" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 14</text>
+<line x1="182.0" x2="182.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="182.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">00:00</text>
+<text x="182.0" y="344" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 15</text>
+<line x1="290.0" x2="290.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="290.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">06:00</text>
+<line x1="398.0" x2="398.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="398.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">12:00</text>
+<line x1="506.0" x2="506.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="506.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">18:00</text>
+<line x1="614.0" x2="614.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="614.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">00:00</text>
+<text x="614.0" y="344" font-size="11" text-anchor="middle" fill="#1f1f1f">Dec 16</text>
+<line x1="722.0" x2="722.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="722.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">06:00</text>
+<line x1="830.0" x2="830.0" y1="310" y2="314" stroke="#5c5c5c"/>
+<text x="830.0" y="328" font-size="11" text-anchor="middle" fill="#5c5c5c">12:00</text>
+<line x1="56" x2="920" y1="310" y2="310" stroke="#5c5c5c"/>
+<text x="56" y="370" font-size="11" fill="#5c5c5c">Drawn by scripts/activity_modes.py from git history; periods and counts in docs/activity/periods.csv.</text>
+</svg>

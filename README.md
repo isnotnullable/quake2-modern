@@ -11,6 +11,21 @@ there. Nothing about how the game plays is changed.
 |---|---|---|
 | [![Software renderer, true colour](docs/compare/base1-soft.jpg)](docs/compare/base1-soft.jpg) | [![OpenGL renderer](docs/compare/base1-gl.jpg)](docs/compare/base1-gl.jpg) | [![Vulkan renderer](docs/compare/base1-vk.jpg)](docs/compare/base1-vk.jpg) |
 
+## What this is trying to do
+
+Make the 1997 game easy to pick up for people who didn't grow up with it (no
+config files, no console needed, today's screens and hardware) without
+turning it into a different game. One rule decides what gets in: **no
+gameplay changes and no scope creep**. Anything that would change how the
+game plays is cut, or lives only in a separate, optional **Modern** game, and
+a single **Pure Q2 / Modern** switch turns every modern extra off or on. The
+full rule is in [MODERN_CHANGES.md: Scope rule](MODERN_CHANGES.md#scope-rule).
+
+It is also an experiment: every commit is written by an AI model, with the
+owner testing on their own PC, giving feedback and making the calls. How much
+that feedback matters is measured in
+[Project activity](MODERN_CHANGES.md#with-the-owner-and-alone).
+
 ## Highlights
 
 * **Three renderers.** A faster, crash-fixed software renderer that uses every
@@ -42,10 +57,31 @@ there. Nothing about how the game plays is changed.
 * **Tools** to benchmark every renderer, script test scenes, compare the
   renderers frame by frame and make the AI-upscaled art.
 
-On the way, in open pull requests: automated renderer tests. After that come
-the mod installer's download links, a server browser and controller support.
-See
-[Status](MODERN_CHANGES.md#status) and [Plan](MODERN_CHANGES.md#plan).
+## Where it stands
+
+Everything in the highlights is on `main` and builds in CI. Windows is played
+and tested on the owner's PC; Linux has only been run in a virtual display,
+and macOS only builds. There are no releases yet. A few things are built but
+not yet checked in the real world: Discord against the real Discord app, and
+the router port opening against a router with UPnP on. The mod installer
+works, but its download links are still to fill in. Area by area:
+[Status at a glance](MODERN_CHANGES.md#at-a-glance).
+
+## What's left
+
+* **Software renderer:** more speed (the profiling round continues), and
+  frames that match OpenGL pixel for pixel (demo1 is at 0.70 mean RGB
+  difference out of 255, from 7.02; see
+  [Renderer fixes](MODERN_CHANGES.md#renderer-fixes)).
+* **Multiplayer:** the mods' download links, invite links, a server browser
+  and optional bots.
+* **Controller support**, with no aim assist beyond the original game's.
+* **First-run setup**, starting with the Pure Q2 / Modern question.
+* **Quality of life:** quicksave slots, a colourblind-friendly HUD.
+* **Later:** shipping the 64-bit Windows build, and a generative upscale of
+  the cinematics.
+
+The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-glance).
 
 ## Getting it and playing
 
@@ -63,12 +99,32 @@ See
 
 ## Documentation
 
-* [docs/DETAILS.md](docs/DETAILS.md): the detailed guide: building, every
-  feature and its settings, the renderers, the AI art and cinematics, 32-bit
-  mods, and the tools.
-* [MODERN_CHANGES.md](MODERN_CHANGES.md): the project's living document: the
-  scope rule, status and plan, full design notes for every change, the
-  complete cvar list, benchmark results and the per-commit changelog.
+| File | Read it for |
+|---|---|
+| [README.md](README.md) | This page: what the project is, where it stands, how to get it |
+| [docs/DETAILS.md](docs/DETAILS.md) | The guide: building, installing, every feature and its settings, the tools, testing |
+| [MODERN_CHANGES.md](MODERN_CHANGES.md) | The living document: scope rule, status and plan, the design notes and measurements behind every change, every cvar, known limitations, project activity, the history by pull request and the per-commit changelog |
+| [tools/benchmark](tools/benchmark/README.md) | Timing every renderer on your own PC, and sharing the results |
+| [tools/rendertest](tools/rendertest/README.md) | The renderer test suite: 20 demos compared frame by frame across the renderers ([first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md)) |
+| [tools/scenes](tools/scenes/README.md) | Scripted test scenes for comparing the renderers screenshot to screenshot |
+| [tools/upscale-textures](tools/upscale-textures/README.md) | Making the AI-upscaled textures and menu art from your own game files |
+| [tools/upscale-cinematics](tools/upscale-cinematics/README.md) | Making the AI-upscaled cinematics from your own game files |
+| [tools/subtitles](tools/subtitles/README.md) | Making the subtitles from your own game files |
+| [tools/discord-mock](tools/discord-mock/README.md), [tools/portmap-test](tools/portmap-test/README.md) | The tests for the Discord and router code |
+| [third_party/vulkan](third_party/vulkan/README.md) | The Vulkan headers and their licence |
+| [bridge32](https://github.com/isnotnullable/bridge32) | The separate, MIT-licensed x86-32 emulator that runs 32-bit mods in the 64-bit build |
+
+## How it's made
+
+Work happens in pull requests, and each one updates
+[MODERN_CHANGES.md](MODERN_CHANGES.md) in the same change, so the status,
+plan and changelog are always current. Commits written by an AI model are
+authored `isnotnullable (<model> <version>)`, for example
+`isnotnullable (Opus 5.5)`, and carry a UTC `Timestamp:` trailer to the
+millisecond; a plain `isnotnullable` is a change made by hand. CI builds
+Windows (Visual Studio and MinGW, 32-bit and the experimental 64-bit) on
+every pull request and macOS on `main`, and runs the Discord and router
+tests.
 
 ## No support
 

@@ -7,40 +7,66 @@ HD/AI-upscaled cinematics. The original look, feel and gameplay are kept: every
 new behaviour that changes how the game looks or plays is an option, and the
 classic behaviour is still available.
 
-This is the project's one living document: the scope rule, what's done, in
-progress and planned, every change on `main` by topic, and a per-commit
-changelog. Every pull request updates it in the same change, and checks
-README.md, this file and every other .md file for stale text.
-[README.md](README.md) is the short overview (what this is, how to get it, the
-licence), and [docs/DETAILS.md](docs/DETAILS.md) the detailed guide to building,
-every feature's settings and the tools; both link here for the full story.
+This is the project's one living document. Every pull request updates it in
+the same change, and checks README.md, this file and every other .md file for
+stale text. [README.md](README.md) is the front page (what this is, where it
+stands, how to get it), and [docs/DETAILS.md](docs/DETAILS.md) the guide to
+building, every feature's settings and the tools; both link here for the full
+story.
+
+It reads in four parts:
+
+1. **Where it's going and where it is:** the [scope rule](#scope-rule) that
+   decides what gets in, the [status](#status) (done, in progress, open pull
+   requests) and the [plan](#plan) for what's left.
+2. **What changed, by topic:** the design notes behind every change, from
+   [Building](#building) to [Hosting a multiplayer game](#hosting-a-multiplayer-game),
+   with measurements.
+3. **Reference:** every [new and changed cvar](#new-and-changed-cvars) and the
+   [known limitations](#known-limitations).
+4. **How it got here:** [project activity](#project-activity) (what got done
+   with the owner giving feedback and what the AI did left alone), the
+   [history](#history) by pull request and the per-commit
+   [changelog](#changelog).
 
 ## Contents
 
+**Where it's going and where it is**
+
 1. [Scope rule](#scope-rule)
-2. [Status](#status): [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
-3. [Plan](#plan): [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
-4. [Building](#building)
+2. [Status](#status): [at a glance](#at-a-glance), [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
+3. [Plan](#plan): [what's left, at a glance](#whats-left-at-a-glance), [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
+
+**What changed, by topic**
+
+4. [Building](#building) (with [real-world behaviour](#real-world-behaviour-not-undefined-behaviour))
 5. [Base version: 3.21](#base-version-321)
 6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
 8. [High-resolution UI](#high-resolution-ui)
-9. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
-10. [Vulkan renderer](#vulkan-renderer)
-11. [Water reflections](#water-reflections)
-12. [Cinematics](#cinematics)
-13. [AI-upscaled textures](#ai-upscaled-textures)
-14. [Sound](#sound)
-15. [Input and modern defaults](#input-and-modern-defaults)
-16. [Settings menus](#settings-menus)
-17. [Modern game](#modern-game)
-18. [Mod installer](#mod-installer)
-19. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
-20. [New and changed cvars](#new-and-changed-cvars)
-21. [Known limitations](#known-limitations)
-22. [Project activity](#project-activity)
-23. [History](#history)
-24. [Changelog](#changelog)
+9. [Renderer fixes](#renderer-fixes)
+10. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
+11. [Vulkan renderer](#vulkan-renderer)
+12. [Water reflections](#water-reflections)
+13. [Cinematics](#cinematics)
+14. [AI-upscaled textures](#ai-upscaled-textures)
+15. [Sound](#sound)
+16. [Input and modern defaults](#input-and-modern-defaults)
+17. [Settings menus](#settings-menus)
+18. [Modern game](#modern-game)
+19. [Mod installer](#mod-installer)
+20. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+
+**Reference**
+
+21. [New and changed cvars](#new-and-changed-cvars)
+22. [Known limitations](#known-limitations)
+
+**How it got here**
+
+23. [Project activity](#project-activity): [with the owner and alone](#with-the-owner-and-alone), [the first day](#the-first-day)
+24. [History](#history)
+25. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -67,43 +93,82 @@ Ground rules for everything below:
 
 ## Status
 
+### At a glance
+
+| Area | Where it stands |
+|---|---|
+| Builds | No releases yet. CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
+| Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
+| Linux | Built and run in a virtual display (Mesa) only |
+| macOS | Built in CI; never run on a real Mac |
+| Renderers | Software, OpenGL and Vulkan all work. Making them give pixel-identical frames is under way: software against OpenGL on demo1 is at 0.70 mean RGB difference out of 255, from 7.02 ([Renderer fixes](#renderer-fixes)) |
+| Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
+| AI art and cinematics | Done; made on the player's own PC with the tools |
+| Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
+| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; not shipped as a release |
+| Mod installer | Works; the mods' download links are still to fill in |
+| Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
+| Discord | Built and tested against a mock; not yet against the real Discord app |
+| Controller support, server browser, invite links, bots | Not started |
+
 ### Done
 
-- Software renderer crash fix
-- Menu sound fix
-- Sharp UI scaling at high resolutions
-- Cinematics: correct aspect ratio and smoothing
-- Modern defaults: WASD movement and mouselook
+Everything on `main` today, grouped by area. Within each group, roughly in the order it landed; the [History](#history) table and the [Changelog](#changelog) have the exact order.
+
+**Foundation, platform and build**
+
 - Public source repository
 - SDL3 platform layer (Windows, macOS, Linux), 64-bit fixes, Windows/macOS CI ([PR #2](https://github.com/isnotnullable/quake2-modern/pull/2)); the macOS build compiles in CI on every push to `main` (files under the run's Artifacts) but hasn't been run on a real Mac
-- Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
-- Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 - Base version brought up to id's final 3.21 (all portable 3.20/3.21 fixes); version shows `3.21 modern r<N> <hash>` ([PR #7](https://github.com/isnotnullable/quake2-modern/pull/7))
+- CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
+- Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
+- 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+
+**Display, UI, sound and input**
+
+- Sharp UI scaling at high resolutions
+- Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
+- Menu sound fix
+- Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
+- Modern defaults: WASD movement and mouselook
+
+**Renderers**
+
+- Software renderer crash fix
 - Software renderer: true-colour (GL look) world, models, view weapon, sprites, particles, water, sky and translucency; multithreaded, CPU-topology-aware rendering; main thread on the fastest core; built-in profiler ([PR #3](https://github.com/isnotnullable/quake2-modern/pull/3)); fps numbers below
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
-- HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); tool options with previews, console background at desktop height, colour restored where the AI washes it out, and game-texture models per kind of art ([PR #75](https://github.com/isnotnullable/quake2-modern/pull/75)), run without Python by `q2onnx` ([PR #80](https://github.com/isnotnullable/quake2-modern/pull/80)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
-- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
-- CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
-- Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
-- `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
 - Vulkan renderer `ref_vk` (Vulkan 1.1, Pascal GTX 10-series and newer): OpenGL's scene code on a Vulkan back end, the same look and features as OpenGL, including the AI-upscaled texture options; tested on six maps against OpenGL and on the owner's GTX 1080 Ti, where its timedemo first measured a little faster than OpenGL's (962 against 841 fps at 1440p); with timedemo frames no longer held to a whole millisecond ([PR #38](https://github.com/isnotnullable/quake2-modern/pull/38)) it is 960 against OpenGL's 1,621 ([PR #13](https://github.com/isnotnullable/quake2-modern/pull/13)); see [Vulkan renderer](#vulkan-renderer)
-- Uncapped frame rate: frames drawn at `vid_maxfps` (monitor refresh, no limit, or a number) while moves still go to the server at id's rate, so movement physics are unchanged; one `vid_vsync` setting (off, on, adaptive); `scr_showfps` counter ([PR #8](https://github.com/isnotnullable/quake2-modern/pull/8))
 - Water reflections in OpenGL and Vulkan, off by default (`r_reflect 1`): one water level a frame mirrored, blended with a fresnel term; the two renderers match, also on the owner's GTX 1080 Ti ([PR #29](https://github.com/isnotnullable/quake2-modern/pull/29)); the software renderer's, same design, true colour only ([PR #31](https://github.com/isnotnullable/quake2-modern/pull/31)); shots of all three in [docs/DETAILS.md](docs/DETAILS.md#water-reflections) (first in the README, [PR #34](https://github.com/isnotnullable/quake2-modern/pull/34)); see [Water reflections](#water-reflections)
-- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
-- 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+
+**AI-upscaled art and cinematics**
+
+- Cinematics: correct aspect ratio and smoothing
+- Cinematics menu option: classic videos, the remaster's HD videos from your own Steam install, or AI-upscaled videos made only from the original files ([PR #1](https://github.com/isnotnullable/quake2-modern/pull/1)); the AI videos are generated locally with `tools/upscale-cinematics` and never stored here
+- HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)), then made of patches of its grain instead, so no mirror image shows ([PR #83](https://github.com/isnotnullable/quake2-modern/pull/83)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); tool options with previews, console background at desktop height, colour restored where the AI washes it out, and game-texture models per kind of art ([PR #75](https://github.com/isnotnullable/quake2-modern/pull/75)), run without Python by `q2onnx` ([PR #80](https://github.com/isnotnullable/quake2-modern/pull/80)); see [Examples](#examples)
+- Cinematics upscale script runs under Windows PowerShell 5.1 ([PR #18](https://github.com/isnotnullable/quake2-modern/pull/18))
+- AI cinematics at any output size (desktop resolution by default) ([PR #71](https://github.com/isnotnullable/quake2-modern/pull/71)), and a settings window with side-by-side previews for both AI upscalers, with deband and light sharpening on by default for the cinematics ([PR #73](https://github.com/isnotnullable/quake2-modern/pull/73)); see [HD and AI-upscaled videos](#hd-and-ai-upscaled-videos)
+
+**Menus, the Modern game and multiplayer**
+
 - Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+
+**Tools, tests and benchmarks**
+
+- Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
+- `test_background` keeps automated test runs from taking focus or the mouse; README renderer comparison ([PR #20](https://github.com/isnotnullable/quake2-modern/pull/20))
+- Benchmark mode for other machines: `tools/benchmark/benchmark.bat` runs every renderer through a timedemo and writes a results file (system, fps, every frame's time, nothing personal), `-Upload` opens a pull request with it, `charts.py` draws the charts ([PR #33](https://github.com/isnotnullable/quake2-modern/pull/33), fixes from the first Windows runs in [PR #36](https://github.com/isnotnullable/quake2-modern/pull/36) and [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38), each frame split into view, present and threaded work in [PR #43](https://github.com/isnotnullable/quake2-modern/pull/43)); see [Other machines](#other-machines), with the first results (2990WX, GTX 1080 Ti)
 - Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools merged in PR #66. Full run under way: software in the cloud (frame hashes) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each): 4 of 20 demos done before a reboot, OpenGL against Vulkan 0.01 to 0.03 mean RGB difference, software against them 5.3 to 9.9. Goal: pixel-identical renderers; the differences ranked by cause (world light curve, models, lightmap detail, HUD, particles) went to the renderer work, and PRs #72 to #79 (`sw_lightcurve`) have taken software against OpenGL on demo1 from 7.03 to 0.73 of 255 in the cloud |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: pixel-identical renderers |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -114,10 +179,25 @@ Ground rules for everything below:
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #82](https://github.com/isnotnullable/quake2-modern/pull/82): Discord: the project's application id ("q2-modern") as the default
+- [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 
 ## Plan
+
+### What's left, at a glance
+
+| # | Item | State |
+|---|---|---|
+| 1 | Vulkan renderer | Done |
+| 2 | Water reflections in every renderer | Done |
+| 3 | Profiling round on the software renderer, OpenGL as the baseline | Under way: the main thread's own work (edge scan) is next |
+| 4 | SIMD pass on the software renderer | SSE2, SSE4.1 and AVX2 done for the hottest loops; NEON for ARM Macs not started |
+| 5 | Multiplayer | Done: mod installer (links still to fill in), hosting without port forwarding, Discord (real-app check still to do), railgun colours. Not started: invite links, server browser, bots |
+| 6 | Controller support | Not started |
+| 7 | First-run setup, opening with the Pure Q2 / Modern question | The preset and the Modern game are done; first-run setup not started |
+| 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
+| 9 | macOS build, tested in CI only | Builds in CI |
+| | Pixel-identical renderers (the goal of the [renderer test suite](#renderer-fixes)) | Under way |
+| | [Backlog](#backlog-not-soon): generative upscale of the cinematics; shipping the 64-bit Windows build | Not soon |
 
 ### Planned, in this order
 
@@ -521,6 +601,8 @@ Notes:
 * The build defines `C_ONLY`: the portable C rasterizers are used instead of
   the 1997 MASM/inline asm. All performance work targets the C code.
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
+* Every build pins real-world behaviour; see
+  [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour) below.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * The mod installer's zip code is miniz 3.0.2 (MIT, `third_party/miniz`).
@@ -538,6 +620,44 @@ Notes:
   The built files are under each run's Artifacts. A newer push cancels the
   older run of the same branch or PR, and the macOS upload is retried once if
   GitHub's artifact service times out.
+
+### Real-world behaviour, not "undefined behaviour"
+
+The project's rule: a language is a tool running on real hardware. What the
+C standard leaves "undefined" still does something definite on a real
+compiler and CPU, and this code (id's and ours) may rely on it, including C
+idioms such as union type punning. The catch is the optimizer: GCC, Clang
+and MSVC assume undefined behaviour never happens, and use that to drop
+overflow checks, null checks or whole loops. So the build makes the
+real-world behaviour official, in `CMakeLists.txt`, for every target
+(engine, renderers, game libraries, tools, and bridge32 when it is built in):
+
+| Behaviour | GCC / Clang | MSVC |
+|---|---|---|
+| Signed integer overflow wraps (two's complement) | `-fwrapv` | no switch: see below |
+| Pointer arithmetic wraps | `-fwrapv-pointer` (GCC 8+, Clang 20+), `-fno-strict-overflow` (GCC) | not exploited |
+| No type-based alias analysis: pointer casts and union punning read the bytes | `-fno-strict-aliasing` | MSVC never does type-based alias analysis |
+| Null checks kept even after a dereference | `-fno-delete-null-pointer-checks` | MSVC doesn't remove them |
+| Loops with no side effects are not assumed to end | `-fno-finite-loops` (GCC 10+, Clang 12+) | not exploited |
+
+Each GCC/Clang flag is checked first, and one the compiler doesn't know is
+left out. MSVC is the gap: since its 2016 optimizer it may assume signed
+overflow can't happen, and the only switch against that is undocumented
+(`/d2UndefIntOverflow-`, earlier `/d2SSAOptimizerUndefinedIntOverflow-`).
+The build tries both, but the Visual Studio 2022 in CI rejects both
+(error C1007), so MSVC builds get neither; the MinGW builds have the full set. There are no C++ units; if one is added, union punning works there
+too under these flags (GCC, Clang and MSVC all define it in practice).
+`tools/discord-mock` and `tools/portmap-test` build their test programs with
+the same flags. The Visual C++ 6 project files and the 1997 makefiles
+aren't maintained and don't get them.
+
+Cost, measured on a 4-core Xeon in the cloud (Linux x64, GCC 13, demo1 in
+the software renderer at 1920x1080, five runs each, medians): 40.3 -> 40.5
+fps on one thread and 97.1 -> 96.6 fps on four, both within run-to-run noise,
+and the frames are pixel-identical (screenshots at frames 100, 300, 500 and
+650 match byte for byte). bridge32's own benchmark with the JIT moved by
++0.9% (GCC) and -2.7% (Clang) in total, also noise. The owner's Windows
+builds (32-bit MSVC and MinGW) haven't been timed yet.
 
 ## Base version: 3.21
 
@@ -763,6 +883,56 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
   its look. `scr_uiscale N` forces a scale (1 = original, 0 = automatic).
 * OpenGL 2D art is no longer resampled to power-of-two sizes or filtered.
 
+## Renderer fixes
+
+Every fix to how a renderer draws, found or measured with the renderer test
+suite ([tools/rendertest](tools/rendertest)), newest first within each
+renderer. The goal is that software, OpenGL and Vulkan give pixel-identical
+frames. Numbers are the mean RGB difference out of 255 on demo1, on the
+owner's GTX 1080 Ti unless they say otherwise.
+
+| Where things stand | Software vs OpenGL | OpenGL vs Vulkan |
+|---|---|---|
+| Before the fixes (PR #66) | 7.02 (13.6% of pixels visibly different) | 0.011 (0.03%) |
+| After PRs #72 and #74 | 2.54 (3.45%) | 0.011 (0.03%) |
+| After PRs #77 to #79 (`main` at `5d7b97d`) | 0.70 (0.77%) | 0.011 (0.03%) |
+
+### Software renderer
+
+| PR | Fix | Effect |
+|---|---|---|
+| [#89](https://github.com/isnotnullable/quake2-modern/pull/89) | Crash fixed: at a pixel just outside a model triangle, #79's perspective drawer could convert an out-of-range skin position to a pointer below the skin | the Windows build crashed in stress32 (frame 2333) and q2dm3_thresh_immortal (frame 37644); both now run to the end on the PC, pixels against OpenGL unchanged |
+| [#86](https://github.com/isnotnullable/quake2-modern/pull/86) | The same frames on every platform: its own sin, cos, tan and atan (fdlibm) instead of the C library's, no fused multiply-add (`-ffp-contract=off`), and entities drawn in a fixed order instead of sorted by memory address | Windows and Linux builds used to agree on only 89% of demo1's frames and 25% of the stress demo's; with the same game data they now match on every frame (with #89: all of demo1 and stress32_q2dm1, the first 30,000 of q2dm3_thresh_immortal); the cloud also needed the PC's `baseq2/players` |
+| [#79](https://github.com/isnotnullable/quake2-modern/pull/79) | Models drawn as OpenGL draws them: perspective-correct skins, OpenGL's power-of-two skin size, OpenGL's roll direction | demo1 to 0.73 in the cloud |
+| [#78](https://github.com/isnotnullable/quake2-modern/pull/78) | Wall light sampled at texel centres, as OpenGL's lightmap | part of 2.61 to 0.73 |
+| [#77](https://github.com/isnotnullable/quake2-modern/pull/77) | True colour rounds to nearest, as GPUs filter and blend | part of 2.61 to 0.73 |
+| [#76](https://github.com/isnotnullable/quake2-modern/pull/76) | macOS arm64 build fixed (`r_simd_sse41`), broken by [#72](https://github.com/isnotnullable/quake2-modern/pull/72) | build only |
+| [#74](https://github.com/isnotnullable/quake2-modern/pull/74) | True-colour models lit as OpenGL lights them (`sw_lightcurve 1`) | 3.04 to 2.61 in the cloud |
+| [#72](https://github.com/isnotnullable/quake2-modern/pull/72) | True-colour walls lit as OpenGL lights them (`sw_lightcurve 1`): the light curve was the largest single cause | 7.26 to 3.51 in the cloud |
+| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Thread race: a model cut by the right screen edge could be drawn by the wrong band of rows, a few pixels different from run to run | frames now identical across runs and thread counts |
+
+### Vulkan
+
+| PR | Fix | Effect |
+|---|---|---|
+| [#85](https://github.com/isnotnullable/quake2-modern/pull/85) | The one-shot command buffer is reused instead of allocated anew each time | long sessions ran out of memory after about 95,000 frames (16 minutes at 100 fps) and quit; the [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md) draws all 120,281 frames of the longest demo |
+| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Frame readback for `capture`: one host-cached buffer, one copy | 2.3 to 33 frames a second while capturing |
+
+### OpenGL
+
+Nothing visual has changed: OpenGL is the reference the others are matched
+to. It only gained the frame readback for `capture` ([#66](https://github.com/isnotnullable/quake2-modern/pull/66)).
+
+### Still open
+
+* Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
+  water, the 2D art and particles.
+* OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
+* q2dm2_naymlis_randy: on the demo's last frame the renderers are at
+  different game times.
+* q2dm7_b100d_skyline: software on the PC stopped early (frame 71,466 before
+  PR #89, 70,318 on `34093fb`); to rerun with PR #89.
+
 ## Software renderer
 
 ### Crash fixes
@@ -778,6 +948,11 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
   hyperblaster bolts): a polygon whose right edge clamped to no rows at all
   made `R_PolygonDrawSpans` walk past the end of its span list. It now
   returns early.
+* **Crash in models' perspective-correct skins** (Windows, stress32 and
+  q2dm3_thresh_immortal): at a pixel centre just outside a model triangle,
+  where 1/z is nearly 0, the skin position could be far past 2^31, and the
+  float-to-int conversion turned it into a pointer below the skin. It is now
+  clamped to the skin first ([PR #89](https://github.com/isnotnullable/quake2-modern/pull/89)).
 * **Switching renderer in a game** (`vid_ref`, e.g. soft to GL) could stop
   with "Bad modeltype": explosions, beams and lasers still on screen kept
   model pointers from the renderer that had just been unloaded. They are now
@@ -1032,6 +1207,21 @@ span's address, which gave the next row when that span started just past
 the right edge of the screen, so the band below drew those rows too, and a
 few pixels of models cut by the right edge changed from run to run.
 
+It doesn't depend on the machine either
+([PR #86](https://github.com/isnotnullable/quake2-modern/pull/86)): the
+first PC run found the 32-bit Windows build matching the 64-bit Linux one
+on only 89% of demo1's frames (25% of stress32's). The C libraries' `sin`,
+`cos`, `tan` and `atan` differ in the last bit, which moves a view angle
+enough to shift an edge or a texel, so those come from `q_shared.c` (fdlibm's
+kernels, bit-identical on x86-64, 32-bit SSE2 and ARM, within about 1 ulp);
+GCC and Clang build with `-ffp-contract=off` so no machine fuses `a*b+c`
+where another doesn't; and the client no longer sorts the scene's entities
+by their pointers before drawing (that order changed with memory addresses
+and is the draw order for models at the same depth or translucent ones).
+With those and PR #89, every frame matches between the owner's PC and the
+cloud (all of demo1 and stress32_q2dm1, the first 30,000 of
+q2dm3_thresh_immortal), given the same game data, `baseq2/players` included.
+
 A frame hands the threads about a dozen batches of work with short serial
 gaps between them. The main thread spins for a batch to finish rather
 than sleeping, and wakes only the render threads that are asleep, each on
@@ -1120,6 +1310,12 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   exclusive fullscreen, because the "no display mode changes on this
   driver" check ran before the driver was known and flipped 0 to 1. Only
   exclusive fullscreen (1) is checked now.
+* Fix: every frame read back (screenshots, and every frame of a renderer
+  test capture) allocated a new Vulkan command buffer that was reset but
+  never freed. A capture of a long demo grew until the 32-bit build ran out
+  of address space and stopped after about 95,000 frames (the five longest
+  demos of the first GTX 1080 Ti test run). One command buffer is now reused
+  ([PR #85](https://github.com/isnotnullable/quake2-modern/pull/85)).
 * The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
   run time through SDL, so no SDK is needed to build. Shaders are in
   `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
@@ -1219,6 +1415,10 @@ Options > cinematics picks which version plays (`cin_mode`):
   defaults to the desktop resolution with the 4:3 picture fitted inside it;
   `-Resolution WxH` picks any size and `-Stretch` fills it.
   Changing the size later only re-encodes, from the kept frames.
+  `upscale.ps1 -Gui` opens a settings window (model, denoise, interpolation,
+  deband, sharpen, grain, size) whose Preview button upscales sample frames
+  and opens a side-by-side comparison page; the texture tool shares the window
+  and page ([`tools/upscale-common`](tools/upscale-common)).
   They are generated on your own PC and never stored in this repository.
 
 If the chosen version is missing (the id logo has no HD version, for example),
@@ -1248,8 +1448,9 @@ Vulkan have both; the software renderer has both in true colour
   shapes with clean smooth outlines; OpenGL draws it filtered, since the
   menu shows it smaller than its 4x size. On
   screens wider than 4:3 the console background is a 16:9 version
-  (`pics/conback_wide.png`) whose sides continue the original's own edge,
-  mirrored, so it isn't stretched and has no seam; with the option off the
+  (`pics/conback_wide.png`) whose sides are made of the original's own
+  grain, in patches from its outer band over its row-by-row shading, so it
+  isn't stretched, has no seam and shows no mirror image; with the option off the
   original stretched background is kept.
 
 Wall textures and model skins with lettering (signs, exit and level-end
@@ -1742,11 +1943,13 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 
 ## Known limitations
 
+* No releases yet: builds come from the Artifacts of CI runs on `main`.
 * Windows release builds are still 32-bit. The 64-bit Windows build runs on
   real hardware (the owner's 2990WX ran the software renderer's thread sweep
   with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
   for frame, PR #65), but it is built only with MinGW and isn't shipped as a
   release yet.
+* The 64-bit build fetches bridge32 at its PR #17 (`6537904`, 2026-12-15, set in `CMakeLists.txt`), so the translator work since then (bridge32 PRs #18 to #38: integer code from 3.2x to 1.1x of native, x87 game frames from 2.9x to 1.1x on its benchmark) isn't in it yet, and the 2.6x to 3.1x game-code cost above was measured on that older commit.
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -1765,6 +1968,62 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   Not yet checked against the real Discord app.
 
 ## Project activity
+
+This project is also a test of what AI can do on a real codebase, and of how
+much it matters that a person is there to steer it. Every commit here was
+written by an AI model; the owner tests on their own PC, gives feedback in the
+project's chat and makes the calls on scope and look.
+
+### With the owner and alone
+
+![Commits written per hour on main, split by whether the owner was giving feedback](docs/activity/with-owner-vs-alone.svg)
+
+From the first commit on `main` (2026-12-14 17:17 UTC) to 2026-12-16 17:00
+UTC, split by whether the owner was writing to the AI at the time. A "with the
+owner" period starts at one of the owner's messages in the project and runs on
+while the next one comes within 45 minutes, plus 30 minutes after the last
+(time for the AI to act on it). The rest, nights and stretches when the owner
+was away, is "alone". Commits are counted by when they were written, pull
+requests by when they merged, and lines changed are those of the merged pull
+requests, leaving out vendored code (`third_party/`), images and data files.
+
+| | Hours | Commits written | Per hour | PRs merged | Per hour | PR lines changed | Per hour |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| With the owner | 19.1 | 237 | 12.4 | 65 | 3.4 | 37,374 | 1,957 |
+| AI alone | 28.6 | 40 | 1.4 | 13 | 0.45 | 6,008 | 210 |
+
+With the owner giving feedback, the AI got about nine times as much done per
+hour, by every measure. What the numbers show period by period
+([docs/activity/periods.csv](docs/activity/periods.csv)):
+
+* **Left alone, work runs down and stops.** Each thread of work finishes what
+  it was asked for and then waits for the owner. The first night (10.4 hours)
+  still gave 22 commits and 6 pull requests, all on the one task with a clear
+  goal and a benchmark to check against: the software renderer's SIMD and
+  threading work (PRs #52 to #57). The second (11.8 hours) gave 9 commits and
+  4 pull requests (#73, #84 to #86), mostly finishing what was already open.
+  Four of the shorter gaps, about an hour each, gave nothing at all.
+* **With the owner, there's more to do and it's the right thing.** New work
+  starts when the owner asks for it: every item on the [plan](#plan) was
+  asked for or approved by the owner in those messages, and so were the scope rule,
+  the Pure Q2 / Modern split and calls such as no aim assist on controllers.
+  Bugs that only show on a real PC were found by the owner on it (the
+  silent sound after the intro cinematic, `sw_texfilter` ignored in
+  `config.cfg`, a test run hung while saving a screenshot) and fixed within
+  the hour.
+* **Some of the "with the owner" count is earlier work landing.** A pull
+  request finished overnight often merged once the owner was back and had
+  tested it, so pull requests by merge time lean towards the owner's hours;
+  commits by the time they were written don't, and show the same gap.
+
+How it's made: `python3 scripts/activity_modes.py --messages <owner messages
+csv> --until 2026-12-16T17:00Z`, where the CSV's first column is the UTC time
+of each of the owner's messages in the project. Only the periods made from
+them are in the repository ([docs/activity/periods.json](docs/activity/periods.json)),
+not the messages; without `--messages` the script reuses those periods. Like
+the chart below, it's a snapshot, not redrawn with every commit.
+
+### The first day
 
 ![Commits per hour on main, UTC](docs/commits-per-hour.svg)
 
@@ -1817,7 +2076,7 @@ nothing more landed until the owner was back.
 | PR #23 | software true colour: glass unlit, like GL |
 | PR #24 | AI menu and HUD art: small and dim lettering kept legible |
 | PR #25 | 16:9 console background step back to GPU sampling |
-| PR #37 | AI textures: grit on plain surfaces, skins padded along their UV islands |
+| PR #37 | AI textures: grit on plain surfaces (synthesised fine grain), skins padded along their UV islands |
 | PR #8 | uncapped frame rate (draw rate separate from move rate), `vid_vsync`, fps counter |
 | PR #13 | Vulkan renderer `ref_vk` (PRs #10 and #11 were closed and redone as #13 and #12) |
 | PR #26 | ROADMAP.md folded into this file |
@@ -1831,7 +2090,6 @@ nothing more landed until the owner was back.
 | PR #34 | README: water reflection shots from all three renderers |
 | PR #35 | Vulkan: round particles at OpenGL's point size |
 | PR #36 | benchmark fixes from the first Windows run |
-| PR #37 | AI textures: synthesised fine grain; skins padded along their UV islands |
 | PR #38 | benchmark: every CPU counted from the 32-bit build; timedemo frames under 1 ms |
 | PR #40 | software: translucent water and models on every thread |
 | PR #41 | software: the sky on every thread |
@@ -1862,6 +2120,7 @@ nothing more landed until the owner was back.
 | PR #68 | hosting without port forwarding (UPnP / NAT-PMP) |
 | PR #69 | docs: short README, detailed guide in `docs/DETAILS.md` |
 | PR #70 | docs: known limitations for the 64-bit build and bridged mods |
+| PR #71 | AI cinematics at any output size, desktop resolution by default |
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
 | PR #74 | software: true-colour models lit as OpenGL lights them |
 | PR #75 | AI texture tool: options window and previews |
@@ -1870,8 +2129,17 @@ nothing more landed until the owner was back.
 | PR #78 | software: wall light at texel centres, as OpenGL |
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
+| PR #81 | builds pin real-world behaviour instead of "undefined behaviour" |
 | PR #82 | Discord: the project's application id as the default |
+| PR #83 | 16:9 console background: sides from patches of the original's grain, no mirror |
+| PR #84 | renderer test suite: first full run on the GTX 1080 Ti |
+| PR #85 | Vulkan: the one-shot command buffer reused (long captures ran out of memory) |
+| PR #86 | same software frames on every platform (own trig maths, no FMA, fixed entity order) |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
+| PR #73 | upscalers: settings window and previews; cinematics look options |
+| PR #87 | docs: Renderer fixes, one list of every fix to how a renderer draws |
+| PR #88 | docs: reorganised to tell the project's story (status and plan at a glance, Done grouped by area); project activity with the owner and alone |
+| PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1899,7 +2167,107 @@ they were re-authored in UTC with the same content.)
   (`1582584593607819356`), is `cl_discord_appid`'s default, so
   `cl_discord 1` or 2 is all a player sets; the id is no longer saved to
   `config.cfg`, so a changed default always applies.
-  - `pending` isnotnullable (Opus 5.5): Discord: the project's application id as the default
+  - `49c7f4b` isnotnullable (Opus 5.5): Discord: the project's application id as the default
+  - `2ab3aa7` isnotnullable (Opus 5.5): Docs: Discord default id is PR #82
+  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #81 to #90) into the Discord default-id branch
+
+- **`e846d9a`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #90
+  Renderer test suite: the five long demos again on the GTX 1080 Ti (PR #85's
+  Vulkan fix: every frame drawn; software 0.66 to 1.26 against OpenGL),
+  software pixel-identical between Windows and Linux with PRs #86 and #89,
+  and the note that frame hashes need the same `baseq2/players` on both.
+  - `bb3df3f` isnotnullable (Opus 5.5): Renderer test suite: long-demo rerun (Vulkan every frame), software identical on Windows and Linux
+  - `f8089ef` isnotnullable (Opus 5.5): Changelog: PR #90
+
+- **`00883b9`** · 2026-12-16 18:13 · isnotnullable (Opus 5.5) · merge of PR #89
+  Software crash on Windows fixed (stress32 frame 2333, q2dm3_thresh_immortal
+  frame 37644): PR #79's perspective model drawer clamps the skin position
+  before converting it; past 2^31 the conversion gave a pointer below the skin.
+  - `11cd5a8` isnotnullable (Opus 5.5): ref_soft: clamp the perspective model skin position before converting it (Windows crash)
+  - `756429b` isnotnullable (Opus 5.5): Docs and changelog: PR #89
+  - `4406046` isnotnullable (Opus 5.5): Changelog: PR #89 ready to merge
+
+- **`2b328e5`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #88
+  Docs reorganised to tell the project's story: README as the front page
+  (the goal, where it stands, what's left, how to get it, every doc and what
+  it's for, how the project is made); in this file the four parts, status and
+  plan at a glance, Done grouped by area, open pull requests brought up to
+  date, the History rows PRs #71, #73, #81, #85 and #87 were missing; project
+  activity with the owner giving feedback against AI left alone
+  (`scripts/activity_modes.py`, `docs/activity/`). Nothing about what changed
+  when was removed.
+  - `3a39c8f` isnotnullable (Opus 5.5): Docs: tell the project's story; project activity with the owner and alone
+  - `a905906` isnotnullable (Opus 5.5): Known limitations: the 64-bit build still fetches bridge32 at its PR #17
+
+- **`34093fb`** · 2026-12-16 17:02 · isnotnullable (Opus 5.5) · merge of PR #87
+  Docs: Renderer fixes, one list of every fix to how a renderer draws (found
+  with the renderer test suite), with demo1's numbers before and after.
+  - `8cb9739` isnotnullable (Opus 5.5): Docs: Renderer fixes, one list of every fix to how a renderer draws
+  - `4163787` isnotnullable (Opus 5.5): Changelog: PR #87
+
+- **`bdb0ea4`** · 2026-12-16 12:39 · isnotnullable (Opus 5.5) · merge of PR #73
+  Upscalers: settings window and previews; cinematics look options.
+  `tools/upscale-common`: an options window built from each tool's option
+  list (tabs, remembered choices, compare one option across its values) and a
+  preview page (every previewed setting side by side, zoom, nearest/smooth,
+  before/after slider, the full-run command per setting), for both upscalers.
+  `upscale.ps1 -Gui`, `-Preview`/`-Sweep`, `-Model` (animevideov3, x4plus,
+  x4plus-anime, lanczos), `-Denoise`, `-Interp` (RIFE model or none),
+  `-Deband` (now on by default), `-Sharpen` (unsharp mask, 0.25 by default), `-Grain`; videos
+  are re-made when their settings change; `upscale.sh` gets `DEBAND`,
+  `SHARPEN`, `GRAIN`. Defaults chosen from previews on the owner's PC.
+  - `eba4efc` isnotnullable (Opus 5.5): Upscale tools: options window and preview page; cinematics look options
+  - `aff86a3` isnotnullable (Opus 5.5): Merge main (PR #71) into the upscale options branch
+  - `518236f` isnotnullable (Opus 5.5): Docs: upscaler settings window and previews; changelog hashes for PR #71
+  - `04a64b2` isnotnullable (Opus 5.5): Docs: PR #73 in open pull requests
+  - `25b59cd` isnotnullable (Opus 5.5): Options window: rows packed at the top, each option's explanation shown under it
+  - `15366e0` isnotnullable (Opus 5.5): Options window: no needless scrollbar; explanations for Stretch and sample frames
+  - `b1b174b` isnotnullable (Opus 5.5): Preview page: 1x by default (upscaled pictures pixel for pixel, the original stretched to match), larger tiles, zoomed views start on the centre
+  - `38dd6a9` isnotnullable (Opus 5.5): Upscaler previews from the PC: wider comparison steps, deband on by default, unsharp sharpening; clip preview and page-open fixes
+  - `a4c046e` isnotnullable (Opus 5.5): Upscaler: sharpen 0.25 by default (offsets deband's softening); preview page tells apart sets that share a label
+  - `10636b7` isnotnullable (Opus 5.5): Merge main (PRs #64 to #86) into the upscale options branch
+
+- **`aad1533`** · 2026-12-16 12:27 · isnotnullable (Opus 5.5) · merge of PR #86
+  Same software frames on every platform: sin, cos, tan and the arc
+  functions from q_shared.c instead of the C library, no fused
+  multiply-adds, and the scene's entities drawn in the order they were added
+  instead of sorted by pointer.
+  - `bcd8225` isnotnullable (Opus 5.5): Same software frames on every platform: own trig maths, no FMA, entities in a fixed order
+  - `744d3af` isnotnullable (Opus 5.5): Docs and changelog: PR #86
+  - `37107b6` isnotnullable (Opus 5.5): Changelog: PR #86 ready to merge
+
+- **`53d11b5`** · 2026-12-16 · isnotnullable (Opus 5.5)
+  Changelog: PR #85 merge hash filled in.
+- **`9314e93`** · 2026-12-16 12:21 · isnotnullable (Opus 5.5) · merge of PR #85
+  Vulkan: reading frames back no longer allocates a command buffer each
+  time, so long renderer test captures don't run out of memory near 95,000
+  frames.
+  - `de88e74` isnotnullable (Opus 5.5): Vulkan: reuse the one-shot command buffer
+- **`5d7b97d`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
+  Renderer test suite: the first full run (20 demos, software, OpenGL and
+  Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
+  `tools/rendertest/results/2026-12-16-gtx1080ti`; changelog hashes for PRs
+  #66 and #83.
+  - `7a2ec78` isnotnullable (Opus 5.5): Renderer test suite: first full run on the GTX 1080 Ti
+  - `56ee57e` isnotnullable (Opus 5.5): Docs: PR #84 number
+
+- **`0ca1b29`** · 2026-12-16 02:49 · isnotnullable (Opus 5.5) · merge of PR #83
+  16:9 console background: each side is the original's row shading plus
+  patches of its grain from random places, instead of a mirror image.
+  - `b14cb32` isnotnullable (Opus 5.5): 16:9 console: quilt the sides from the original's grain instead of mirroring
+  - `7080dce` isnotnullable (Opus 5.5): Docs: quilted console sides
+  - `0045a15` isnotnullable (Opus 5.5): Changelog: PR #83
+  - `9d4a6d9` isnotnullable (Opus 5.5): Changelog: PR #83 ready to merge
+
+- **`876f94c`** · 2026-12-16 02:34 · isnotnullable (Opus 5.5) · merge of PR #81
+  Builds pin real-world behaviour instead of "undefined behaviour":
+  `-fwrapv`, `-fwrapv-pointer`, `-fno-strict-aliasing`,
+  `-fno-delete-null-pointer-checks`, `-fno-finite-loops` on GCC/Clang,
+  bridge32 included (MSVC has no working switch for signed overflow);
+  demo1 fps unchanged, frames pixel-identical.
+  - `1e7198b` isnotnullable (Opus 5.5): Builds pin real-world behaviour instead of "undefined behaviour"
+  - `0087be7` isnotnullable (Opus 5.5): MSVC: signed-overflow switch only if the compiler takes it
+  - `4525aa8` isnotnullable (Opus 5.5): Changelog: PR #81 ready to merge
 
 - **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
   Texture tool: the game-texture models run in `q2onnx`, a C program that
@@ -1954,7 +2322,7 @@ they were re-authored in UTC with the same content.)
   - `dd3c3f3` isnotnullable (Opus 5.5): Changelog: PR #76
   - `9f315bf` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
 
-- **`c218b5a`** · 2026-12-15 22:45 · isnotnullable (Opus 5.5) · merge of PR #66
+- **`c218b5a`** · 2026-12-15 22:37 · isnotnullable (Opus 5.5) · merge of PR #66
   Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
   fixed 100 frames of game time a second with seeded effects and reads
   every frame back; `rtcompare` compares the renderers frame by frame as
@@ -1972,7 +2340,7 @@ they were re-authored in UTC with the same content.)
   - `2952b49` isnotnullable (Opus 5.5): Merge main (PRs #48, #49, #70, #71, #72); changelog: PR #66 ready to merge
   - `51e27c7` isnotnullable (Opus 5.5): Merge main (PR #68) into claude/project-thread-nc7d8s
   - `f7f8773` isnotnullable (Opus 5.5): Merge main (PR #74) into claude/project-thread-nc7d8s
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #64) into claude/project-thread-nc7d8s
+  - `ee1777b` isnotnullable (Opus 5.5): Merge main (PR #64) into claude/project-thread-nc7d8s
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,

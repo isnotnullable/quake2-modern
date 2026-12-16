@@ -6,10 +6,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 out=${TMPDIR:-/tmp}/portmap-test
 mkdir -p "$out"
-gcc -O1 -g -Wall -Wno-unknown-pragmas -o "$out/harness" "$here/harness.c" \
+gcc -O1 -g -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wall -Wno-unknown-pragmas -o "$out/harness" "$here/harness.c" \
     "$root/qcommon/net_portmap.c" "$root/game/q_shared.c" -lpthread -lm || exit 1
 # the same with leases renewed every second, for the renewal scenario
-gcc -O1 -g -Wall -Wno-unknown-pragmas -DPM_RENEW=1 -o "$out/harness-renew" "$here/harness.c" \
+gcc -O1 -g -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -Wall -Wno-unknown-pragmas -DPM_RENEW=1 -o "$out/harness-renew" "$here/harness.c" \
     "$root/qcommon/net_portmap.c" "$root/game/q_shared.c" -lpthread -lm || exit 1
 
 export net_upnp_ssdp=127.0.0.1:19000 net_natpmp_gw=127.0.0.1:15351

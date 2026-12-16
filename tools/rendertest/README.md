@@ -50,6 +50,11 @@ ffmpeg is needed only for the review video and the worst-frame pictures;
 without it the CSV, JSON and frame hashes are still written. With one
 renderer (`soft` alone) the run only writes the frame hashes.
 
+Comparing frame hashes between machines needs the same game data on both,
+including any loose files next to the paks: `baseq2/players` (player models
+and skins) is not in `pak0.pak` on every install, and without it the
+multiplayer demos draw differently.
+
 By hand, in one renderer: `quake2 +set capture_quit 1 +capture demo1.dm2
 out/demo1_soft` writes `out/demo1_soft.frames.csv`.
 
@@ -75,6 +80,25 @@ stress demo, twelve multiplayer matches (1v1 and 4v4 on q2dm1, 2, 3, 7 and
 scripted single-player demos (base1, mine1, power1 under water, city1,
 space) that fire every weapon at the monsters. `record-sp.sh` makes those
 from your own game files with `sp-body1.cfg` and `sp-body2.cfg`.
+
+## Results
+
+| Run | Machine | Software vs OpenGL | OpenGL vs Vulkan |
+|---|---|---|---|
+| [2026-12-16, long demos](results/2026-12-16-long-53d11b5/report.md) | 2990WX, GTX 1080 Ti, Windows; `main` at `53d11b5`, the five longest demos | 0.66 to 1.26 mean | 0.009 to 0.011 mean |
+| [2026-12-16](results/2026-12-16-gtx1080ti/report.md) | 2990WX, GTX 1080 Ti, Windows; `main` at `ee1777b` | 1.51 to 4.30 mean (demo1 2.54; 7.02 before `sw_lightcurve`) | 0.006 to 0.027 mean |
+
+Numbers are the mean RGB difference out of 255 over every frame of a demo.
+The report has every demo and pair, the frame-by-frame charts and the known
+issues found (Vulkan's capture ending early on the longest demos, software
+hashes that differ between Windows and Linux builds). Both have been fixed since:
+Vulkan in [PR #85](https://github.com/isnotnullable/quake2-modern/pull/85)
+and the software hashes in
+[PR #86](https://github.com/isnotnullable/quake2-modern/pull/86) (with
+[PR #89](https://github.com/isnotnullable/quake2-modern/pull/89), a crash the
+long-demo rerun found); every fix
+the suite has led to is listed under
+[Renderer fixes](../../MODERN_CHANGES.md#renderer-fixes).
 
 ## Cvars
 

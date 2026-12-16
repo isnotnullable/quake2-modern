@@ -5,7 +5,9 @@ what each feature does and which settings control it, and the tools that come
 with it. For the design notes behind each change, benchmark results, status,
 plan and the per-commit changelog, see
 [MODERN_CHANGES.md](../MODERN_CHANGES.md), the project's living document. Each
-section below links to its full write-up there.
+section below links to its full write-up there. Where the project stands and
+what's left: [Status](../MODERN_CHANGES.md#at-a-glance) and
+[Plan](../MODERN_CHANGES.md#whats-left-at-a-glance).
 
 ## Contents
 
@@ -48,6 +50,11 @@ commands for every platform, cross-builds included, is in
   `cmake -S . -B build && cmake --build build`.
 * **Windows from Linux** with MinGW-w64, 32-bit, or the experimental 64-bit
   build with bridge32: use the toolchain files in `cmake/`.
+
+Every build pins what the compiler and CPU really do where the C standard
+says "undefined" (wrapping overflow, no strict aliasing, null checks kept),
+so the optimizer can't delete code on that account; the flags and why are in
+[MODERN_CHANGES.md: Real-world behaviour](../MODERN_CHANGES.md#real-world-behaviour-not-undefined-behaviour).
 
 The output lands in `build/release/`, laid out like an install. You don't
 have to build it yourself: CI builds every push to `main`, and the zips are
@@ -354,7 +361,7 @@ is linked, so the engine stays GPL.
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
 | [tools/rendertest](../tools/rendertest) | The renderer test suite: plays 20 demos frame-exactly in every renderer at 100 frames of game time a second and scores every frame's RGB difference between them (`capture`, `rtcompare`, `report.py`). |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
-| [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos. |
+| [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos, with a settings window and side-by-side previews. |
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 | [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
@@ -383,13 +390,19 @@ changed cvar and command is listed in
   every run and machine.
 * The renderer test suite ([tools/rendertest](../tools/rendertest)) plays 20
   demos frame-exactly in software, OpenGL and Vulkan and compares every frame.
-  OpenGL and Vulkan match within 0.01 to 0.02 (mean RGB difference out of 255).
-  Software differs by about 5 to 7, mostly in world lighting, model shading and
-  the HUD art. The goal is pixel-identical renderers.
+  On the owner's GTX 1080 Ti ([first full run](../tools/rendertest/results/2026-12-16-gtx1080ti/report.md))
+  OpenGL and Vulkan match within 0.006 to 0.027 (mean RGB difference out of
+  255). Software differed by 1.5 to 4.3 there, down from about 7 before it
+  started lighting walls and models the way OpenGL does (`sw_lightcurve`);
+  later changes took demo1 to 0.70 on the same PC, and the five long demos
+  to 0.66 to 1.26 ([rerun](../tools/rendertest/results/2026-12-16-long-53d11b5/report.md)).
+  Software gives the same pixels on Windows and Linux. The goal is
+  pixel-identical renderers; every fix so far is listed under
+  [Renderer fixes](../MODERN_CHANGES.md#renderer-fixes).
 
 ## Known limitations
 
-The main ones: Windows release builds are still 32-bit (the 64-bit build runs
+The main ones: there are no releases yet (builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and

@@ -41,6 +41,26 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <stdlib.h>
 #include <time.h>
 
+/* the same bits on every platform (q_shared.c): a C library's last-bit
+** difference in a view angle changes rendered frames from one machine to
+** the next */
+double Q_sin (double x);
+double Q_cos (double x);
+double Q_tan (double x);
+double Q_atan (double x);
+double Q_atan2 (double y, double x);
+double Q_asin (double x);
+double Q_acos (double x);
+#ifndef Q_LIBM_MATHS
+#define sin(x)		Q_sin(x)
+#define cos(x)		Q_cos(x)
+#define tan(x)		Q_tan(x)
+#define atan(x)		Q_atan(x)
+#define atan2(y, x)	Q_atan2(y, x)
+#define asin(x)		Q_asin(x)
+#define acos(x)		Q_acos(x)
+#endif
+
 #if (defined _M_IX86 || defined __i386__) && !defined C_ONLY && !defined __sun__
 #define id386	1
 #else
