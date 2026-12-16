@@ -78,8 +78,8 @@ works, but its download links are still to fill in. Area by area:
   frames that match OpenGL pixel for pixel (demo1 is at 0.70 mean RGB
   difference out of 255, from 7.02; see
   [Renderer fixes](MODERN_CHANGES.md#renderer-fixes)).
-* **Multiplayer:** the mods' download links, a Discord bot for invite
-  links, a server browser and optional bots.
+* **Multiplayer:** the mods' download links, deploying the Discord bot for
+  invite links, a server browser and optional bots.
 * **Controller support**, with no aim assist beyond the original game's.
 * **First-run setup**, starting with the Pure Q2 / Modern question.
 * **Quality of life:** quicksave slots, a colourblind-friendly HUD.
@@ -117,6 +117,7 @@ The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-gla
 | [tools/upscale-cinematics](tools/upscale-cinematics/README.md) | Making the AI-upscaled cinematics from your own game files |
 | [tools/subtitles](tools/subtitles/README.md) | Making the subtitles from your own game files |
 | [tools/discord-mock](tools/discord-mock/README.md), [tools/portmap-test](tools/portmap-test/README.md) | The tests for the Discord and router code |
+| [tools/discord-bot](tools/discord-bot/README.md) | The Discord bot that posts invite links (`/q2 invite`), and how to deploy it |
 | [third_party/vulkan](third_party/vulkan/README.md) | The Vulkan headers and their licence |
 | [bridge32](https://github.com/isnotnullable/bridge32) | The separate, MIT-licensed x86-32 emulator that runs 32-bit mods in the 64-bit build |
 

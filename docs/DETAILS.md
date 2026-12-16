@@ -379,6 +379,8 @@ Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invit
   settings stay next to Q2 Modern. `gamedata` shows the folder,
   `gamedata find` searches again at the next start. `+set basedir` or
   `+set cddir` skip the search.
+* In Discord, the bot ([tools/discord-bot](../tools/discord-bot)) posts the
+  same link: `/q2 invite address:<ip:port>`.
 
 ## Tools
 
@@ -392,6 +394,7 @@ Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invit
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
 | [tools/mods](../tools/mods) | `hash_mod.py` checks a mod download and its backup copy and writes its entry into the mod list. |
 | [tools/discord-mock](../tools/discord-mock) | A stand-in for the Discord app and tests of the engine's Discord code, run by CI. |
+| [tools/discord-bot](../tools/discord-bot) | The public Discord bot (Cloudflare Workers): `/q2 invite address:<ip:port>` posts a join link, `/q2 get` the download. Its README has the deploy steps. |
 | [tools/portmap-test](../tools/portmap-test) | Tests the router port opening against a pretend router (Linux), and against a real one from Windows. |
 
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,

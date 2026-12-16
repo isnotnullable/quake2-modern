@@ -2,7 +2,8 @@
 # and for macOS on pushes to main (and on demand). The zips under each run's
 # Artifacts are ready to drop next to a baseq2 folder that holds the game's
 # pak files (not included).  The Discord tests (tools/discord-mock) run on
-# every pull request and push too (they cover the invite links as well).
+# every pull request and push too (they cover the invite links and the
+# Discord bot as well).
 name: build
 
 on:
@@ -88,6 +89,10 @@ jobs:
       # sdl/discord_ipc.c against tools/discord-mock/mock_discord.py
       - name: Run
         run: CC="cc -fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=0 tools/discord-mock/run.sh
+
+      # the Discord bot (tools/discord-bot), with a generated signing key
+      - name: Discord bot
+        run: node tools/discord-bot/test.mjs
 
   windows-mingw64:
     name: Windows (64-bit with bridge32, MinGW cross build, experimental)
