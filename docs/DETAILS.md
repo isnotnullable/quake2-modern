@@ -348,8 +348,8 @@ is linked, so the engine stays GPL.
   `discord_decline`, which can be bound to keys). Only a public server
   address is ever offered, never a password; when hosting, set
   `cl_discord_address` to your public address.
-* `cl_discord_appid` must hold the Discord application id; it's empty until
-  the project's application is registered. `discord_status` shows the state.
+* The game shows up in Discord as "q2-modern", the project's Discord
+  application (`cl_discord_appid`). `discord_status` shows the state.
 * Invites are sent from Discord's own app; there's no friends list in the
   game.
 
