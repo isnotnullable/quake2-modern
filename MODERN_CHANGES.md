@@ -926,13 +926,13 @@ and one visual change so Vulkan can match it exactly:
 
 | PR | Fix | Effect |
 |---|---|---|
-| [#91](https://github.com/isnotnullable/quake2-modern/pull/91) | Particles drawn as discs on quads, as Vulkan draws them, instead of smooth `GL_POINTS` (whose edges and size each driver rounds its own way) | particles were most of the OpenGL-Vulkan difference: on demo1 in the cloud 0.042 to 0.002; the same discs on screen |
+| [#94](https://github.com/isnotnullable/quake2-modern/pull/94) | Particles drawn as discs on quads, as Vulkan draws them, instead of smooth `GL_POINTS` (whose edges and size each driver rounds its own way) | particles were most of the OpenGL-Vulkan difference: on demo1 in the cloud 0.042 to 0.002; the same discs on screen |
 
 ### Still open
 
 * Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
   water, the 2D art and particles.
-* OpenGL vs Vulkan: 0.006 to 0.027 on every demo before PR #91; no frame
+* OpenGL vs Vulkan: 0.006 to 0.027 on every demo before PR #94; no frame
   identical yet. Goal zero: after the particles, a few pixels a frame
   differ by one level (rounding), still to trace on the owner's GPU.
 * q2dm2_naymlis_randy: on the demo's last frame the renderers are at
@@ -1308,7 +1308,7 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   scaled with the view height). Before this, Vulkan used id's fallback 8x8
   dot on a triangle, which looked like small square blobs
   ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)). Since
-  [PR #91](https://github.com/isnotnullable/quake2-modern/pull/91) OpenGL
+  [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94) OpenGL
   draws them the same way instead of as smooth `GL_POINTS`, which every
   driver draws a little differently, so the two give the same pixels.
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
@@ -2171,11 +2171,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #91
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #94
   Particles drawn the same way in OpenGL and Vulkan: discs on quads facing
   the viewer, at the size OpenGL's point parameters give, instead of smooth
   `GL_POINTS` in OpenGL (each driver draws those its own way). Particles were
   most of the OpenGL-Vulkan difference (demo1 in the cloud: 0.042 to 0.002).
+  - `a5bfcb9` isnotnullable (Opus 5.5): Particles drawn the same way in OpenGL and Vulkan (discs on quads)
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #94
 
 - **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
