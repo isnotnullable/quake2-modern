@@ -2158,11 +2158,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #90
   Renderer test suite: the five long demos again on the GTX 1080 Ti (PR #85's
   Vulkan fix: every frame drawn; software 0.66 to 1.26 against OpenGL),
   software pixel-identical between Windows and Linux with PRs #86 and #89,
   and the note that frame hashes need the same `baseq2/players` on both.
+  - `bb3df3f` isnotnullable (Opus 5.5): Renderer test suite: long-demo rerun (Vulkan every frame), software identical on Windows and Linux
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #90
 
 - **`00883b9`** · 2026-12-16 18:13 · isnotnullable (Opus 5.5) · merge of PR #89
   Software crash on Windows fixed (stress32 frame 2333, q2dm3_thresh_immortal
