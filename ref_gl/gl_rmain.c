@@ -37,9 +37,7 @@ glstate_t  gl_state;
 
 image_t		*r_notexture;		// use for bad textures
 image_t		*r_particletexture;	// little dot for particles
-#ifdef REF_VK
-image_t		*r_particledisc;	// round particles (Vulkan has no smooth points)
-#endif
+image_t		*r_particledisc;	// round particles (both renderers draw them as quads)
 
 entity_t	*currententity;
 model_t		*currentmodel;
@@ -482,15 +480,14 @@ void GL_DrawParticles( int num_particles, const particle_t particles[], const un
 R_DrawParticles
 ===============
 */
-#ifdef REF_VK
 /*
-** Vulkan has no smooth GL_POINTS, so OpenGL's point path is drawn as quads
-** facing the viewer with a disc texture, at the size OpenGL gives a point:
+** Round particles, drawn as quads facing the viewer with a disc texture, at
+** the size OpenGL's point parameters give a point:
 ** gl_particle_size * sqrt (1 / (a + b*d + c*d*d)) pixels, d the distance from
 ** the eye, clamped to gl_particle_min_size .. gl_particle_max_size, all
-** scaled with the view height like the GL path.
+** scaled with the view height.
 */
-static void VK_DrawParticleDiscs (void)
+static void R_DrawParticleDiscs (void)
 {
 	const particle_t *p;
 	int			i;
@@ -546,61 +543,17 @@ static void VK_DrawParticleDiscs (void)
 	qglDepthMask (1);
 	GL_TexEnv (GL_REPLACE);
 }
-#endif
 
 void R_DrawParticles (void)
 {
-#ifdef REF_VK
+	// gl_ext_pointparameters: round particles sized like OpenGL's point
+	// parameters, drawn the same way in OpenGL and Vulkan.  They used to be
+	// GL_POINT_SMOOTH points in OpenGL, which every driver draws a little
+	// differently, so OpenGL and Vulkan could not give the same pixels.
 	if ( gl_ext_pointparameters->value )
-	{
-		VK_DrawParticleDiscs ();
-		return;
-	}
-#endif
-	if ( gl_ext_pointparameters->value && qglPointParameterfEXT )
-	{
-		int i;
-		unsigned char color[4];
-		const particle_t *p;
-
-		qglDepthMask( GL_FALSE );
-		qglEnable( GL_BLEND );
-		qglDisable( GL_TEXTURE_2D );
-
-		// point sizes are in pixels: scale them with the view height so
-		// particles cover the same part of the screen as at 640x480, as
-		// they do in the software renderer and in the textured path
-		{
-			float res = vid.height / 480.0f;
-			if ( res < 1 )
-				res = 1;
-			qglPointSize( gl_particle_size->value * res );
-			qglPointParameterfEXT( GL_POINT_SIZE_MIN_EXT, gl_particle_min_size->value * res );
-			qglPointParameterfEXT( GL_POINT_SIZE_MAX_EXT, gl_particle_max_size->value * res );
-		}
-
-		qglBegin( GL_POINTS );
-		for ( i = 0, p = r_newrefdef.particles; i < r_newrefdef.num_particles; i++, p++ )
-		{
-			*(int *)color = d_8to24table[p->color];
-			color[3] = p->alpha*255;
-
-			qglColor4ubv( color );
-
-			qglVertex3fv( p->origin );
-		}
-		qglEnd();
-
-		qglDisable( GL_BLEND );
-		qglColor4f( 1.0F, 1.0F, 1.0F, 1.0F );
-		qglDepthMask( GL_TRUE );
-		qglEnable( GL_TEXTURE_2D );
-
-	}
+		R_DrawParticleDiscs ();
 	else
-	{
 		GL_DrawParticles( r_newrefdef.num_particles, r_newrefdef.particles, d_8to24table );
-	}
 }
 
 /*

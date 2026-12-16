@@ -58,10 +58,10 @@ void R_InitParticleTexture (void)
 	}
 	r_particletexture = GL_LoadPic ("***particle***", (byte *)data, 8, 8, it_sprite, 32);
 
-#ifdef REF_VK
 	//
-	// Vulkan has no smooth GL_POINTS: particles are drawn as quads with
-	// this disc, the shape OpenGL's GL_POINT_SMOOTH points have
+	// round particles: both renderers draw them as quads with this disc,
+	// the shape of a GL_POINT_SMOOTH point (Vulkan has no smooth points,
+	// and OpenGL's are drawn differently by every driver)
 	//
 	{
 		static byte	disc[64][64][4];
@@ -81,7 +81,6 @@ void R_InitParticleTexture (void)
 			}
 		r_particledisc = GL_LoadPic ("***particledisc***", (byte *)disc, 64, 64, it_sprite, 32);
 	}
-#endif
 
 	//
 	// also use this for bad textures, but without alpha

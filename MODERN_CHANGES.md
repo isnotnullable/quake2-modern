@@ -920,14 +920,21 @@ owner's GTX 1080 Ti unless they say otherwise.
 
 ### OpenGL
 
-Nothing visual has changed: OpenGL is the reference the others are matched
-to. It only gained the frame readback for `capture` ([#66](https://github.com/isnotnullable/quake2-modern/pull/66)).
+OpenGL is the reference the others are matched to. It gained the frame
+readback for `capture` ([#66](https://github.com/isnotnullable/quake2-modern/pull/66)),
+and one visual change so Vulkan can match it exactly:
+
+| PR | Fix | Effect |
+|---|---|---|
+| [#91](https://github.com/isnotnullable/quake2-modern/pull/91) | Particles drawn as discs on quads, as Vulkan draws them, instead of smooth `GL_POINTS` (whose edges and size each driver rounds its own way) | particles were most of the OpenGL-Vulkan difference: on demo1 in the cloud 0.042 to 0.002; the same discs on screen |
 
 ### Still open
 
 * Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
   water, the 2D art and particles.
-* OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
+* OpenGL vs Vulkan: 0.006 to 0.027 on every demo before PR #91; no frame
+  identical yet. Goal zero: after the particles, a few pixels a frame
+  differ by one level (rounding), still to trace on the owner's GPU.
 * q2dm2_naymlis_randy: on the demo's last frame the renderers are at
   different game times.
 * q2dm7_b100d_skyline: software on the PC stopped early (frame 71,466 before
@@ -1295,13 +1302,15 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   [PR #38](https://github.com/isnotnullable/quake2-modern/pull/38) removed;
   without it, the benchmark measures 960 fps for Vulkan against 1,621 for
   OpenGL at 2560x1440 (see [Other machines](#other-machines)).
-* Particles are round discs like OpenGL's. OpenGL draws them as smooth
-  `GL_POINTS` when the driver has point parameters (every current one), and
-  Vulkan has no smooth points, so it draws a quad facing the viewer with a
-  disc texture at the same size (`gl_particle_size`, `gl_particle_att_*`,
-  min and max, scaled with the view height). Before this, Vulkan used id's
-  fallback 8x8 dot on a triangle, which looked like small square blobs
-  ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)).
+* Particles are round discs like OpenGL's. Vulkan has no smooth points, so
+  it draws a quad facing the viewer with a disc texture at the size OpenGL
+  gives a point (`gl_particle_size`, `gl_particle_att_*`, min and max,
+  scaled with the view height). Before this, Vulkan used id's fallback 8x8
+  dot on a triangle, which looked like small square blobs
+  ([PR #35](https://github.com/isnotnullable/quake2-modern/pull/35)). Since
+  [PR #91](https://github.com/isnotnullable/quake2-modern/pull/91) OpenGL
+  draws them the same way instead of as smooth `GL_POINTS`, which every
+  driver draws a little differently, so the two give the same pixels.
 * The AI-upscaled texture options (`r_upscaled`, `r_upscaled_pics`, PR #6)
   work in Vulkan too: it builds `ref_shared/r_upscaled.c` and loads textures
   through the same `gl_image.c`, and the options are on the same video menu
@@ -2162,7 +2171,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #91
+  Particles drawn the same way in OpenGL and Vulkan: discs on quads facing
+  the viewer, at the size OpenGL's point parameters give, instead of smooth
+  `GL_POINTS` in OpenGL (each driver draws those its own way). Particles were
+  most of the OpenGL-Vulkan difference (demo1 in the cloud: 0.042 to 0.002).
+
+- **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
   (`1582584593607819356`), is `cl_discord_appid`'s default, so
   `cl_discord 1` or 2 is all a player sets; the id is no longer saved to
@@ -2171,7 +2186,7 @@ they were re-authored in UTC with the same content.)
   - `2ab3aa7` isnotnullable (Opus 5.5): Docs: Discord default id is PR #82
   - `895b7a6` isnotnullable (Opus 5.5): Merge main (PRs #81 to #90) into the Discord default-id branch
 
-- **`e846d9a`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #90
+- **`e846d9a`** · 2026-12-16 18:58 · isnotnullable (Opus 5.5) · merge of PR #90
   Renderer test suite: the five long demos again on the GTX 1080 Ti (PR #85's
   Vulkan fix: every frame drawn; software 0.66 to 1.26 against OpenGL),
   software pixel-identical between Windows and Linux with PRs #86 and #89,
