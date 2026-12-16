@@ -116,6 +116,7 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #86](https://github.com/isnotnullable/quake2-modern/pull/86): same software frames on every platform
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
 - [PR #84](https://github.com/isnotnullable/quake2-modern/pull/84): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
 
@@ -1070,6 +1071,18 @@ span's address, which gave the next row when that span started just past
 the right edge of the screen, so the band below drew those rows too, and a
 few pixels of models cut by the right edge changed from run to run.
 
+It doesn't depend on the machine either
+([PR #86](https://github.com/isnotnullable/quake2-modern/pull/86)): the
+first PC run found the 32-bit Windows build matching the 64-bit Linux one
+on only 89% of demo1's frames (25% of stress32's). The C libraries' `sin`,
+`cos`, `tan` and `atan` differ in the last bit, which moves a view angle
+enough to shift an edge or a texel, so those come from `q_shared.c` (fdlibm's
+kernels, bit-identical on x86-64, 32-bit SSE2 and ARM, within about 1 ulp);
+GCC and Clang build with `-ffp-contract=off` so no machine fuses `a*b+c`
+where another doesn't; and the client no longer sorts the scene's entities
+by their pointers before drawing (that order changed with memory addresses
+and is the draw order for models at the same depth or translucent ones).
+
 A frame hands the threads about a dozen batches of work with short serial
 gaps between them. The main thread spins for a batch to finish rather
 than sleeping, and wakes only the render threads that are asleep, each on
@@ -1917,6 +1930,7 @@ nothing more landed until the owner was back.
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
 | PR #83 | 16:9 console background: sides from patches of the original's grain, no mirror |
 | PR #84 | renderer test suite: first full run on the GTX 1080 Ti |
+| PR #86 | same software frames on every platform (own trig maths, no FMA, fixed entity order) |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1940,20 +1954,28 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5)
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #86
+  Same software frames on every platform: sin, cos, tan and the arc
+  functions from q_shared.c instead of the C library, no fused
+  multiply-adds, and the scene's entities drawn in the order they were added
+  instead of sorted by pointer.
+  - `bcd8225` isnotnullable (Opus 5.5): Same software frames on every platform: own trig maths, no FMA, entities in a fixed order
+  - `pending` isnotnullable (Opus 5.5): Docs and changelog: PR #86
+
+- **`53d11b5`** · 2026-12-16 · isnotnullable (Opus 5.5)
   Changelog: PR #85 merge hash filled in.
 - **`9314e93`** · 2026-12-16 12:21 · isnotnullable (Opus 5.5) · merge of PR #85
   Vulkan: reading frames back no longer allocates a command buffer each
   time, so long renderer test captures don't run out of memory near 95,000
   frames.
   - `de88e74` isnotnullable (Opus 5.5): Vulkan: reuse the one-shot command buffer
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
+- **`5d7b97d`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
   Renderer test suite: the first full run (20 demos, software, OpenGL and
   Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
   `tools/rendertest/results/2026-12-16-gtx1080ti`; changelog hashes for PRs
   #66 and #83.
   - `7a2ec78` isnotnullable (Opus 5.5): Renderer test suite: first full run on the GTX 1080 Ti
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #84 number
+  - `56ee57e` isnotnullable (Opus 5.5): Docs: PR #84 number
 
 - **`0ca1b29`** · 2026-12-16 02:49 · isnotnullable (Opus 5.5) · merge of PR #83
   16:9 console background: each side is the original's row shading plus
