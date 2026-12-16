@@ -19,7 +19,8 @@ See the GNU General Public License for more details.
 //   cl_discord 0          off (the default, and always in Pure Q2)
 //   cl_discord 1          Rich Presence
 //   cl_discord 2          Rich Presence, Join and Ask to Join
-//   cl_discord_appid      the Discord application id ("" turns it all off)
+//   cl_discord_appid      the Discord application id (the project's "q2-modern"
+//                         application by default; "" turns it all off)
 //   cl_discord_address    public ip:port to advertise when hosting
 //
 // When Discord isn't running nothing is printed (except with developer 1)
@@ -28,6 +29,9 @@ See the GNU General Public License for more details.
 #include "client.h"
 #include "discord_rpc.h"
 #include <time.h>
+
+// the project's Discord application, "q2-modern" (registered 2026-12-16)
+#define DISCORD_APPID		"1582584593607819356"
 
 #define RETRY_FIRST_MS		15000
 #define RETRY_MAX_MS		120000
@@ -662,7 +666,9 @@ static void CL_Discord_Status_f (void)
 void CL_Discord_Init (void)
 {
 	cl_discord = Cvar_Get ("cl_discord", "0", CVAR_ARCHIVE);
-	cl_discord_appid = Cvar_Get ("cl_discord_appid", "", CVAR_ARCHIVE);
+	// not archived: config.cfg would otherwise keep an old value over a new
+	// default.  Forks or tests set their own from autoexec.cfg.
+	cl_discord_appid = Cvar_Get ("cl_discord_appid", DISCORD_APPID, 0);
 	cl_discord_address = Cvar_Get ("cl_discord_address", "", CVAR_ARCHIVE);
 	cl_discord->modified = true;
 

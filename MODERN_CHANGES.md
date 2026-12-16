@@ -108,13 +108,14 @@ Ground rules for everything below:
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
 | First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
-| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48). Next: the owner registers the Discord application, then checks presence, Join and Ask to Join with a second account; its id then becomes `cl_discord_appid`'s default |
+| Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48); the application "q2-modern" is registered and its id is the default (PR #81). Next: the owner checks presence, Join and Ask to Join with a second account |
 
 ### Open pull requests
 
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #81](https://github.com/isnotnullable/quake2-modern/pull/81): Discord: the project's application id ("q2-modern") as the default
 
 ## Plan
 
@@ -314,8 +315,9 @@ All rendering work comes first, then the other features.
 Part of plan item 5 (multiplayer), approved by the owner on 2026-12-15.
 **Steps 1 and 2 are built** ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48))
 and tested against a stand-in for the Discord app (`tools/discord-mock`);
-step 0, the check against the real Discord app, waits for the owner to
-register the Discord application. It is the replacement for Steam friends: the engine is
+the project's Discord application, "q2-modern", is registered and is the
+default (PR #81); step 0, the check against the real Discord app, waits for
+the owner's test with a second account. It is the replacement for Steam friends: the engine is
 GPLv2 and can't link Steamworks, and, as checked below, it can't link
 Discord's SDKs either, so it talks to the Discord app the same way those SDKs
 do, over Discord's documented local IPC protocol, in code written for this
@@ -418,7 +420,7 @@ code, and forks can register their own.
 | cvar | default | meaning |
 |---|---|---|
 | `cl_discord` | 0 | 0 off, 1 Rich Presence only, 2 Rich Presence and Join / Ask to Join |
-| `cl_discord_appid` | "" for now | the Discord application id; empty turns everything off. Becomes the project's id once the owner registers it (step 0) |
+| `cl_discord_appid` | `1582584593607819356` | the Discord application id: the project's "q2-modern" application, registered 2026-12-16. Not saved to `config.cfg` (so a new default always applies); forks set their own in `autoexec.cfg`. Empty turns everything off |
 | `cl_discord_address` | "" | public `ip:port` to advertise when hosting |
 
 Commands: `discord_accept`, `discord_decline` (answer the oldest Ask to
@@ -441,7 +443,10 @@ publicly on the profile, which the menu row's help line says.
    Join button appears for a second account; `ACTIVITY_JOIN` and
    `ACTIVITY_JOIN_REQUEST` arrive; accepting and declining work, all without
    OAuth. If any of that fails, this plan comes back for a decision before
-   step 1.
+   step 1. The application, "q2-modern" with an original icon, was
+   registered on 2026-12-16 and its id is the default
+   ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); the
+   test with a second account is still to do.
 1. ~~**Rich Presence** (`cl_discord 1`), with a scripted mock of the Discord
    side so CI can test the handshake, the messages and the silent failure
    without Discord~~ (built, [PR #48](https://github.com/isnotnullable/quake2-modern/pull/48);
@@ -1457,7 +1462,7 @@ frame rate, menu size, Hor+) are not part of it.
 | `cl_compass` | 0 | left as it is (off unless chosen) |
 | `cl_subtitles` | 0 | left as it is (off unless chosen) |
 | `m_smoothspin` | 0 (id's 15 frames, 10 a second) | 1 (the menu logo turns smoothly) |
-| `cl_discord` | 0 (off) | 1 (Rich Presence; Join only if chosen, which shows as "custom"). Does nothing until `cl_discord_appid` is set |
+| `cl_discord` | 0 (off) | 1 (Rich Presence; Join only if chosen, which shows as "custom") |
 | `game` | id's `baseq2` | `modern`, only when that game is installed |
 
 The Modern game code is a game folder named `modern` next to `baseq2` (see
@@ -1723,7 +1728,7 @@ All are saved to `config.cfg` unless noted.
 | `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
-| `cl_discord_appid` | "" | Discord application id; empty turns the Discord code off |
+| `cl_discord_appid` | `1582584593607819356` | Discord application id (the project's "q2-modern" application; not saved); empty turns the Discord code off |
 | `cl_discord_address` | "" | Discord: public `ip[:port]` to offer for Join when hosting |
 | `net_upnp` | 1 | when hosting for more than one player, ask the router to open the server's port (UPnP / NAT-PMP); 0 = never (see [Hosting a multiplayer game](#hosting-a-multiplayer-game)) |
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
@@ -1865,6 +1870,7 @@ nothing more landed until the owner was back.
 | PR #78 | software: wall light at texel centres, as OpenGL |
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
+| PR #81 | Discord: the project's application id as the default |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1888,13 +1894,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #80
+- **`pending`** · merge time · isnotnullable (Opus 5.5) · merge of PR #81
+  Discord: the project's registered application, "q2-modern"
+  (`1582584593607819356`), is `cl_discord_appid`'s default, so
+  `cl_discord 1` or 2 is all a player sets; the id is no longer saved to
+  `config.cfg`, so a changed default always applies.
+  - `pending` isnotnullable (Opus 5.5): Discord: the project's application id as the default
+
+- **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
   Texture tool: the game-texture models run in `q2onnx`, a C program that
   loads ONNX Runtime with DirectML when it runs; no Python needed.
   - `ac639c0` isnotnullable (Opus 5.5): Upscale textures: run the game-texture models in C (q2onnx), no Python
   - `b44a0d3` isnotnullable (Opus 5.5): Docs: q2onnx runs the game-texture models without Python
   - `afc8c0d` isnotnullable (Opus 5.5): Changelog: PR #80
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #80 ready to merge
+  - `f561f5d` isnotnullable (Opus 5.5): Changelog: PR #80 ready to merge
 
 - **`0da20c6`** · 2026-12-16 00:19 · isnotnullable (Opus 5.5) · merge of PR #75
   AI texture tool: an options window (model, 2x/4x, sharpen, grain,
