@@ -16,7 +16,8 @@ results, for the r_upscaled option (see ref_shared/r_upscaled.h).
 
   q2texprep wide-finish <filled.png> <conback.png> <out.png> [--ai-sides]
       Puts the full-resolution conback in the middle of a 16:9 image at its
-      height and fills the sides with its own outer band, mirrored.  With
+      height and fills the sides with its own grain: patches from its outer
+      band over each row's shading (no mirror image, no seam).  With
       --ai-sides, keeps the filled canvas's painted sides instead, matched
       to the original and blended at the seams.
 
@@ -2435,28 +2436,180 @@ static int WideDarkRim (const byte *pic, int w, int h, int right)
 	return k;
 }
 
-static void WideMirrorSides (byte *wide, int ow, int h, const byte *pic, int w, int left, int report)
+/*
+Quilted sides (the default since the owner's zoomed look at PR #47's
+mirrored ones): a mirror shows its axis as a kaleidoscope of the middle's
+grain next to each seam.  So each side is built in two layers:
+
+- the shading: each row's colour is the average of the original's outer
+  band on that row, blurred, so the original's top-to-bottom shading
+  carries on and the side has no edge in colour;
+- the grain: the original's own fine detail (the band minus its blur), in
+  square patches copied from random places of that band, near the same
+  height, overlapping and blended so their seams don't show.  Blending lowers
+  contrast where patches overlap, so the sum is divided by the root of the
+  summed squared weights, which keeps the grain as strong as the original's.
+
+The first few columns next to the original (one original texel's width,
+h/240) still reflect it, fading into the patches, so the seam has no step; a
+longer fade would bring the mirror's symmetry back.  The random numbers are
+seeded with a constant: the same input gives the same file.
+*/
+static unsigned wide_rng = 12345;
+
+static int WideRand (int n)
+{
+	wide_rng = wide_rng * 1103515245u + 12345u;
+	return (int)((wide_rng >> 8) % (unsigned)n);
+}
+
+// box blur of one float channel, three passes (close to a Gaussian)
+static void WideBlur (float *v, int w, int h, int r)
+{
+	float	*tmp = calloc ((size_t)(w > h ? w : h), sizeof(float));
+	int		pass = 0, x = 0, y = 0, i = 0;
+
+	for (pass = 0 ; pass < 3 ; pass++)
+	{
+		for (y = 0 ; y < h ; y++)
+		{
+			double	sum = 0;
+
+			for (i = -r ; i <= r ; i++)
+				sum += v[y*w + (i < 0 ? 0 : i >= w ? w - 1 : i)];
+			for (x = 0 ; x < w ; x++)
+			{
+				int	a = x - r, b = x + r + 1;
+
+				tmp[x] = (float)(sum / (2*r + 1));
+				sum += v[y*w + (b >= w ? w - 1 : b)] - v[y*w + (a < 0 ? 0 : a)];
+			}
+			memcpy (v + y*w, tmp, w * sizeof(float));
+		}
+		for (x = 0 ; x < w ; x++)
+		{
+			double	sum = 0;
+
+			for (i = -r ; i <= r ; i++)
+				sum += v[(i < 0 ? 0 : i >= h ? h - 1 : i)*w + x];
+			for (y = 0 ; y < h ; y++)
+			{
+				int	a = y - r, b = y + r + 1;
+
+				tmp[y] = (float)(sum / (2*r + 1));
+				sum += v[(b >= h ? h - 1 : b)*w + x] - v[(a < 0 ? 0 : a)*w + x];
+			}
+			for (y = 0 ; y < h ; y++)
+				v[y*w + x] = tmp[y];
+		}
+	}
+	free (tmp);
+}
+
+static void WideQuiltSides (byte *wide, int ow, int h, const byte *pic, int w, int left)
 {
 	int		kl = WideDarkRim (pic, w, h, 0), kr = WideDarkRim (pic, w, h, 1);
-	int		x, y;
+	int		side = 0, c = 0, x = 0, y = 0, d = 0, fw = 0;
+	int		maxw = left + (kl > kr ? kl : kr);
+	int		blur = h / 60 > 2 ? h / 60 : 2;			// 16 px at 960 lines
+	int		patch = h / 15 > 16 ? h / 15 : 16;		// 64 px at 960 lines
+	int		step = patch * 3 / 4, ov = patch - step;
+	int		band = w / 5;							// where patches come from
+	int		fade = h / 240 > 1 ? h / 240 : 1;		// one original texel
+	float	*acc = calloc ((size_t)maxw * h * 3, sizeof(float));
+	float	*wsum = calloc ((size_t)maxw * h, sizeof(float));
+	float	*rowlo = calloc ((size_t)h * 3, sizeof(float));
+	float	*lows[3] = {0};
 
-	for (y = 0 ; y < h ; y++)
-		for (x = 0 ; x < ow ; x++)
+	for (c = 0 ; c < 3 ; c++)
+	{
+		lows[c] = calloc ((size_t)w * h, sizeof(float));
+		for (x = 0 ; x < w * h ; x++)
+			lows[c][x] = pic[x*4 + c];
+		WideBlur (lows[c], w, h, blur);
+	}
+	for (side = 0 ; side < 2 ; side++)
+	{
+		int		rim = side ? kr : kl;
+		int		bx0 = side ? w - rim - band : rim;	// the band, in the original
+		int		gy = 0, gx = 0;
+
+		// the shading: the band's average colour on each row, smoothed
+		for (c = 0 ; c < 3 ; c++)
 		{
-			int	rel = x - left, src;
+			for (y = 0 ; y < h ; y++)
+			{
+				double	sum = 0;
 
-			if (rel < kl)
-				src = 2*kl - rel;				// left: reflect about column kl
-			else if (rel > w - 1 - kr)
-				src = 2*(w - 1 - kr) - rel;		// right: about column w-1-kr
-			else
-				continue;
-			if (src < 0) src = 0;
-			if (src > w - 1) src = w - 1;
-			memcpy (wide + (y*ow + x)*4, pic + (y*w + src)*4, 4);
+				for (x = bx0 ; x < bx0 + band ; x++)
+					sum += lows[c][y*w + x];
+				rowlo[y*3 + c] = (float)(sum / band);
+			}
 		}
-	if (report)
-		printf ("mirrored sides: rim %i px left, %i px right\n", kl, kr);
+
+		// the grain: patches of the band's detail, blended; the side runs
+		// over the original's rim as well (fw columns in all)
+		fw = left + rim;
+		memset (acc, 0, (size_t)maxw * h * 3 * sizeof(float));
+		memset (wsum, 0, (size_t)maxw * h * sizeof(float));
+		for (gy = -ov ; gy < h ; gy += step)
+			for (gx = -ov ; gx < fw ; gx += step)
+			{
+				// near the top and bottom, patches come from the same rows,
+				// so the art's border lines there carry on along the side
+				int	span = gy < patch || gy + 2*patch > h ? 0 : h / 4;
+				int	sy = gy + WideRand (2*span + 1) - span;
+				int	sx = bx0 + WideRand (band - patch > 1 ? band - patch : 1);
+				int	i = 0, j = 0;
+
+				if (sy < 0) sy = 0;
+				if (sy > h - patch) sy = h - patch;
+				for (j = 0 ; j < patch ; j++)
+					for (i = 0 ; i < patch ; i++)
+					{
+						int		tx = gx + i, ty = gy + j;
+						float	wx = i < ov ? (i + 0.5f) / ov : i >= step ? (patch - i - 0.5f) / ov : 1;
+						float	wy = j < ov ? (j + 0.5f) / ov : j >= step ? (patch - j - 0.5f) / ov : 1;
+						float	wt = wx * wy;
+						int		si = (sy + j)*w + sx + i;
+
+						if (tx < 0 || tx >= fw || ty < 0 || ty >= h)
+							continue;
+						for (c = 0 ; c < 3 ; c++)
+							acc[(ty*maxw + tx)*3 + c] += wt * (pic[si*4 + c] - lows[c][si]);
+						wsum[ty*maxw + tx] += wt * wt;
+					}
+			}
+
+		// d counts out from the reflection axis (the rim's inner edge);
+		// the patches' x runs the same way, so the grid needn't be mirrored
+		for (y = 0 ; y < h ; y++)
+			for (d = 0 ; d < fw ; d++)
+			{
+				int		rel = side ? w - rim + d : rim - 1 - d;	// column, in the original's coordinates
+				int		src = side ? 2*(w - 1 - rim) - rel : 2*rim - rel;
+				float	t = d >= fade ? 1 : (d + 0.5f) / (fade + 0.5f);
+				float	n = wsum[y*maxw + d] > 0 ? sqrtf (wsum[y*maxw + d]) : 1;
+				byte	*o = wide + ((size_t)y*ow + left + rel)*4;
+
+				if (src < 0) src = 0;
+				if (src > w - 1) src = w - 1;
+				for (c = 0 ; c < 3 ; c++)
+				{
+					float	q = rowlo[y*3 + c] + acc[(y*maxw + d)*3 + c] / n;
+					float	m = pic[(y*w + src)*4 + c];
+					float	v = m * (1 - t) + q * t;
+
+					o[c] = v < 0 ? 0 : v > 255 ? 255 : (byte)(v + 0.5f);
+				}
+			}
+	}
+	printf ("quilted sides: rim %i px left, %i px right, %i px patches\n", kl, kr, patch);
+	for (c = 0 ; c < 3 ; c++)
+		free (lows[c]);
+	free (acc);
+	free (wsum);
+	free (rowlo);
 }
 
 static int wide_ai_sides;	// --ai-sides: keep the painted strips (matched)
@@ -2495,7 +2648,7 @@ static int WideFinish (const char *filledpath, const char *conback, const char *
 				d[c] = (byte)(s[c] * a + d[c] * (1 - a) + 0.5);
 		}
 	if (left > 8 && !wide_ai_sides)
-		WideMirrorSides (wide, ow, h, pic, w, left, 1);	// no feather needed: it continues the original
+		WideQuiltSides (wide, ow, h, pic, w, left);	// no feather needed: it continues the original
 	for (x = 0 ; x < ow * h ; x++)
 		wide[x*4 + 3] = 255;
 	MakeDirs (outpath);
