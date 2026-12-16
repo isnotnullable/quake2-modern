@@ -83,7 +83,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)), then made of patches of its grain instead, so no mirror image shows ([PR #NN](https://github.com/isnotnullable/quake2-modern/pull/NN)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); tool options with previews, console background at desktop height, colour restored where the AI washes it out, and game-texture models per kind of art ([PR #75](https://github.com/isnotnullable/quake2-modern/pull/75)), run without Python by `q2onnx` ([PR #80](https://github.com/isnotnullable/quake2-modern/pull/80)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)), then made of patches of its grain instead, so no mirror image shows ([PR #83](https://github.com/isnotnullable/quake2-modern/pull/83)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); tool options with previews, console background at desktop height, colour restored where the AI washes it out, and game-texture models per kind of art ([PR #75](https://github.com/isnotnullable/quake2-modern/pull/75)), run without Python by `q2onnx` ([PR #80](https://github.com/isnotnullable/quake2-modern/pull/80)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -116,6 +116,7 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #83](https://github.com/isnotnullable/quake2-modern/pull/83): 16:9 console background sides from patches of the original's grain, no mirror
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
 
 ## Plan
@@ -1908,6 +1909,7 @@ nothing more landed until the owner was back.
 | PR #78 | software: wall light at texel centres, as OpenGL |
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
+| PR #83 | 16:9 console background: sides from patches of the original's grain, no mirror |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1931,7 +1933,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #81
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #83
+  16:9 console background: each side is the original's row shading plus
+  patches of its grain from random places, instead of a mirror image.
+  - `b14cb32` isnotnullable (Opus 5.5): 16:9 console: quilt the sides from the original's grain instead of mirroring
+  - `7080dce` isnotnullable (Opus 5.5): Docs: quilted console sides
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #83
+
+- **`876f94c`** · 2026-12-16 02:34 · isnotnullable (Opus 5.5) · merge of PR #81
   Builds pin real-world behaviour instead of "undefined behaviour":
   `-fwrapv`, `-fwrapv-pointer`, `-fno-strict-aliasing`,
   `-fno-delete-null-pointer-checks`, `-fno-finite-loops` on GCC/Clang,
@@ -1939,7 +1948,7 @@ they were re-authored in UTC with the same content.)
   demo1 fps unchanged, frames pixel-identical.
   - `1e7198b` isnotnullable (Opus 5.5): Builds pin real-world behaviour instead of "undefined behaviour"
   - `0087be7` isnotnullable (Opus 5.5): MSVC: signed-overflow switch only if the compiler takes it
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #81 ready to merge
+  - `4525aa8` isnotnullable (Opus 5.5): Changelog: PR #81 ready to merge
 
 - **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
   Texture tool: the game-texture models run in `q2onnx`, a C program that
