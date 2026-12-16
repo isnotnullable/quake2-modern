@@ -1877,7 +1877,8 @@ refexport_t GetRefAPI (refimport_t rimp )
 
 	re.CinematicSetPalette = R_SetPalette;
 	re.BeginFrame = R_BeginFrame;
-	re.EndFrame = GLimp_EndFrame;
+	re.EndFrame = GL_EndFrame;
+	re.ReadFrame = GL_ReadFrame;
 
 	re.AppActivate = GLimp_AppActivate;
 

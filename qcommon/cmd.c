@@ -366,12 +366,18 @@ qboolean Cbuf_AddLateCommands (void)
 	
 	for (i=0 ; i<s-1 ; i++)
 	{
-		if (text[i] == '+')
+		// a command starts at a '+' that begins an argument and runs to the
+		// next argument that starts with '+' or with '-' and a letter, so
+		// paths and values may hold them ("+capture demo1 out/a-b",
+		// "+set sw_simd -1")
+		if (text[i] == '+' && (i == 0 || text[i-1] == ' '))
 		{
 			i++;
 
-			for (j=i ; (text[j] != '+') && (text[j] != '-') && (text[j] != 0) ; j++)
-				;
+			for (j=i ; text[j] != 0 ; j++)
+				if (text[j-1] == ' ' && (text[j] == '+'
+					|| (text[j] == '-' && ((text[j+1] >= 'a' && text[j+1] <= 'z') || (text[j+1] >= 'A' && text[j+1] <= 'Z')))))
+					break;
 
 			c = text[j];
 			text[j] = 0;

@@ -119,8 +119,9 @@ with its [performance numbers](../MODERN_CHANGES.md#software-renderer-performanc
 * **Crash fixes** in id's software renderer, and a resolution limit raised
   from 1600x1200 to 5120x2880.
 * **True-colour look** (`sw_texfilter 1`, Video > texture look):
-  coloured lighting on walls and models with OpenGL's brightness (`sw_lightcurve 1`; 0 is the
-  brighter 8-bit curve), bilinear textures, soft round particles, blended
+  coloured lighting on walls and models with OpenGL's brightness, and models
+  drawn as OpenGL draws them (`sw_lightcurve 1`; 0 is the brighter 8-bit curve
+  and the classic model skins), bilinear textures, soft round particles, blended
   translucency, 24-bit skies and true-colour screenshots, like OpenGL. The
   menus, HUD and console stay pixel-sharp. 0 is the classic 8-bit look,
   2 the older ordered-dither smoothing.
@@ -350,6 +351,7 @@ is linked, so the engine stays GPL.
 |---|---|
 | [tools/benchmark](../tools/benchmark) | One command times every renderer on the benchmark demos and writes a results file (no personal data). `-Upload` opens a pull request with it, and `charts.py` draws the charts in [MODERN_CHANGES.md](../MODERN_CHANGES.md#other-machines). |
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
+| [tools/rendertest](../tools/rendertest) | The renderer test suite: plays 20 demos frame-exactly in every renderer at 100 frames of game time a second and scores every frame's RGB difference between them (`capture`, `rtcompare`, `report.py`). |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos. |
 | [tools/subtitles](../tools/subtitles) | Makes the subtitle files from your own game's sounds and videos with a local speech-to-text model. |
@@ -360,7 +362,7 @@ is linked, so the engine stays GPL.
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
 automated runs from taking focus; the `setviewpos`, `viewpos`, `hurt`,
-`wait N` and `waitready` commands drive the scripted scenes. Every new and
+`wait N` and `waitready` commands drive the scripted scenes; `capture` (with the `capture_*` cvars) drives the renderer test suite. Every new and
 changed cvar and command is listed in
 [MODERN_CHANGES.md: New and changed cvars](../MODERN_CHANGES.md#new-and-changed-cvars).
 
@@ -378,6 +380,11 @@ changed cvar and command is listed in
 * The renderers are compared with the scripted scenes and with timedemo
   screenshots at fixed frames (`bench_shots`), which show the same picture on
   every run and machine.
+* The renderer test suite ([tools/rendertest](../tools/rendertest)) plays 20
+  demos frame-exactly in software, OpenGL and Vulkan and compares every frame.
+  OpenGL and Vulkan match within 0.01 to 0.02 (mean RGB difference out of 255).
+  Software differs by about 5 to 7, mostly in world lighting, model shading and
+  the HUD art. The goal is pixel-identical renderers.
 
 ## Known limitations
 

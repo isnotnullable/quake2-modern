@@ -867,7 +867,7 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 		}
 		if (!sum)
 			return 0;		// alpha 0: fully transparent here
-		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
+		c = (((r + sum/2) / sum) << 16) | (((g + sum/2) / sum) << 8) | ((b + sum/2) / sum);
 		alpha = sum > 255 ? 255 : sum;
 	}
 	if (tc_wallfb[*lptex])
@@ -879,9 +879,9 @@ static unsigned R_AliasTCColor (const byte *lptex, int lsfrac, int ltfrac, int l
 	else
 	{
 		fac = tc_fac[(llight >> 4) & 1023];
-		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * r_aliastint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * r_aliastint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
-		b8 = ((c & 0xFF) * TC_LCAP ((fac * r_aliastint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * r_aliastint[0]) >> 8) + 128) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * r_aliastint[1]) >> 8) + 128) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * TC_LCAP ((fac * r_aliastint[2]) >> 8) + 128) >> 8;			if (b8 > 255) b8 = 255;
 	}
 	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
 }
@@ -1182,12 +1182,15 @@ typedef struct
 	const unsigned	*skin32;
 	const unsigned	*skinup;	// r_upscaled: skin32 at 2x or 4x, sampled in its place, or NULL
 	int				upshift;	// skinup has 1 << upshift texels per skin texel
+	const unsigned	*skingl;	// r_aliasskingl, glw x glh, or NULL
+	int				glw, glh;
 	int				first;		// index of its first span package
 	int				row0;		// screen row of the first package
 	int				rows;		// number of packages
 	int				tint[3];	// light hue, 256 = white
 	int				blend;		// 0 opaque, 33 or 66 translucent (true colour)
 	int				tcalpha;	// r_alias_tcalpha for blend
+	aliaspersp_t	persp;		// the triangle's planes: perspective-correct skin and light when ok
 } aliasspanstate_t;
 
 static aliasspanstate_t	*aliasjobs;
@@ -1267,7 +1270,7 @@ static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex,
 		}
 		if (!sum)
 			return 0;
-		c = ((r / sum) << 16) | ((g / sum) << 8) | (b / sum);
+		c = (((r + sum/2) / sum) << 16) | (((g + sum/2) / sum) << 8) | ((b + sum/2) / sum);
 		alpha = sum > 255 ? 255 : sum;
 	}
 	if (tc_wallfb[*lptex])
@@ -1279,11 +1282,139 @@ static unsigned R_AliasTCColor_S (const aliasspanstate_t *st, const byte *lptex,
 	else
 	{
 		fac = tc_fac[(llight >> 4) & 1023];
-		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * st->tint[1]) >> 8)) >> 8;	if (g8 > 255) g8 = 255;
-		b8 = ((c & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8)) >> 8;			if (b8 > 255) b8 = 255;
+		r8 = (((c >> 16) & 0xFF) * TC_LCAP ((fac * st->tint[0]) >> 8) + 128) >> 8;	if (r8 > 255) r8 = 255;
+		g8 = (((c >> 8) & 0xFF) * TC_LCAP ((fac * st->tint[1]) >> 8) + 128) >> 8;	if (g8 > 255) g8 = 255;
+		b8 = ((c & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8) + 128) >> 8;			if (b8 > 255) b8 = 255;
 	}
 	return (alpha << 24) | (r8 << 16) | (g8 << 8) | b8;
+}
+
+/*
+R_AliasSpanPersp: one span of a model triangle in true colour with its skin
+and light perspective-correct, as OpenGL draws them: at every pixel s, t and
+the light are their planes over 1/z, so a big triangle close to the view
+(the view weapon) no longer bends its skin.  Depth and coverage are the
+affine span's, as before.
+*/
+#define TC_GLTEXROUNDF	0.5f	// texture positions to the nearest 1/256 texel
+static void R_AliasSpanPersp (const aliasspanstate_t *st, int lcount, byte *lpdest, short *lpz, int lzi)
+{
+	const aliaspersp_t	*pp = &st->persp;
+	const byte		*colormap = (const byte *)vid.colormap;
+	const byte		*skin8 = st->skin8;
+	const unsigned	*skintc;
+	const int		skinwidth = st->skinwidth;
+	const int		skinheight = (st->skinlast + 1) / skinwidth;
+	const int		zistepx = st->zistepx;
+	const unsigned	tag = tc_tag << 24;
+	const int		ofs0 = lpdest - (byte *)d_viewbuffer;
+	const double	dx = ofs0 % r_screenwidth - pp->x0, dy = ofs0 / r_screenwidth - pp->y0;
+	double			q = pp->f[0][0] + pp->f[0][1] * dx + pp->f[0][2] * dy;
+	double			sq = pp->f[1][0] + pp->f[1][1] * dx + pp->f[1][2] * dy;
+	double			tq = pp->f[2][0] + pp->f[2][1] * dx + pp->f[2][2] * dy;
+	double			lq = pp->f[3][0] + pp->f[3][1] * dx + pp->f[3][2] * dy;
+	// OpenGL's texture position for the skin it uploaded, as glw x glh
+	// texels x 256, from s: ((s + 1/2) / skinwidth * glw - 1/2) * 256, to
+	// the nearest; plus a whole number of skin widths so it is never below
+	// 0 (it wraps, so that changes nothing) and truncating rounds
+	const float		ku = st->skingl ? 256.0f * st->glw / skinwidth : 0, kv = st->skingl ? 256.0f * st->glh / skinheight : 0;
+	const float		ou = 0.5f * ku - 128 + TC_GLTEXROUNDF + 256.0f * st->glw;
+	const float		ov = 0.5f * kv - 128 + TC_GLTEXROUNDF + 256.0f * st->glh;
+	const float		dq = pp->f[0][1], dsq = pp->f[1][1], dtq = pp->f[2][1], dlq = pp->f[3][1];
+	const float		q0 = q, sq0 = sq, tq0 = tq, lq0 = lq;
+	const int		gwm = st->glw - 1, ghm = st->glh - 1;
+	int				i;
+
+	for (i=0 ; i<lcount ; i++, lpdest++, lpz++, lzi += zistepx)
+	{
+		const float		qi = q0 + dq * i;
+		float			iz, ss, tt, x;
+		int				s8, t8, si, ti, llight, idx[4], fx, fy, ofs;
+		const byte		*lptex;
+		unsigned		c;
+
+		if ((lzi >> 16) < *lpz)
+			continue;
+		if (qi <= 0)
+			continue;
+		iz = 1.0f / qi;
+		ss = (sq0 + dsq * i) * iz;
+		tt = (tq0 + dtq * i) * iz;
+		// 24.8 skin position, to the nearest 1/256 texel
+		x = ss * 256.0f + 0.5f;	s8 = x > 0 ? (int)x : 0;
+		x = tt * 256.0f + 0.5f;	t8 = x > 0 ? (int)x : 0;
+		x = (lq0 + dlq * i) * iz + 0.5f;	llight = x > 0 ? (int)x : 0;
+		si = s8 >> 8;
+		ti = t8 >> 8;
+		if (si >= skinwidth) { si = skinwidth - 1; s8 = (si << 8) | 0xFF; }
+		if (ti >= skinheight) { ti = skinheight - 1; t8 = (ti << 8) | 0xFF; }
+		fx = s8 & 0xFF;
+		fy = t8 & 0xFF;
+		lptex = skin8 + ti * skinwidth + si;
+		ofs = lpdest - (byte *)d_viewbuffer;
+
+		if (st->skingl && !st->blend)
+		{
+			// as OpenGL samples the skin it uploaded: bilinear between
+			// texel centres, wrapping
+			const int	u8 = (int)(ss * ku + ou), v8 = (int)(tt * kv + ov);
+			const int	x0 = (u8 >> 8) & gwm, x1 = (x0 + 1) & gwm;
+			const int	y0 = (v8 >> 8) & ghm, y1 = (y0 + 1) & ghm;
+			idx[0] = y0 * st->glw + x0;	idx[1] = y0 * st->glw + x1;
+			idx[2] = y1 * st->glw + x0;	idx[3] = y1 * st->glw + x1;
+			fx = u8 & 0xFF;
+			fy = v8 & 0xFF;
+			skintc = st->skingl;
+		}
+		else if (!st->blend)
+		{
+			skintc = st->skinup ? st->skinup : st->skin32;
+			TC_SkinTaps (st, lptex - skin8, &fx, &fy, idx);
+		}
+
+		if (st->blend)
+		{
+			// translucent: as R_PolysetDrawSpans8_33/66
+			int			temp = colormap[*lptex + (llight & 0xFF00)];
+			unsigned	cur = TC_CURRENT (ofs);
+
+			*lpdest = st->blend == 33 ? vid.alphamap[temp + *lpdest*256] : vid.alphamap[temp*256 + *lpdest];
+			c = R_AliasTCColor_S (st, lptex, fx << 8, fy << 8, llight);
+			TC_PUT (ofs, TC_Lerp (cur, c, (st->tcalpha * ((c >> 24) + 1)) >> 8), *lpdest);
+			continue;
+		}
+
+		*lpdest = colormap[*lptex + (llight & 0xFF00)];
+		*lpz = lzi >> 16;
+		{
+			const unsigned	c00 = skintc[idx[0]], c01 = skintc[idx[1]];
+			const unsigned	c10 = skintc[idx[2]], c11 = skintc[idx[3]];
+			unsigned		rb0, g0, rb1, g1, rb, g, r8, g8, b8;
+
+			rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+			g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+			rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+			g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+			rb  = ((rb0 * (256 - fy) + rb1 * fy + 0x800080) >> 8) & 0xFF00FF;
+			g   = ((g0  * (256 - fy) + g1  * fy + 0x008000) >> 8) & 0x00FF00;
+
+			if (tc_wallfb[*lptex])
+			{
+				r8 = rb >> 16;
+				g8 = g >> 8;
+				b8 = rb & 0xFF;
+			}
+			else
+			{
+				const int fac = tc_fac[(llight >> 4) & 1023];
+				r8 = ((rb >> 16) * TC_LCAP ((fac * st->tint[0]) >> 8) + 128) >> 8;	if (r8 > 255) r8 = 255;
+				g8 = ((g >> 8) * TC_LCAP ((fac * st->tint[1]) >> 8) + 128) >> 8;		if (g8 > 255) g8 = 255;
+				b8 = ((rb & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8) + 128) >> 8;	if (b8 > 255) b8 = 255;
+			}
+			tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;
+			tc_index8[ofs] = *lpdest;
+		}
+	}
 }
 
 static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpackage, int v0, int v1)
@@ -1338,7 +1469,9 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 			llight = pspanpackage->light;
 			lzi = pspanpackage->zi;
 
-			if (tc_alias_run && skin32 && !st->skinup && !irmode && !st->blend && lcount > 0)
+			if (st->persp.ok && skin32 && !irmode && lcount > 0)
+				R_AliasSpanPersp (st, lcount, lpdest, lpz, lzi);
+			else if (tc_alias_run && skin32 && !st->skinup && !irmode && !st->blend && lcount > 0)
 			{
 				// AVX2 (r_simd.c): the same pixels as the loop below
 				tc_aliasrun_t	ar;
@@ -1391,12 +1524,12 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 						TC_SkinTaps (st, lptex - skin8, &fx, &fy, idx);
 						c00 = skintc[idx[0]];	c01 = skintc[idx[1]];
 						c10 = skintc[idx[2]];	c11 = skintc[idx[3]];
-						rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-						g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-						rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx) >> 8) & 0xFF00FF;
-						g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx) >> 8) & 0x00FF00;
-						rb  = ((rb0 * (256 - fy) + rb1 * fy) >> 8) & 0xFF00FF;
-						g   = ((g0  * (256 - fy) + g1  * fy) >> 8) & 0x00FF00;
+						rb0 = (((c00 & 0xFF00FF) * (256 - fx) + (c01 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+						g0  = (((c00 & 0x00FF00) * (256 - fx) + (c01 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+						rb1 = (((c10 & 0xFF00FF) * (256 - fx) + (c11 & 0xFF00FF) * fx + 0x800080) >> 8) & 0xFF00FF;
+						g1  = (((c10 & 0x00FF00) * (256 - fx) + (c11 & 0x00FF00) * fx + 0x008000) >> 8) & 0x00FF00;
+						rb  = ((rb0 * (256 - fy) + rb1 * fy + 0x800080) >> 8) & 0xFF00FF;
+						g   = ((g0  * (256 - fy) + g1  * fy + 0x008000) >> 8) & 0x00FF00;
 
 						if (tc_wallfb[*lptex])
 						{
@@ -1407,9 +1540,9 @@ static void R_AliasSpans_S (const aliasspanstate_t *st, spanpackage_t *pspanpack
 						else
 						{
 							fac = tc_fac[(llight >> 4) & 1023];
-							r8 = ((rb >> 16) * TC_LCAP ((fac * st->tint[0]) >> 8)) >> 8;	if (r8 > 255) r8 = 255;
-							g8 = ((g >> 8) * TC_LCAP ((fac * st->tint[1]) >> 8)) >> 8;		if (g8 > 255) g8 = 255;
-							b8 = ((rb & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8)) >> 8;	if (b8 > 255) b8 = 255;
+							r8 = ((rb >> 16) * TC_LCAP ((fac * st->tint[0]) >> 8) + 128) >> 8;	if (r8 > 255) r8 = 255;
+							g8 = ((g >> 8) * TC_LCAP ((fac * st->tint[1]) >> 8) + 128) >> 8;		if (g8 > 255) g8 = 255;
+							b8 = ((rb & 0xFF) * TC_LCAP ((fac * st->tint[2]) >> 8) + 128) >> 8;	if (b8 > 255) b8 = 255;
 						}
 
 						tc_buffer[ofs] = (r8 << 16) | (g8 << 8) | b8 | tag;
@@ -1486,12 +1619,16 @@ static void R_AliasQueueSpans (spanpackage_t *pspanpackage, int blend)
 	st.skin32 = (r_tc_frame && !st.irmode) ? r_aliasskin32 : NULL;
 	st.skinup = st.skin32 ? r_aliasskinup : NULL;
 	st.upshift = r_aliasskinupshift;
+	st.skingl = st.skin32 ? r_aliasskingl : NULL;
+	st.glw = r_aliasskinglw;
+	st.glh = r_aliasskinglh;
 	st.row0 = ((byte *)pspanpackage->pdest - (byte *)d_viewbuffer) / r_screenwidth;
 	st.tint[0] = r_aliastint[0];
 	st.tint[1] = r_aliastint[1];
 	st.tint[2] = r_aliastint[2];
 	st.blend = blend;
 	st.tcalpha = r_alias_tcalpha;
+	st.persp = r_aliaspersp;
 
 	if (r_numthreads <= 1)
 	{
@@ -1534,7 +1671,9 @@ void R_PolysetDrawSpans8_Opaque (spanpackage_t *pspanpackage)
 ** on the main thread, below) */
 static qboolean R_AliasBlendQueued (spanpackage_t *pspanpackage, int blend)
 {
-	if (!r_tc_frame || !r_aliasskin32 || r_numthreads <= 1)
+	// one thread too (R_AliasQueueSpans draws at once then), so the pixels
+	// are those of the threaded drawer, perspective-correct skin included
+	if (!r_tc_frame || !r_aliasskin32)
 		return false;
 	if ((r_newrefdef.rdflags & RDF_IRGOGGLES) && (currententity->flags & RF_IR_VISIBLE))
 		return false;
@@ -1568,6 +1707,8 @@ typedef struct
 	const unsigned	*skin32;
 	const unsigned	*skinup;		// its 2x or 4x copy (r_upscaled), or NULL
 	int				upshift;
+	const unsigned	*skingl;
+	int				glw, glh;
 	int				irmode;
 	int				tint[3];
 	int				blend, tcalpha;
@@ -1583,6 +1724,7 @@ typedef struct
 	int		ent;		// aliasents
 	int		job;		// its two aliasjobs (top and bottom part of the right edge)
 	int		first;		// its slots in aliaspkgs
+	aliaspersp_t	persp;	// r_aliaspersp when it was queued
 } aliastri_t;
 
 static aliasent_t	*aliasents;
@@ -1818,7 +1960,7 @@ static void R_AliasLeftEdge (polyctx_t *c, const int *top, const int *bottom, in
 }
 
 /* the state R_AliasSpans_S needs for one part of the right edge */
-static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const spanpackage_t *pkgs, int first, int rows)
+static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, int first, int rows, int row0)
 {
 	const aliasent_t	*e = c->e;
 
@@ -1840,6 +1982,9 @@ static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const sp
 	st->skin32 = e->skin32;
 	st->skinup = e->skinup;
 	st->upshift = e->upshift;
+	st->skingl = e->skingl;
+	st->glw = e->glw;
+	st->glh = e->glh;
 	st->tint[0] = e->tint[0];
 	st->tint[1] = e->tint[1];
 	st->tint[2] = e->tint[2];
@@ -1847,7 +1992,11 @@ static void R_AliasPartState (const polyctx_t *c, aliasspanstate_t *st, const sp
 	st->tcalpha = e->tcalpha;
 	st->first = first;
 	st->rows = rows;
-	st->row0 = rows > 0 ? ((byte *)pkgs[first].pdest - e->viewbuffer) / e->screenwidth : 0x7FFFFFFF;
+	// the scanline the part starts on, from its vertex: working it out from
+	// the first span's address gave the next row when that span starts
+	// just past the right edge of the screen (u == width), so the band
+	// below drew the part's rows one row up, racing the band that owns them
+	st->row0 = rows > 0 ? row0 : 0x7FFFFFFF;
 }
 
 static void R_AliasSetupTri (const aliastri_t *tri)
@@ -1883,7 +2032,7 @@ static void R_AliasSetupTri (const aliastri_t *tri)
 	R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
 	c.aspancount = 0;
 	c.countextrastep = c.ubasestep + 1;
-	R_AliasPartState (&c, &st[0], aliaspkgs, tri->first, initialrightheight);
+	R_AliasPartState (&c, &st[0], tri->first, initialrightheight, prighttop[1]);
 
 	// and its bottom part
 	if (et[5] == 2)
@@ -1894,10 +2043,12 @@ static void R_AliasSetupTri (const aliastri_t *tri)
 		height = prightbottom[1] - prighttop[1];
 		R_AliasLineScan (&c, prighttop[0], prighttop[1], prightbottom[0], prightbottom[1]);
 		c.countextrastep = c.ubasestep + 1;
-		R_AliasPartState (&c, &st[1], aliaspkgs, tri->first + initialrightheight, height);
+		R_AliasPartState (&c, &st[1], tri->first + initialrightheight, height, prighttop[1]);
 	}
 	else
-		R_AliasPartState (&c, &st[1], aliaspkgs, 0, 0);
+		R_AliasPartState (&c, &st[1], 0, 0, 0);
+	st[0].persp = tri->persp;
+	st[1].persp = tri->persp;
 }
 
 static void R_AliasSetupBand (int band, void *arg)
@@ -1959,6 +2110,9 @@ static qboolean R_AliasQueueTri (void)
 	e.skin32 = (r_tc_frame && !e.irmode) ? r_aliasskin32 : NULL;
 	e.skinup = e.skin32 ? r_aliasskinup : NULL;
 	e.upshift = r_aliasskinupshift;
+	e.skingl = e.skin32 ? r_aliasskingl : NULL;
+	e.glw = r_aliasskinglw;
+	e.glh = r_aliasskinglh;
 	e.tint[0] = r_aliastint[0];
 	e.tint[1] = r_aliastint[1];
 	e.tint[2] = r_aliastint[2];
@@ -1995,6 +2149,7 @@ static qboolean R_AliasQueueTri (void)
 	}
 	tri->xdenom = d_xdenom;
 	tri->ent = num_aliasents - 1;
+	tri->persp = r_aliaspersp;
 
 	// two span states, and a package for every row it covers
 	vmin = vmax = tri->p[0][1];

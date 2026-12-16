@@ -97,11 +97,13 @@ Ground rules for everything below:
 - Settings menus for every option, with a one-step Pure Q2 / Modern preset (`preset pure|modern`); one Video page for all three renderers; the Modern game (`modern/`, id's game code untouched in `baseq2`) with the objective compass; per-player railgun colours; subtitles made locally with `tools/subtitles`; the mod installer (downloads checked by SHA-256; the mods' links still to fill in) with id's Capture the Flag code built in; a smooth menu logo; a start server page that lists every map by kind; first PC-test fixes ([PR #49](https://github.com/isnotnullable/quake2-modern/pull/49)); see [Settings menus](#settings-menus), [Modern game](#modern-game) and [Mod installer](#mod-installer)
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+- Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
 
 ### In progress
 
 | Item | Where | Status |
 |---|---|---|
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest) | Tools merged in PR #66. Full run under way: software in the cloud (frame hashes) and all three renderers side by side on the owner's PC (GTX 1080 Ti, about 33 frames a second each): 4 of 20 demos done before a reboot, OpenGL against Vulkan 0.01 to 0.03 mean RGB difference, software against them 5.3 to 9.9. Goal: pixel-identical renderers; the differences ranked by cause (world light curve, models, lightmap detail, HUD, particles) went to the renderer work, and PRs #72 to #79 (`sw_lightcurve`) have taken software against OpenGL on demo1 from 7.03 to 0.73 of 255 in the cloud |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -113,8 +115,6 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
-- [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66): renderer test suite: frame-exact capture, frame-by-frame comparison, 20 demos
-- [PR #75](https://github.com/isnotnullable/quake2-modern/pull/75): AI texture tool: options window, previews, console background at desktop size
 
 ## Plan
 
@@ -939,6 +939,18 @@ What it changes:
   per-normal shadedots, capped at 1 as GL clamps vertex colours, on OpenGL's
   intensity-2 skins; demo1 then 2.61
   ([PR #74](https://github.com/isnotnullable/quake2-modern/pull/74)).
+  Every filter, light and blend step rounds to nearest as GPUs do instead
+  of truncating, which had made the picture 1 to 1.5 levels darker; demo1
+  then 1.79 ([PR #77](https://github.com/isnotnullable/quake2-modern/pull/77)).
+  Wall light is sampled at texel centres, as OpenGL's lightmap is
+  ([PR #78](https://github.com/isnotnullable/quake2-modern/pull/78)).
+  Models are drawn as OpenGL draws them: skin and light perspective-correct,
+  the skin sampled from the texture OpenGL uploads (sizes rounded down to a
+  power of two, so a 264x180 weapon skin is 256x128), and models turned the
+  way OpenGL turns them around the roll axis (its `R_RotateForEntity` leans
+  them the other way, which had put the bobbing view weapon a few pixels
+  off); demo1 then 0.73, and visibly different pixels 3.52% to 0.83%
+  ([PR #79](https://github.com/isnotnullable/quake2-modern/pull/79)).
 * **Models and the view weapon:** bilinear skins, smooth light that takes the
   colour of the light around them; translucent models and quad/pent shells
   blend with their real alpha.
@@ -1002,6 +1014,14 @@ from GetLogicalProcessorInformationEx, so new CPUs need no table. `sw_maincore
 -1` times the top-ranked physical cores once (about 0.1 s) and pins the main
 thread (game, client, sound and its share of drawing) to the fastest; on the
 2990WX that gained about 4%.
+
+The output doesn't depend on the thread count, the SIMD path or the run:
+the renderer test suite's frame hashes ([tools/rendertest](tools/rendertest))
+are the same with 1 and 4 threads and with `sw_simd 0`. That check found a
+race ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)): a model triangle's span part took its first row from its first
+span's address, which gave the next row when that span started just past
+the right edge of the screen, so the band below drew those rows too, and a
+few pixels of models cut by the right edge changed from run to run.
 
 A frame hands the threads about a dozen batches of work with short serial
 gaps between them. The main thread spins for a batch to finish rather
@@ -1652,7 +1672,7 @@ All are saved to `config.cfg` unless noted.
 | `scr_showfps` | 0 | frame rate counter |
 | `sw_simd` | -1 | software: SIMD for the hottest loops, the same pixels as C: -1 = the fastest this CPU has, timed at start-up (the console shows the pick); 0 = C; 1 = SSE2, with SSE4.1 for the fill and model skins where the CPU has it; 2 = AVX2 (1 without it) |
 | `sw_texfilter` | 0 | software: 1 = true-colour, GL-like look; 2 = ordered-dither smoothing |
-| `sw_lightcurve` | 1 | software true colour: 1 = walls and models lit with OpenGL's maths (`gl_modulate`, shadedots, intensity 2); 0 = the colormap's brighter curve |
+| `sw_lightcurve` | 1 | software true colour: 1 = walls and models drawn with OpenGL's maths (`gl_modulate`, shadedots, intensity 2; models with perspective-correct skins at OpenGL's texture size, and OpenGL's roll); 0 = the colormap's brighter curve and the classic affine model skins |
 | `sw_threads` | 0 | software: render threads; 0 = every logical CPU (up to 32), 1 = single-threaded, N = N (up to 64) |
 | `sw_threadaffinity` | 0 | software: CPU placement, 0 auto ... 5 (see [Multithreading](#multithreading-sw_threads-sw_threadaffinity-sw_maincore)) |
 | `sw_maincore` | -1 | software: main thread core; -1 auto (fastest), -2 not pinned, N = logical CPU |
@@ -1687,6 +1707,13 @@ All are saved to `config.cfg` unless noted.
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
+| `capture_fps` | 100 | `capture`: frames of game time a second (see [tools/rendertest](tools/rendertest)) |
+| `capture_send` | "" | `capture`: host:port of `rtcompare`, which compares the renderers frame by frame |
+| `capture_cmd` | "" | `capture`: a command (an encoder such as ffmpeg) to pipe the raw RGB frames into |
+| `capture_frames` | 0 | `capture`: stop after this many frames (0 = the whole demo) |
+| `capture_quit` | 0 | 1 = quit when the capture ends, also when an error ends it (a missing demo or map) |
+| `capture_seed` | 1 | `capture`: seed of the client effects' random numbers |
+| `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
 | `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
 | `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join (see [Discord integration](#discord-integration)) |
 | `cl_discord_appid` | "" | Discord application id; empty turns the Discord code off |
@@ -1695,7 +1722,11 @@ All are saved to `config.cfg` unless noted.
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state).
+Command line: a command starts at an argument that begins with `+` and runs
+to the next argument that begins with `+`, or with `-` and a letter. id's
+parser also cut it at any `+` or `-` inside an argument, so a path such as
+`out/demo1-soft` or a value such as `+set sw_simd -1` was cut short.
 
 ## Known limitations
 
@@ -1822,6 +1853,11 @@ nothing more landed until the owner was back.
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
 | PR #74 | software: true-colour models lit as OpenGL lights them |
 | PR #75 | AI texture tool: options window and previews |
+| PR #76 | software: macOS arm64 build fixed |
+| PR #77 | software: true colour rounds to nearest, as GPUs do |
+| PR #78 | software: wall light at texel centres, as OpenGL |
+| PR #79 | software: models drawn as OpenGL draws them |
+| PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -1849,10 +1885,62 @@ they were re-authored in UTC with the same content.)
   lettering, contrast check, console background size) with previews against
   the originals; the console background at the desktop's height by default.
   - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #75
+  - `24a7a84` isnotnullable (Opus 5.5): Changelog: PR #75
   - `5dce822` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
   - `fd75ade` isnotnullable (Opus 5.5): Upscale textures: game-texture ONNX models; a model per kind of art
-  - `pending` isnotnullable (Opus 5.5): Upscale textures preview: short set folders; skip sets that can't run
+  - `881a84e` isnotnullable (Opus 5.5): Upscale textures preview: short set folders; skip sets that can't run
+  - `pending` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+
+- **`1366863`** · 2026-12-16 00:04 · isnotnullable (Opus 5.5) · merge of PR #79
+  Pixel-identical renderers, step 5: models drawn as OpenGL draws them
+  (perspective-correct skin and light, OpenGL's power-of-two skin, its roll
+  direction); demo1 against OpenGL 1.79 -> 0.73 of 255, visibly different
+  pixels 3.52% -> 0.83%.
+  - `f107409` isnotnullable (Opus 5.5): ref_soft: true-colour models drawn as OpenGL draws them (sw_lightcurve 1)
+  - `fad7548` isnotnullable (Opus 5.5): Docs and changelog: PR #79
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #79 ready to merge
+
+- **`1ec9b12`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
+  Pixel-identical renderers, step 4: wall light sampled at texel centres
+  as OpenGL's lightmap is; demo1 world only 0.64 -> 0.55 of 255.
+  - `d511168` isnotnullable (Opus 5.5): ref_soft: wall light sampled at texel centres, as OpenGL's lightmap
+  - `1f1aafa` isnotnullable (Opus 5.5): Changelog: PR #78
+  - `e7d347b` isnotnullable (Opus 5.5): Changelog: PR #78 ready to merge
+
+- **`362c274`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #77
+  Pixel-identical renderers, step 3: true colour rounds to nearest in
+  every filter, light and blend step; software against OpenGL on demo1
+  2.61 -> 1.79 of 255.
+  - `e54db95` isnotnullable (Opus 5.5): ref_soft: true colour rounds to nearest, as GPUs filter and blend
+  - `c7cb88c` isnotnullable (Opus 5.5): Changelog: PR #77
+  - `e567d7d` isnotnullable (Opus 5.5): Changelog: PR #77 ready to merge
+
+- **`4d53cbc`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #76
+  Fix: the macOS universal build's arm64 half failed in the software
+  renderer (`r_simd_sse41` was declared only for x86, since PR #57).
+  - `59621e2` isnotnullable (Opus 5.5): ref_soft: r_simd_sse41 declared outside the x86 block (macOS arm64 build)
+  - `dd3c3f3` isnotnullable (Opus 5.5): Changelog: PR #76
+  - `9f315bf` isnotnullable (Opus 5.5): Changelog: PR #76 ready to merge
+
+- **`c218b5a`** · 2026-12-15 22:45 · isnotnullable (Opus 5.5) · merge of PR #66
+  Renderer test suite (`tools/rendertest`): `capture` plays a demo at a
+  fixed 100 frames of game time a second with seeded effects and reads
+  every frame back; `rtcompare` compares the renderers frame by frame as
+  they play; 20 demos. Software renderer: models cut by the right screen
+  edge no longer race between render threads. Command-line commands are no
+  longer cut at a `+` or `-` inside an argument.
+  - `923a6db` isnotnullable (Opus 5.5): Software renderer: models at the right screen edge drawn by the band that owns their rows
+  - `2df0182` isnotnullable (Opus 5.5): Merge main into claude/project-thread-nc7d8s
+  - `d245044` isnotnullable (Opus 5.5): Renderer test suite: frame-exact capture and frame-by-frame comparison
+  - `931e39d` isnotnullable (Opus 5.5): Docs: PR #66 number, open pull requests
+  - `349614b` isnotnullable (Opus 5.5): Vulkan readback for capture: one host-cached buffer, read in one copy; run-suite.ps1 under PowerShell 5.1
+  - `b4bccfa` isnotnullable (Opus 5.5): Merge main (PRs #65 and #67) into claude/project-thread-nc7d8s
+  - `fbd91f6` isnotnullable (Opus 5.5): capture: an error (missing demo or map) ends the capture and quits with capture_quit; docs
+  - `fcab10d` isnotnullable (Opus 5.5): Merge main (PR #69); changelog: PR #66 ready to merge
+  - `2952b49` isnotnullable (Opus 5.5): Merge main (PRs #48, #49, #70, #71, #72); changelog: PR #66 ready to merge
+  - `51e27c7` isnotnullable (Opus 5.5): Merge main (PR #68) into claude/project-thread-nc7d8s
+  - `f7f8773` isnotnullable (Opus 5.5): Merge main (PR #74) into claude/project-thread-nc7d8s
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #64) into claude/project-thread-nc7d8s
 
 - **`4016b46`** · 2026-12-15 20:32 · isnotnullable (Opus 5.5) · merge of PR #64
   AI menu and console font: original glyphs with sharpened outlines, no AI,
@@ -1872,7 +1960,7 @@ they were re-authored in UTC with the same content.)
   - `0f35425` isnotnullable (Opus 5.5): ref_soft: true-colour models lit as OpenGL lights them (sw_lightcurve 1)
   - `d4f7766` isnotnullable (Opus 5.5): Docs: models lit as OpenGL
   - `e74f7b0` isnotnullable (Opus 5.5): Changelog: PR #74 ready to merge
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #68) into soft-gl-models
+  - `c44da1c` isnotnullable (Opus 5.5): Merge main (PR #68) into soft-gl-models
 
 - **`9e9a545`** · 2026-12-15 20:29 · isnotnullable (Opus 5.5) · merge of PR #68
   Hosting without port forwarding: a game for more than one player asks the
@@ -1891,7 +1979,7 @@ they were re-authored in UTC with the same content.)
   - `3f38608` isnotnullable (Opus 5.5): Merge main (PRs #49, #70) into the hosting branch; router port row kept on the new start-server page
   - `38a8ee2` isnotnullable (Opus 5.5): Merge main (PRs #48, #71, #72) into the hosting branch
 
-- **`b3ef7a7`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #71
+- **`b3ef7a7`** · 2026-12-15 20:24 · isnotnullable (Opus 5.5) · merge of PR #71
   upscale-cinematics: any output size, desktop resolution by default.
   `upscale.ps1 -Resolution desktop|WxH [-Stretch]` (Linux `RES`, `STRETCH`):
   Real-ESRGAN still upscales 4x, then ffmpeg scales with Lanczos to the target,

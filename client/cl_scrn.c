@@ -1692,4 +1692,5 @@ void SCR_UpdateScreen (void)
 		re.EndFrame();
 		CL_Bench_Stage (1, Sys_Microseconds () - t0);
 	}
+	CL_CaptureFrame ();
 }

@@ -622,6 +622,8 @@ void CL_Disconnect (void)
 	if (cls.state == ca_disconnected)
 		return;
 
+	CL_CaptureDisconnect ();
+
 	if (cl_timedemo && cl_timedemo->value)
 	{
 		int	time;
@@ -1414,6 +1416,7 @@ void CL_InitLocal (void)
 
 	CL_InitInput ();
 	CL_Bench_Init ();
+	CL_Capture_Init ();
 
 	adr0 = Cvar_Get( "adr0", "", CVAR_ARCHIVE );
 	adr1 = Cvar_Get( "adr1", "", CVAR_ARCHIVE );
@@ -1779,7 +1782,7 @@ static void CL_FrameSync (int msec)
 
 	extratime += msec;
 
-	if (!cl_timedemo->value)
+	if (!cl_timedemo->value && !CL_Capturing ())
 	{
 		if (cls.state == ca_connected && extratime < 100)
 			return;			// don't flood packets out while connecting
@@ -1793,7 +1796,9 @@ static void CL_FrameSync (int msec)
 	// decide the simulation time
 	cls.frametime = extratime/1000.0;
 	cl.time += extratime;
-	cls.realtime = curtime;
+	// capture: the screen's clock is game time too, so console lines
+	// fade on the same frame in every renderer
+	cls.realtime = CL_Capturing () ? CL_CaptureRealtime (extratime) : curtime;
 
 	extratime = 0;
 	if (cls.frametime > (1.0 / 5))
@@ -1931,7 +1936,7 @@ void CL_Frame (int msec)
 	if (dedicated->value)
 		return;
 
-	if (cl_async->value && !cl_timedemo->value)
+	if (cl_async->value && !cl_timedemo->value && !CL_Capturing ())
 		CL_FrameAsync (msec);
 	else
 		CL_FrameSync (msec);

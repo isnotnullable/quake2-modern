@@ -496,6 +496,51 @@ static qboolean SWimp_DrawCinematic( const SDL_FRect *dest, int cw, int ch )
 }
 
 /*
+** Frame capture: the composed 0x00RRGGBB frame of the last EndFrame
+*/
+static cvar_t	*r_capture;
+static unsigned	*cap_buf;
+static int		cap_size;
+static qboolean	cap_valid;
+
+static qboolean SWimp_CaptureCompose( void )
+{
+	int		y, n = vid.width * vid.height;
+
+	if ( cap_size != n )
+	{
+		free( cap_buf );
+		cap_buf = malloc( n * sizeof( unsigned ) );
+		cap_size = cap_buf ? n : 0;
+	}
+	if ( !cap_buf )
+		return false;
+	if ( !R_ComposeFrame32( cap_buf, vid.width, sws.pal32 ) )
+	{
+		for ( y = 0; y < vid.height; y++ )
+			SWimp_Convert8to32( sws.buffer + y * vid.width, ( Uint32 * ) ( cap_buf + y * vid.width ), vid.width );
+	}
+	cap_valid = true;
+	return true;
+}
+
+qboolean SWimp_ReadFrame( byte *rgb, int w, int h )
+{
+	int		i;
+
+	if ( !cap_valid || w != vid.width || h != vid.height )
+		return false;
+	for ( i = 0; i < w * h; i++ )
+	{
+		unsigned c = cap_buf[i];
+		*rgb++ = ( c >> 16 ) & 0xFF;
+		*rgb++ = ( c >> 8 ) & 0xFF;
+		*rgb++ = c & 0xFF;
+	}
+	return true;
+}
+
+/*
 ** SWimp_EndFrame
 **
 ** Presents the frame: 8->32 expansion into the streaming texture, then a
@@ -514,11 +559,22 @@ void SWimp_EndFrame( void )
 	if ( sw_vsync->modified )
 		SWimp_ApplyVSync();
 
+	if ( !r_capture )
+		r_capture = ri.Cvar_Get( "r_capture", "0", 0 );
+	cap_valid = false;
+
 	if ( SDL_LockTexture( sws.frame, NULL, ( void ** ) &pixels, &pitch ) )
 	{
+		// frame capture (cl_capture.c): compose into memory we can read,
+		// keep it, and copy it to the texture
+		if ( r_capture->value && SWimp_CaptureCompose() )
+		{
+			for ( y = 0; y < vid.height; y++ )
+				memcpy( pixels + y * pitch, cap_buf + y * vid.width, vid.width * 4 );
+		}
 		// true-colour frames (sw_texfilter 1), or the plain 8->32 expansion
 		// across the render threads
-		if ( R_ComposeFrame32( ( unsigned * ) pixels, pitch / 4, sws.pal32 ) )
+		else if ( R_ComposeFrame32( ( unsigned * ) pixels, pitch / 4, sws.pal32 ) )
 			;
 		else if ( pitch == vid.width * 4 )
 			SWimp_Convert8to32( sws.buffer, ( Uint32 * ) pixels, vid.width * vid.height );
