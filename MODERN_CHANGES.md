@@ -2195,7 +2195,7 @@ they were re-authored in UTC with the same content.)
   for its 1.0, instead of PR #17 (`6537904`); bridged game code 27% to 42%
   faster in a cloud container, every frame the same as native on base1,
   base2 and jail1.
-  - `COMMIT1` isnotnullable (Opus 5.5): 64-bit build: bridge32 at its 1.0 candidate
+  - `8341517` isnotnullable (Opus 5.5): 64-bit build: bridge32 at its 1.0 candidate
 
 - **`3741958`** · 2026-12-16 22:46 · isnotnullable (Opus 5.5) · merge of PR #82
   Discord: the project's registered application, "q2-modern"
