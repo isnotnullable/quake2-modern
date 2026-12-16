@@ -41,11 +41,46 @@ if(APPLE)
   add_definitions(-DGL_SILENCE_DEPRECATION)
 endif()
 
+# Real-world behaviour, not the standard's "undefined behaviour": the code
+# (id's and ours) may rely on what the hardware and compiler actually do, so
+# the optimizer must not assume UB never happens and delete code because of
+# it.  Every target here, bridge32 included when it is built in, gets:
+#   signed overflow wraps (two's complement), pointer arithmetic wraps,
+#   no type-based alias analysis (pointer casts and union punning just
+#   read the bytes), null checks are kept even after a dereference, and
+#   loops without side effects are not assumed to end.
+# MSVC does no type-based alias analysis and keeps null checks already;
+# its optimizer does assume signed overflow cannot happen, which
+# /d2UndefIntOverflow- turns off (undocumented, also used by Firefox and
+# WebKit for the same reason).  See "Real-world behaviour" in MODERN_CHANGES.md.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  # -fwrapv-pointer is GCC 8+ and Clang 20+; GCC's -fno-strict-overflow
+  # means both wraps (Clang before 20 takes it and ignores it, so GCC only).
+  # Each flag is checked, and one a compiler doesn't know is left out.
+  set(realworld -fwrapv -fwrapv-pointer -fno-strict-aliasing
+      -fno-delete-null-pointer-checks -fno-finite-loops)
+  if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    list(APPEND realworld -fno-strict-overflow)
+  endif()
+  include(CheckCCompilerFlag)
+  set(CMAKE_REQUIRED_FLAGS -Werror)
+  foreach(flag ${realworld})
+    string(MAKE_C_IDENTIFIER "Q2_HAS${flag}" var)
+    check_c_compiler_flag(${flag} ${var})
+    if(${var})
+      add_compile_options($<$<COMPILE_LANGUAGE:C>:${flag}>)
+    endif()
+  endforeach()
+  unset(CMAKE_REQUIRED_FLAGS)
+elseif(MSVC)
+  add_compile_options($<$<COMPILE_LANGUAGE:C>:/d2UndefIntOverflow->)
+endif()
+
 if(MSVC)
   add_compile_options(/W1)
   set(CMAKE_C_FLAGS_RELEASE "/O2 /Ob2 /DNDEBUG")
 else()
-  add_compile_options(-w -fno-strict-aliasing -fcommon -fno-delete-null-pointer-checks)
+  add_compile_options(-w -fcommon)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(i.86|x86)$" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     # SSE2 scalar math instead of x87.  This matters a lot for the software
     # renderer's C paths: on x87 every (int)float cast compiles to a pair of

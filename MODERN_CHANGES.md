@@ -20,7 +20,7 @@ every feature's settings and the tools; both link here for the full story.
 1. [Scope rule](#scope-rule)
 2. [Status](#status): [done](#done), [in progress](#in-progress), [open pull requests](#open-pull-requests)
 3. [Plan](#plan): [planned, in order](#planned-in-this-order), [Discord integration](#discord-integration), [backlog](#backlog-not-soon)
-4. [Building](#building)
+4. [Building](#building) (with [real-world behaviour](#real-world-behaviour-not-undefined-behaviour))
 5. [Base version: 3.21](#base-version-321)
 6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
@@ -98,6 +98,7 @@ Ground rules for everything below:
 - Discord Rich Presence, Join and Ask to Join, off by default (`cl_discord`), with no Discord SDK linked: the engine speaks Discord's local IPC protocol itself; tested against a mock of the Discord app in CI, not yet against the real app ([PR #48](https://github.com/isnotnullable/quake2-modern/pull/48)); see [Discord integration](#discord-integration)
 - Hosting without port forwarding: a game for more than one player asks the router to open its UDP port (UPnP IGD, then NAT-PMP) and says in plain words where others can join, or what to do when the router can't help; `net_upnp`, an "open router port" start-server option and `portmap`; tested against a mock router in eight cases and on the owner's Xfinity gateway with UPnP off; a real router with UPnP on is still to test ([PR #68](https://github.com/isnotnullable/quake2-modern/pull/68)); see [Hosting a multiplayer game](#hosting-a-multiplayer-game)
 - Renderer test suite (`tools/rendertest`): `capture` plays a demo frame-exactly at 100 frames of game time a second with seeded effects and reads every frame back, `rtcompare` scores every frame's RGB difference between the renderers as they play, 20 demos (single player and multiplayer), a report with charts and worst frames; it found and fixed a software-renderer thread race on models at the right screen edge ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66))
+- Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags and MSVC's `/d2UndefIntOverflow-`, bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 
 ### In progress
 
@@ -115,6 +116,8 @@ Ground rules for everything below:
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
+- [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
+- [PR #81](https://github.com/isnotnullable/quake2-modern/pull/81): builds pin real-world behaviour instead of "undefined behaviour"
 
 ## Plan
 
@@ -516,6 +519,8 @@ Notes:
 * The build defines `C_ONLY`: the portable C rasterizers are used instead of
   the 1997 MASM/inline asm. All performance work targets the C code.
 * MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
+* Every build pins real-world behaviour; see
+  [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour) below.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
   `third_party/` (Xiph, BSD licensed, decoder parts only, licences included).
 * The mod installer's zip code is miniz 3.0.2 (MIT, `third_party/miniz`).
@@ -533,6 +538,40 @@ Notes:
   The built files are under each run's Artifacts. A newer push cancels the
   older run of the same branch or PR, and the macOS upload is retried once if
   GitHub's artifact service times out.
+
+### Real-world behaviour, not "undefined behaviour"
+
+The project's rule: a language is a tool running on real hardware. What the
+C standard leaves "undefined" still does something definite on a real
+compiler and CPU, and this code (id's and ours) may rely on it, including C
+idioms such as union type punning. The catch is the optimizer: GCC, Clang
+and MSVC assume undefined behaviour never happens, and use that to drop
+overflow checks, null checks or whole loops. So the build makes the
+real-world behaviour official, in `CMakeLists.txt`, for every target
+(engine, renderers, game libraries, tools, and bridge32 when it is built in):
+
+| Behaviour | GCC / Clang | MSVC |
+|---|---|---|
+| Signed integer overflow wraps (two's complement) | `-fwrapv` | `/d2UndefIntOverflow-` (undocumented; Firefox and WebKit use it for the same reason) |
+| Pointer arithmetic wraps | `-fwrapv-pointer` (GCC 8+, Clang 20+), `-fno-strict-overflow` (GCC) | not exploited |
+| No type-based alias analysis: pointer casts and union punning read the bytes | `-fno-strict-aliasing` | MSVC never does type-based alias analysis |
+| Null checks kept even after a dereference | `-fno-delete-null-pointer-checks` | MSVC doesn't remove them |
+| Loops with no side effects are not assumed to end | `-fno-finite-loops` (GCC 10+, Clang 12+) | not exploited |
+
+Each GCC/Clang flag is checked first, and one the compiler doesn't know is
+left out. There are no C++ units; if one is added, union punning works there
+too under these flags (GCC, Clang and MSVC all define it in practice).
+`tools/discord-mock` and `tools/portmap-test` build their test programs with
+the same flags. The Visual C++ 6 project files and the 1997 makefiles
+aren't maintained and don't get them.
+
+Cost, measured on a 4-core Xeon in the cloud (Linux x64, GCC 13, demo1 in
+the software renderer at 1920x1080, five runs each, medians): 40.3 -> 40.5
+fps on one thread and 97.1 -> 96.6 fps on four, both within run-to-run noise,
+and the frames are pixel-identical (screenshots at frames 100, 300, 500 and
+650 match byte for byte). bridge32's own benchmark with the JIT moved by
++0.9% (GCC) and -2.7% (Clang) in total, also noise. The owner's Windows
+builds (32-bit MSVC and MinGW) haven't been timed yet.
 
 ## Base version: 3.21
 
@@ -1888,13 +1927,20 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #80
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · PR #81
+  Builds pin real-world behaviour instead of "undefined behaviour":
+  `-fwrapv`, `-fwrapv-pointer`, `-fno-strict-aliasing`,
+  `-fno-delete-null-pointer-checks`, `-fno-finite-loops` on GCC/Clang,
+  `/d2UndefIntOverflow-` on MSVC, bridge32 included; demo1 fps unchanged,
+  frames pixel-identical.
+
+- **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
   Texture tool: the game-texture models run in `q2onnx`, a C program that
   loads ONNX Runtime with DirectML when it runs; no Python needed.
   - `ac639c0` isnotnullable (Opus 5.5): Upscale textures: run the game-texture models in C (q2onnx), no Python
   - `b44a0d3` isnotnullable (Opus 5.5): Docs: q2onnx runs the game-texture models without Python
   - `afc8c0d` isnotnullable (Opus 5.5): Changelog: PR #80
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #80 ready to merge
+  - `f561f5d` isnotnullable (Opus 5.5): Changelog: PR #80 ready to merge
 
 - **`0da20c6`** · 2026-12-16 00:19 · isnotnullable (Opus 5.5) · merge of PR #75
   AI texture tool: an options window (model, 2x/4x, sharpen, grain,
