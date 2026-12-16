@@ -52,8 +52,8 @@ figcaption { font-size: 12px; color: var(--dim); padding: 3px 2px 0; max-width: 
   <div class="bar">
     <span><label>Zoom</label> <span id="zoom"></span></span>
     <span><label>Scaling</label> <button id="px">nearest</button></span>
-    <span><label>Tile</label> <select id="size"><option value="240">small</option><option value="360" selected>medium</option><option value="540">large</option><option value="800">huge</option></select></span>
-    <span class="hint">Click two captions to compare them with a slider. Scroll a picture to pan; the row follows.</span>
+    <span><label>Tile</label> <select id="size"><option value="240">small</option><option value="360">medium</option><option value="540" selected>large</option><option value="800">huge</option><option value="1200">full</option></select></span>
+    <span class="hint">1x shows the upscaled pictures pixel for pixel, with the original stretched to the same size; "fit" shrinks everything into the tile. Click two captions to compare them with a slider. Scroll a picture to pan; the row follows.</span>
   </div>
 </header>
 <details id="setsBox" open><summary id="setsHead">Previewed settings</summary><div id="sets"></div></details>
@@ -68,7 +68,7 @@ const M = /*MANIFEST*/null;
 const zooms = ["fit", 1, 2, 4, 8];
 const key = "upscale-preview:" + (M && M.title || "");
 const saved = JSON.parse(localStorage.getItem(key) || "{}");
-const st = { zoom: saved.zoom ?? "fit", px: saved.px ?? !!(M && M.pixelated), size: saved.size ?? 360, hidden: saved.hidden || {} };
+const st = { zoom: saved.zoom ?? 1, px: saved.px ?? !!(M && M.pixelated), size: saved.size ?? 540, hidden: saved.hidden || {} };
 let sel = [];
 const save = () => localStorage.setItem(key, JSON.stringify(st));
 const el = (t, a = {}, ...kids) => { const e = document.createElement(t); Object.assign(e, a); for (const k of kids) e.append(k); return e; };
@@ -116,6 +116,10 @@ function layout(row) {
   row.style.setProperty("--vw", vw + "px"); row.style.setProperty("--vh", vh + "px");
   const w = st.zoom === "fit" ? vw : natW * st.zoom / (window.devicePixelRatio || 1);
   for (const i of items) { i.style.width = w + "px"; i.style.height = (w * natH / natW) + "px"; }
+  // start zoomed views on the middle of the picture, where the action is
+  row._sync = true;
+  for (const v of row.querySelectorAll(".view")) { v.scrollLeft = (v.scrollWidth - v.clientWidth) / 2; v.scrollTop = (v.scrollHeight - v.clientHeight) / 2; }
+  requestAnimationFrame(() => row._sync = false);
 }
 
 function render() {
