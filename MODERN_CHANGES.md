@@ -83,7 +83,7 @@ Ground rules for everything below:
 - Switching renderer during a game no longer stops with "Bad modeltype" ([PR #5](https://github.com/isnotnullable/quake2-modern/pull/5))
 - HD/AI cinematics stay in sync with their audio when frames are skipped ([PR #9](https://github.com/isnotnullable/quake2-modern/pull/9))
 - Software renderer, true colour: translucent edges no longer hide sprites behind them ([PR #14](https://github.com/isnotnullable/quake2-modern/pull/14)); true-colour particles drawn on the render threads and faster scaled HUD/menu art ([PR #15](https://github.com/isnotnullable/quake2-modern/pull/15))
-- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); see [Examples](#examples)
+- AI-upscaled textures, two video menu options (world graphics; menu and HUD art), off by default, made locally from the original pak files only with `tools/upscale-textures` and never stored here; 16:9 console background extended by AI instead of stretched; OpenGL renderer ([PR #6](https://github.com/isnotnullable/quake2-modern/pull/6)); text on menu and HUD art kept legible by a Scale4x hybrid ([PR #21](https://github.com/isnotnullable/quake2-modern/pull/21), small lettering [PR #24](https://github.com/isnotnullable/quake2-modern/pull/24)); fine grain the AI smoothed away restored, originals kept where it invents content ([PR #22](https://github.com/isnotnullable/quake2-modern/pull/22)); originals kept where the AI version reads worse ([PR #19](https://github.com/isnotnullable/quake2-modern/pull/19)); console background step back to GPU sampling ([PR #25](https://github.com/isnotnullable/quake2-modern/pull/25)); grit on plain surfaces and skin seams padded along their UV islands ([PR #37](https://github.com/isnotnullable/quake2-modern/pull/37)); 16:9 console sides mirrored from the original's own edge instead of painted, so there is no seam ([PR #47](https://github.com/isnotnullable/quake2-modern/pull/47)); software renderer: walls near the camera at 2x in true colour ([PR #58](https://github.com/isnotnullable/quake2-modern/pull/58)) and model skins at 4x, menu and HUD art in true colour ([PR #67](https://github.com/isnotnullable/quake2-modern/pull/67)); menu and HUD lettering drawn smooth instead of Scale4x ([PR #61](https://github.com/isnotnullable/quake2-modern/pull/61)); lettering on walls and skins kept from the original ([PR #62](https://github.com/isnotnullable/quake2-modern/pull/62)); console font from the original glyphs with sharp outlines, signs with no AI, and the Video menu banner no longer white in OpenGL ([PR #64](https://github.com/isnotnullable/quake2-modern/pull/64)); tool options with previews, console background at desktop height, colour restored where the AI washes it out, and game-texture models per kind of art ([PR #75](https://github.com/isnotnullable/quake2-modern/pull/75)); see [Examples](#examples)
 - Software true colour: glass is drawn unlit like GL, so what's behind it shows ([PR #23](https://github.com/isnotnullable/quake2-modern/pull/23)); translucent surfaces use their own texture instead of a 64x64 flowing one (an id bug), particles are the same size as GL's at every resolution, and the true-colour look holds under water ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27))
 - Scripted test scenes for comparing the renderers (`tools/scenes`), with the `setviewpos` and `hurt` cheats and `wait N` ([PR #27](https://github.com/isnotnullable/quake2-modern/pull/27)); `waitready`, so the scenes time the same in every renderer ([PR #28](https://github.com/isnotnullable/quake2-modern/pull/28)); every frame drawn under `fixedtime`, so screenshots show the scripted moment on fast GPUs ([PR #30](https://github.com/isnotnullable/quake2-modern/pull/30))
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
@@ -1317,6 +1317,26 @@ or powerup tint, as in 8-bit. The 16:9 console background
 original's upscaled 4:3 one. With the option off, or in 8-bit, the picture is
 unchanged (`timedemo demo1` identical to `main`).
 
+Options and previews (`upscale-textures.ps1 -Gui`): a window, shared with the
+cinematics tool (`tools/upscale-common`), sets the AI model (`realesrgan-x4plus`,
+the anime and video models, or no AI for comparison), 2x or 4x files, an
+unsharp mask, the grain, whether lettering comes from the original, the
+contrast check, and the console background's size, which defaults to the
+desktop's height (a whole multiple of 240 lines, e.g. 1920x1440 at 1440p, so
+it isn't stretched up from 1280x960). Preview makes twelve samples (walls, a
+crate, a sign, skins, a menu item, the font, the help screen, the console
+background) with those settings, or one set per value of an option, and
+opens a page that shows them side by side with the original. Each model's AI
+outputs are kept, so changing a finish option only re-finishes. A quality pass on
+real Real-ESRGAN previews found the models wash out the original's speckles
+of colour (e1u1's blue-grey flecks on brown rust came out an even brown);
+walls and skins left with under 70% of the original's colour spread now get
+the colour back-projected the way the contrast check restores brightness.
+Game-texture models can be picked too: three ONNX models trained on GTA V's
+textures (4xTextures_GTAV_rgt-s, its dither variant, 4xTextureDAT2), run
+with ONNX Runtime on the GPU (DirectML), and each kind of art (walls,
+weapons, players and monsters, items, menu art) can use its own model.
+
 ### Examples
 
 Screenshots from the owner's PC: OpenGL at 2560x1440, the original
@@ -1832,6 +1852,7 @@ nothing more landed until the owner was back.
 | PR #70 | docs: known limitations for the 64-bit build and bridged mods |
 | PR #72 | software: true-colour walls lit as OpenGL lights them |
 | PR #74 | software: true-colour models lit as OpenGL lights them |
+| PR #75 | AI texture tool: options window and previews |
 | PR #76 | software: macOS arm64 build fixed |
 | PR #77 | software: true colour rounds to nearest, as GPUs do |
 | PR #78 | software: wall light at texel centres, as OpenGL |
@@ -1859,14 +1880,28 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #79
+- **`pending`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #75
+  AI texture tool: an options window (model, 2x/4x, sharpen, grain,
+  lettering, contrast check, console background size) with previews against
+  the originals; the console background at the desktop's height by default;
+  colour the AI washes out put back; optional game-texture models, one per
+  kind of art (world, weapons, characters, items, menu art).
+  - `5736937` isnotnullable (Opus 5.5): Upscale textures: options window and previews; model, scale, sharpen, console size
+  - `24a7a84` isnotnullable (Opus 5.5): Changelog: PR #75
+  - `5dce822` isnotnullable (Opus 5.5): AI textures: restore the colour speckles the AI washes out
+  - `fd75ade` isnotnullable (Opus 5.5): Upscale textures: game-texture ONNX models; a model per kind of art
+  - `881a84e` isnotnullable (Opus 5.5): Upscale textures preview: short set folders; skip sets that can't run
+  - `c882959` isnotnullable (Opus 5.5): Merge main into claude/project-thread-9x8me7
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #75 ready to merge
+
+- **`1366863`** · 2026-12-16 00:04 · isnotnullable (Opus 5.5) · merge of PR #79
   Pixel-identical renderers, step 5: models drawn as OpenGL draws them
   (perspective-correct skin and light, OpenGL's power-of-two skin, its roll
   direction); demo1 against OpenGL 1.79 -> 0.73 of 255, visibly different
   pixels 3.52% -> 0.83%.
   - `f107409` isnotnullable (Opus 5.5): ref_soft: true-colour models drawn as OpenGL draws them (sw_lightcurve 1)
   - `fad7548` isnotnullable (Opus 5.5): Docs and changelog: PR #79
-  - `pending` isnotnullable (Opus 5.5): Changelog: PR #79 ready to merge
+  - `6d9c291` isnotnullable (Opus 5.5): Changelog: PR #79 ready to merge
 
 - **`1ec9b12`** · 2026-12-15 · isnotnullable (Opus 5.5) · merge of PR #78
   Pixel-identical renderers, step 4: wall light sampled at texel centres

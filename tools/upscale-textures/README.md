@@ -20,8 +20,47 @@ Windows (any Vulkan GPU; downloads Real-ESRGAN on first run, or reuses the one i
 `tools\upscale-cinematics\bin`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\upscale-textures\upscale-textures.ps1 -GameDir G:\Games\q2modern
+# a window with every option, Preview and Run full:
+powershell -ExecutionPolicy Bypass -File tools\upscale-textures\upscale-textures.ps1 -Gui
+# or straight from the command line:
+powershell -ExecutionPolicy Bypass -File tools\upscale-textures\upscale-textures.ps1 -GameDir G:\Games\q2modern -Pics
 ```
+
+**Options** (in the window, or on the command line):
+
+| Option | Default | What it does |
+|---|---|---|
+| `-Model` | `realesrgan-x4plus` | The AI: Real-ESRGAN's `realesrgan-x4plus` (most texture detail), `realesrgan-x4plus-anime` (flat, clean shading) and `realesr-animevideov3` (softer, fast); the game-texture models `gtav-rgt-s`, `gtav-rgt-s-dither` and `texture-dat2` (below); or `lanczos` (no AI, smooth scaling only, for comparison). Each model's outputs are kept in the work folder, so switching back is quick. |
+| `-ModelWorld`, `-ModelWeapons`, `-ModelCharacters`, `-ModelItems`, `-ModelPics` | `same` | A different model for walls, skies and sprites; weapons (view and world models, player weapons); players and monsters; other models; the menu, HUD and console art. `same` uses `-Model`. |
+| `-Scale` | `4` | Size of the finished files: `4`, or `2` (a quarter of the memory, averaged down from the 4x result). |
+| `-Sharpen` | `0` | Unsharp mask on the AI surface, 0–2. Lettering is never sharpened. |
+| `-Grain` | `1` | Fine grain on walls and skins, 0–3 (`-NoGrain` = 0); see below. |
+| `-Text` | `safe` | `safe`: menu text, the console font, signs and other lettering come from the original (see below); `ai`: AI everywhere, for comparison. |
+| `-NoRestore` | off | Skips the contrast check that restores detail the AI smoothed away (see below). |
+| `-ConsoleSize` | `desktop` | The console background at your primary monitor's height (rounded up to a whole multiple of the original's 240 lines, so 1440 at 1440p, 1200 at 1080p; Lanczos above the AI's 4x), `4x` (1280x960), or a height. Only above 960. |
+| `-Pics`, `-NoWide` | | Also the menu, HUD and console art; skip the 16:9 console background. |
+
+**Game-texture models**: Philip Hofmann's [4xTextures_GTAV_rgt-s](https://openmodeldb.info/models/4x-Textures-GTAV-rgt-s),
+its [dither](https://openmodeldb.info/models/4x-Textures-GTAV-rgt-s-dither) variant (trained to
+handle dithering, as in Quake II's palette art) and [4xTextureDAT2_otf](https://openmodeldb.info/models/4x-TextureDAT2-otf),
+all trained on GTA V's textures (CC BY 4.0). On the preview samples they keep the originals'
+colour speckle and shapes more faithfully than Real-ESRGAN, which invents bolder detail
+(deeper floor grooves) and washes colour out. They are ONNX files, run by `onnx-upscale.py`
+with ONNX Runtime on the GPU through DirectML; they need Python 3.9+ (`winget install
+Python.Python.3.12`). The first use makes `bin\onnx-venv`, installs `onnxruntime-directml`,
+`numpy` and `pillow` into it, and downloads the model into `bin\onnx`. They are transformer
+models, slower than Real-ESRGAN; `-Tile 128` if the GPU runs out of memory.
+
+**Preview**: `-Preview` (or Preview in the window) makes only a handful of samples (four
+walls, a crate, base1's sign, three skins, a menu item, the console font, the help screen and
+the console background) with the chosen options, or with every value of one option
+(`-Sweep Model`, `-Sweep Sharpen`, ...; "Compare in preview" in the window), and opens a page
+with them side by side with the original: zoom, nearest or smooth scaling, a before/after
+slider between any two, and the command line that runs the full job with each set. Earlier
+previews stay on the page (`-PreviewReset` starts it over); `-PreviewNames` picks other
+samples by pak path. The window and page are shared with the cinematics tool
+(`tools/upscale-common`). Changing an option and running again re-finishes every image from
+the kept AI outputs; a new `-Model` upscales again.
 
 Options: `-Pics` also upscales the menu, HUD and console pics. Real-ESRGAN alone misspells
 and smears their text, so pics are a hybrid: the AI result is kept for the background, but
@@ -53,13 +92,21 @@ etc.) does a mission pack; `-Tile 200` if the GPU runs out of memory. Re-running
 
 Other systems: `q2texprep export <gamedir>/baseq2 work <gamedir>/baseq2/upscaled`, then
 `realesrgan-ncnn-vulkan -i work/in -o work/out -n realesrgan-x4plus -s 4 -f png`, then
-`q2texprep finish work <gamedir>/baseq2/upscaled`.
+`q2texprep finish work <gamedir>/baseq2/upscaled`. `finish` takes `--ai-dir <dir>` (the AI's outputs under the
+work folder, default `out`), `--scale 2|4`, `--sharpen <n>`, `--text safe|ai`, `--no-restore` and
+`--grain <n>|--no-grain`; `export --redo` exports images that already have a result too;
+`q2texprep smooth <in> <out>` scales a folder 4x without AI; `q2texprep fit <png> <height>`
+resizes a finished pic; `q2texprep originals <work> <dir>` writes the originals as PNGs.
 
 `finish` checks each result's contrast at the original size: Real-ESRGAN smooths fine dither
 (diamond plate, rust, grain) as if it were noise, so anything left with under 70% of the
 original's luma standard deviation is back-projected (the original minus the shrunk result,
 grown bilinearly and added, three passes) and reported as "contrast 0.16x, restored to
-0.9x"; if it still falls short the original is kept. `keep_original` in `q2texprep.c` lists
+0.9x"; if it still falls short the original is kept. It also checks colour the same way: the AI models wash out the original's
+speckles of colour (blue-grey flecks on brown rust) even where the brightness survives, so a
+wall or skin left with under 70% of the original's colour spread (Cb and Cr) gets only the
+colour of the difference back-projected ("colour 0.52x, restored to 0.90x"); lettering is
+left alone. `keep_original` in `q2texprep.c` lists
 images that keep the original outright because the AI invents content (armor, key and
 bandolier HUD icons, `env/space1*`, the explosion skin); warp liquids are skipped by their
 SURF_WARP flag. `export` removes an earlier upscale of any of these. `finish` also adds fine grit to walls and skins: Real-ESRGAN makes plain painted metal,
