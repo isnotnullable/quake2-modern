@@ -25,22 +25,23 @@ every feature's settings and the tools; both link here for the full story.
 6. [Platforms and 64-bit](#platforms-and-64-bit) (with [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32))
 7. [Display](#display)
 8. [High-resolution UI](#high-resolution-ui)
-9. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
-10. [Vulkan renderer](#vulkan-renderer)
-11. [Water reflections](#water-reflections)
-12. [Cinematics](#cinematics)
-13. [AI-upscaled textures](#ai-upscaled-textures)
-14. [Sound](#sound)
-15. [Input and modern defaults](#input-and-modern-defaults)
-16. [Settings menus](#settings-menus)
-17. [Modern game](#modern-game)
-18. [Mod installer](#mod-installer)
-19. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
-20. [New and changed cvars](#new-and-changed-cvars)
-21. [Known limitations](#known-limitations)
-22. [Project activity](#project-activity)
-23. [History](#history)
-24. [Changelog](#changelog)
+9. [Renderer fixes](#renderer-fixes)
+10. [Software renderer](#software-renderer) (with [performance](#software-renderer-performance))
+11. [Vulkan renderer](#vulkan-renderer)
+12. [Water reflections](#water-reflections)
+13. [Cinematics](#cinematics)
+14. [AI-upscaled textures](#ai-upscaled-textures)
+15. [Sound](#sound)
+16. [Input and modern defaults](#input-and-modern-defaults)
+17. [Settings menus](#settings-menus)
+18. [Modern game](#modern-game)
+19. [Mod installer](#mod-installer)
+20. [Hosting a multiplayer game](#hosting-a-multiplayer-game)
+21. [New and changed cvars](#new-and-changed-cvars)
+22. [Known limitations](#known-limitations)
+23. [Project activity](#project-activity)
+24. [History](#history)
+25. [Changelog](#changelog)
 
 ## Scope rule
 
@@ -105,7 +106,7 @@ Ground rules for everything below:
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [PR #66](https://github.com/isnotnullable/quake2-modern/pull/66), [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md) | First full run on the owner's PC (GTX 1080 Ti, `main` at `ee1777b`, before PRs #77 to #79): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 (demo1 2.54, from 7.02 before `sw_lightcurve`). Goal: pixel-identical renderers; PRs #72 to #79 have taken demo1 to 0.73 in the cloud. Open: Vulkan's capture ends 39 to 118 frames early on the five longest demos; software hashes differ between the Windows and Linux builds (platform maths), though every SIMD level and thread count matches |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). First full run on the owner's PC (GTX 1080 Ti, `main` at `ee1777b`): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30. Goal: pixel-identical renderers; demo1 on the PC is now 0.70 (from 7.02). Fixed since: Vulkan's capture ending early on the five longest demos (PR #85, rerun under way) and software frames differing between Windows and Linux (PR #86, cross-platform check next). Open: the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes) |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
@@ -799,6 +800,53 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
   nearest-neighbour scaling of the original art, so it stays sharp and keeps
   its look. `scr_uiscale N` forces a scale (1 = original, 0 = automatic).
 * OpenGL 2D art is no longer resampled to power-of-two sizes or filtered.
+
+## Renderer fixes
+
+Every fix to how a renderer draws, found or measured with the renderer test
+suite ([tools/rendertest](tools/rendertest)), newest first within each
+renderer. The goal is that software, OpenGL and Vulkan give pixel-identical
+frames. Numbers are the mean RGB difference out of 255 on demo1, on the
+owner's GTX 1080 Ti unless they say otherwise.
+
+| Where things stand | Software vs OpenGL | OpenGL vs Vulkan |
+|---|---|---|
+| Before the fixes (PR #66) | 7.02 (13.6% of pixels visibly different) | 0.011 (0.03%) |
+| After PRs #72 and #74 | 2.54 (3.45%) | 0.011 (0.03%) |
+| After PRs #77 to #79 (`main` at `5d7b97d`) | 0.70 (0.77%) | 0.011 (0.03%) |
+
+### Software renderer
+
+| PR | Fix | Effect |
+|---|---|---|
+| [#86](https://github.com/isnotnullable/quake2-modern/pull/86) | The same frames on every platform: its own sin, cos, tan and atan (fdlibm) instead of the C library's, no fused multiply-add (`-ffp-contract=off`), and entities drawn in a fixed order instead of sorted by memory address | Windows and Linux builds used to agree on only 89% of demo1's frames and 25% of the stress demo's; the check on the new build is under way |
+| [#79](https://github.com/isnotnullable/quake2-modern/pull/79) | Models drawn as OpenGL draws them: perspective-correct skins, OpenGL's power-of-two skin size, OpenGL's roll direction | demo1 to 0.73 in the cloud |
+| [#78](https://github.com/isnotnullable/quake2-modern/pull/78) | Wall light sampled at texel centres, as OpenGL's lightmap | part of 2.61 to 0.73 |
+| [#77](https://github.com/isnotnullable/quake2-modern/pull/77) | True colour rounds to nearest, as GPUs filter and blend | part of 2.61 to 0.73 |
+| [#76](https://github.com/isnotnullable/quake2-modern/pull/76) | macOS arm64 build fixed (`r_simd_sse41`), broken by [#72](https://github.com/isnotnullable/quake2-modern/pull/72) | build only |
+| [#74](https://github.com/isnotnullable/quake2-modern/pull/74) | True-colour models lit as OpenGL lights them (`sw_lightcurve 1`) | 3.04 to 2.61 in the cloud |
+| [#72](https://github.com/isnotnullable/quake2-modern/pull/72) | True-colour walls lit as OpenGL lights them (`sw_lightcurve 1`): the light curve was the largest single cause | 7.26 to 3.51 in the cloud |
+| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Thread race: a model cut by the right screen edge could be drawn by the wrong band of rows, a few pixels different from run to run | frames now identical across runs and thread counts |
+
+### Vulkan
+
+| PR | Fix | Effect |
+|---|---|---|
+| [#85](https://github.com/isnotnullable/quake2-modern/pull/85) | The one-shot command buffer is reused instead of allocated anew each time | long sessions ran out of memory after about 95,000 frames (16 minutes at 100 fps) and quit |
+| [#66](https://github.com/isnotnullable/quake2-modern/pull/66) | Frame readback for `capture`: one host-cached buffer, one copy | 2.3 to 33 frames a second while capturing |
+
+### OpenGL
+
+Nothing visual has changed: OpenGL is the reference the others are matched
+to. It only gained the frame readback for `capture` ([#66](https://github.com/isnotnullable/quake2-modern/pull/66)).
+
+### Still open
+
+* Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
+  water, the 2D art and particles.
+* OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
+* q2dm2_naymlis_randy: on the demo's last frame the renderers are at
+  different game times.
 
 ## Software renderer
 
@@ -1956,7 +2004,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #73
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #87
+  Docs: Renderer fixes, one list of every fix to how a renderer draws (found
+  with the renderer test suite), with demo1's numbers before and after.
+  - `8cb9739` isnotnullable (Opus 5.5): Docs: Renderer fixes, one list of every fix to how a renderer draws
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #87
+
+- **`bdb0ea4`** · 2026-12-16 12:39 · isnotnullable (Opus 5.5) · merge of PR #73
   Upscalers: settings window and previews; cinematics look options.
   `tools/upscale-common`: an options window built from each tool's option
   list (tabs, remembered choices, compare one option across its values) and a
@@ -1976,9 +2030,9 @@ they were re-authored in UTC with the same content.)
   - `b1b174b` isnotnullable (Opus 5.5): Preview page: 1x by default (upscaled pictures pixel for pixel, the original stretched to match), larger tiles, zoomed views start on the centre
   - `38dd6a9` isnotnullable (Opus 5.5): Upscaler previews from the PC: wider comparison steps, deband on by default, unsharp sharpening; clip preview and page-open fixes
   - `a4c046e` isnotnullable (Opus 5.5): Upscaler: sharpen 0.25 by default (offsets deband's softening); preview page tells apart sets that share a label
-  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #64 to #86) into the upscale options branch
+  - `10636b7` isnotnullable (Opus 5.5): Merge main (PRs #64 to #86) into the upscale options branch
 
-- **`aad1533`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #86
+- **`aad1533`** · 2026-12-16 12:27 · isnotnullable (Opus 5.5) · merge of PR #86
   Same software frames on every platform: sin, cos, tan and the arc
   functions from q_shared.c instead of the C library, no fused
   multiply-adds, and the scene's entities drawn in the order they were added
