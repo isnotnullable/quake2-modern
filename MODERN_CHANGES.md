@@ -117,7 +117,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
-- [PR #NN](https://github.com/isnotnullable/quake2-modern/pull/NN): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
+- [PR #84](https://github.com/isnotnullable/quake2-modern/pull/84): renderer test suite: first full run on the GTX 1080 Ti (report and charts)
 
 ## Plan
 
@@ -1910,7 +1910,7 @@ nothing more landed until the owner was back.
 | PR #79 | software: models drawn as OpenGL draws them |
 | PR #80 | texture tool: game-texture models in C (`q2onnx`), no Python |
 | PR #83 | 16:9 console background: sides from patches of the original's grain, no mirror |
-| PR #NN | renderer test suite: first full run on the GTX 1080 Ti |
+| PR #84 | renderer test suite: first full run on the GTX 1080 Ti |
 | PR #66 | renderer test suite: frame-exact `capture`, `rtcompare`, 20 demos; software: right-edge model race fixed |
 
 Commits made with an AI model are authored as
@@ -1934,12 +1934,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #NN
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
   Renderer test suite: the first full run (20 demos, software, OpenGL and
   Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
   `tools/rendertest/results/2026-12-16-gtx1080ti`; changelog hashes for PRs
   #66 and #83.
-  - `pending` isnotnullable (Opus 5.5): Renderer test suite: first full run on the GTX 1080 Ti
+  - `7a2ec78` isnotnullable (Opus 5.5): Renderer test suite: first full run on the GTX 1080 Ti
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #84 number
 
 - **`0ca1b29`** · 2026-12-16 02:49 · isnotnullable (Opus 5.5) · merge of PR #83
   16:9 console background: each side is the original's row shading plus
