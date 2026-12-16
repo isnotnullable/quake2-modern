@@ -153,6 +153,7 @@ typedef struct
 	int					numtouched, maxtouched;
 	VkFence				flushfence;
 	VkCommandPool		oneshotpool;
+	VkCommandBuffer		oneshotcb;		// allocated once, reset with the pool
 
 	int					submit_count;	// submissions so far
 	int					completed;		// submissions known to be finished
@@ -401,12 +402,21 @@ static VkCommandBuffer VK_BeginOneShot( void )
 	VkCommandBufferBeginInfo	bi;
 	VkCommandBuffer				cb;
 
-	memset( &ai, 0, sizeof( ai ) );
-	ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-	ai.commandPool = vk.oneshotpool;
-	ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-	ai.commandBufferCount = 1;
-	qvkAllocateCommandBuffers( vk.device, &ai, &cb );
+	// one command buffer, reused: resetting the pool returns it to the
+	// initial state but doesn't free it, so allocating one per call (every
+	// frame during frame capture) grew without limit until a 32-bit build
+	// ran out of address space after about 95,000 frames
+	if ( !vk.oneshotcb )
+	{
+		memset( &ai, 0, sizeof( ai ) );
+		ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		ai.commandPool = vk.oneshotpool;
+		ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		ai.commandBufferCount = 1;
+		if ( qvkAllocateCommandBuffers( vk.device, &ai, &vk.oneshotcb ) != VK_SUCCESS )
+			vk.oneshotcb = VK_NULL_HANDLE;
+	}
+	cb = vk.oneshotcb;
 
 	memset( &bi, 0, sizeof( bi ) );
 	bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;

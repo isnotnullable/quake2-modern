@@ -1158,6 +1158,12 @@ Added in [PR #13](https://github.com/isnotnullable/quake2-modern/pull/13).
   exclusive fullscreen, because the "no display mode changes on this
   driver" check ran before the driver was known and flipped 0 to 1. Only
   exclusive fullscreen (1) is checked now.
+* Fix: every frame read back (screenshots, and every frame of a renderer
+  test capture) allocated a new Vulkan command buffer that was reset but
+  never freed. A capture of a long demo grew until the 32-bit build ran out
+  of address space and stopped after about 95,000 frames (the five longest
+  demos of the first GTX 1080 Ti test run). One command buffer is now reused
+  ([PR #85](https://github.com/isnotnullable/quake2-modern/pull/85)).
 * The Vulkan C headers are in `third_party/vulkan`; the driver is loaded at
   run time through SDL, so no SDK is needed to build. Shaders are in
   `ref_vk/shaders` with their SPIR-V committed; `compile.sh` rebuilds it.
@@ -1934,6 +1940,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
+- **`pending`** · pending · isnotnullable (Opus 5.5) · merge of PR #85
+  Vulkan: reading frames back no longer allocates a command buffer each
+  time, so long renderer test captures don't run out of memory near 95,000
+  frames.
+  - `pending` isnotnullable (Opus 5.5): Vulkan: reuse the one-shot command buffer
 - **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #84
   Renderer test suite: the first full run (20 demos, software, OpenGL and
   Vulkan on the owner's GTX 1080 Ti): report, overview and per-demo charts in
