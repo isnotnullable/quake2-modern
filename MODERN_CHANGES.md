@@ -117,7 +117,6 @@ These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42): render tests, deterministic demo screenshots and stress-test demos
 - [PR #73](https://github.com/isnotnullable/quake2-modern/pull/73): upscalers: settings window and previews; cinematics look options
-- [PR #81](https://github.com/isnotnullable/quake2-modern/pull/81): builds pin real-world behaviour instead of "undefined behaviour"
 
 ## Plan
 
@@ -1931,12 +1930,15 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · PR #81
+- **`pending`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #81
   Builds pin real-world behaviour instead of "undefined behaviour":
   `-fwrapv`, `-fwrapv-pointer`, `-fno-strict-aliasing`,
   `-fno-delete-null-pointer-checks`, `-fno-finite-loops` on GCC/Clang,
-  bridge32 included (MSVC has no working switch for signed overflow); demo1 fps unchanged,
-  frames pixel-identical.
+  bridge32 included (MSVC has no working switch for signed overflow);
+  demo1 fps unchanged, frames pixel-identical.
+  - `1e7198b` isnotnullable (Opus 5.5): Builds pin real-world behaviour instead of "undefined behaviour"
+  - `0087be7` isnotnullable (Opus 5.5): MSVC: signed-overflow switch only if the compiler takes it
+  - `pending` isnotnullable (Opus 5.5): Changelog: PR #81 ready to merge
 
 - **`11129a3`** · 2026-12-16 02:17 · isnotnullable (Opus 5.5) · merge of PR #80
   Texture tool: the game-texture models run in `q2onnx`, a C program that
