@@ -28,7 +28,7 @@ Options:
   -Model      realesrgan-x4plus (default), realesrgan-x4plus-anime,
               realesr-animevideov3, the game-texture models gtav-rgt-s,
               gtav-rgt-s-dither and texture-dat2 (trained on GTA V's
-              textures; need Python, see below), or lanczos (no AI)
+              textures; see below), or lanczos (no AI)
   -ModelWorld, -ModelWeapons, -ModelCharacters, -ModelItems, -ModelPics
               a different model for walls/skies/sprites, weapons, players
               and monsters, other models, or the menu art ("same" = -Model)
@@ -45,11 +45,13 @@ resumes where it stopped.
 
 Real-ESRGAN is downloaded into tools\upscale-textures\bin on first run (or
 reused from tools\upscale-cinematics\bin).  The game-texture models are ONNX
-files from openmodeldb.info (Philip Hofmann's, CC BY 4.0), run by
-onnx-upscale.py with ONNX Runtime on the GPU through DirectML: they need
-Python 3.9 or newer (python.org, or: winget install Python.Python.3.12);
-the first use makes a virtual environment in bin\onnx-venv and installs
-onnxruntime-directml, numpy and pillow into it, and downloads the model.  The outputs are derived from id
+files from openmodeldb.info (Philip Hofmann's, CC BY 4.0), run by q2onnx
+(built with the game's 64-bit builds; copy q2onnx.exe next to quake2.exe)
+with ONNX Runtime on the GPU through DirectML.  The first use downloads ONNX
+Runtime with DirectML (25 MB, Microsoft's package on pypi.org; no Python is
+used) into bin\onnxruntime-<version>, and the model.
+Without q2onnx.exe they fall back to onnx-upscale.py, which needs Python 3.9
+or newer.  The outputs are derived from id
 Software's data: keep them on your own machine, never commit or share them.
 #>
 param(
@@ -146,6 +148,58 @@ $Kinds = @(
 	@{ Name = "Pics"; Globs = @("pics/*") }
 )
 
+# ONNX Runtime for q2onnx.  On Windows, Microsoft's DirectML build as
+# published on pypi.org: the package is a zip with onnxruntime.dll and
+# DirectML.dll in it (25 MB; nuget.org's DirectML alone is 200 MB).  Nothing of
+# Python is used.  Elsewhere the CPU build from GitHub.
+$OrtVersion = "1.24.4"
+$OrtWheel = "https://files.pythonhosted.org/packages/88/ea/33814eb0ec96775eda4c1d30b0d86e91d7d2cd0d84c66d3915aef0e06fa3/onnxruntime_directml-1.24.4-cp312-cp312-win_amd64.whl"
+$OrtWheelSha256 = "f2ecb68b7b7b259d2ef3112ae760149f9b5a1e7c0fbb73d539da6250a648a614"
+
+function Get-OnnxRuntime {
+	$dir = Join-Path $Bin "onnxruntime-$OrtVersion"
+	if ($env:OS -eq "Windows_NT") {
+		if ((Test-Path (Join-Path $dir "onnxruntime.dll")) -and (Test-Path (Join-Path $dir "DirectML.dll"))) { return $dir }
+		New-Item -ItemType Directory -Force -Path $dir | Out-Null
+		# Windows PowerShell's Expand-Archive wants a .zip extension
+		$zip = Join-Path $dir "ort.zip"
+		$tmp = Join-Path $dir "unpacked"
+		Write-Host "Downloading ONNX Runtime $OrtVersion with DirectML: $OrtWheel"
+		Invoke-WebRequest -Uri $OrtWheel -OutFile $zip -UseBasicParsing
+		if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $OrtWheelSha256) {
+			Remove-Item -Force $zip
+			throw "ONNX Runtime download doesn't match its checksum: run again"
+		}
+		Expand-Archive -Path $zip -DestinationPath $tmp -Force
+		foreach ($f in @("onnxruntime.dll", "onnxruntime_providers_shared.dll", "DirectML.dll")) {
+			Copy-Item -Force (Join-Path (Join-Path (Join-Path $tmp "onnxruntime") "capi") $f) $dir
+		}
+		Remove-Item -Recurse -Force $zip, $tmp
+		$zip = $null; $tmp = $null
+		return $dir
+	}
+	if (Test-Path (Join-Path $dir "libonnxruntime.so")) { return $dir }
+	New-Item -ItemType Directory -Force -Path $dir | Out-Null
+	$url = "https://github.com/microsoft/onnxruntime/releases/download/v$OrtVersion/onnxruntime-linux-x64-$OrtVersion.tgz"
+	$tgz = Join-Path $dir "ort.tgz"
+	Write-Host "Downloading $url"
+	Invoke-WebRequest -Uri $url -OutFile $tgz -UseBasicParsing
+	Invoke-Native { tar -xzf $tgz -C $dir --strip-components=2 "onnxruntime-linux-x64-$OrtVersion/lib" }
+	Remove-Item -Force $tgz
+	return $dir
+}
+
+# q2onnx next to quake2.exe (64-bit builds) or in bin; $null if there is none
+function Get-Q2Onnx {
+	foreach ($name in @("q2onnx.exe", "q2onnx")) {
+		foreach ($d in @($GameDir, $Bin)) {
+			$p = Join-Path $d $name
+			if (Test-Path $p -PathType Leaf) { return $p }
+		}
+	}
+	return $null
+}
+
 function Get-OnnxPython {
 	$venv = Join-Path $Bin "onnx-venv"
 	$py = Join-Path $venv "Scripts\python.exe"
@@ -193,9 +247,9 @@ $Defs = @(
 			@{ Value = "realesrgan-x4plus"; Label = "x4plus: most texture detail (default)" },
 			@{ Value = "realesrgan-x4plus-anime"; Label = "x4plus-anime: flat, clean shading" },
 			@{ Value = "realesr-animevideov3"; Label = "animevideov3: softer, fast" },
-			@{ Value = "gtav-rgt-s"; Label = "GTAV rgt-s: trained on game textures (needs Python)" },
-			@{ Value = "gtav-rgt-s-dither"; Label = "GTAV rgt-s dither: game textures, handles dithering (needs Python)" },
-			@{ Value = "texture-dat2"; Label = "TextureDAT2: game textures, cleaner (needs Python)" },
+			@{ Value = "gtav-rgt-s"; Label = "GTAV rgt-s: trained on game textures" },
+			@{ Value = "gtav-rgt-s-dither"; Label = "GTAV rgt-s dither: game textures, handles dithering" },
+			@{ Value = "texture-dat2"; Label = "TextureDAT2: game textures, cleaner" },
 			@{ Value = "lanczos"; Label = "no AI (smooth scaling only), for comparison" })
 		Help = "The model for the 4x upscale, for everything a model below doesn't override. Each model's results are kept, so switching back is quick." },
 	@{ Name = "ModelWorld"; Label = "Walls, skies, sprites"; Type = "choice"; Group = "Model per kind"; Default = "same"; Choices = @() },
@@ -324,12 +378,23 @@ function Invoke-Upscale([string]$work, [hashtable]$c) {
 				if ($LASTEXITCODE -ne 0) { throw "q2texprep smooth failed" }
 			} elseif ($OnnxModels.ContainsKey($model)) {
 				Write-Host "Upscaling $pending images with $model"
-				$py = Get-OnnxPython
 				$onnx = Get-OnnxModel $model
 				$tileArgs = @()
 				if ($Tile -gt 0) { $tileArgs = @("--tile", $Tile) }
-				Invoke-Native { & $py (Join-Path $PSScriptRoot "onnx-upscale.py") $onnx $todo $up @tileArgs }
-				if ($LASTEXITCODE -ne 0) { throw "onnx-upscale.py failed with $model (try -Tile 128 if the GPU ran out of memory)" }
+				$q2onnx = Get-Q2Onnx
+				if ($q2onnx) {
+					$ortDir = Get-OnnxRuntime
+					Invoke-Native { & $q2onnx $ortDir $onnx $todo $up @tileArgs }
+					$ortDir = $null
+					if ($LASTEXITCODE -ne 0) { throw "q2onnx failed with $model (try -Tile 128 if the GPU ran out of memory)" }
+				} else {
+					Write-Host "q2onnx.exe not found (64-bit builds make it): using onnx-upscale.py, which needs Python"
+					$py = Get-OnnxPython
+					Invoke-Native { & $py (Join-Path $PSScriptRoot "onnx-upscale.py") $onnx $todo $up @tileArgs }
+					$py = $null
+					if ($LASTEXITCODE -ne 0) { throw "onnx-upscale.py failed with $model (try -Tile 128 if the GPU ran out of memory)" }
+				}
+				$q2onnx = $null; $onnx = $null
 			} else {
 				Write-Host "Upscaling $pending images with $model"
 				$re = Get-RealEsrgan
