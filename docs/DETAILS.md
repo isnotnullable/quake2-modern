@@ -333,6 +333,9 @@ under 0.2 ms a server frame.
 `gamebench <frames> [file]` on a dedicated server measures that on a scripted
 run and checksums the world every frame.
 
+Real mods: Gloom 1.5a runs bridged. The original Action Quake 2 (TNG 2.81)
+DLL stops at startup because bridge32 doesn't have Winsock yet.
+
 ## Discord
 
 Full write-up: [Discord integration](../MODERN_CHANGES.md#discord-integration).

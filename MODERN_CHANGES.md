@@ -124,6 +124,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
+- Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which bridge32 doesn't have yet; `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
 - The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
 
 **Display, UI, sound and input**
@@ -174,7 +175,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 | Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: pixel-identical renderers |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
-| Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py` |
+| Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py`. Sources checked in PR #95: AQ2:TNG has plain direct downloads on SourceForge (`aq2-tng`); Gloom's original 1.3 is only behind bot checks or browser-only buttons (moddb, gamepressure, gamefront), but its GPLv3 source and the community's map and data collection are a plain git download (`QuakeMM/q2-gloom` on GitHub; the maps keep their authors' own terms, mostly "free to redistribute unmodified, not for profit") |
 | First-run question: Pure Q2 or Modern | not started | The preset is in (PR #49); the first start should ask |
 | Invite links: Discord bot | [tools/discord-bot](tools/discord-bot), [Invite links](#invite-links-and-the-friend-download) | Built and tested (PR #91): `/q2 invite` and `/q2 get` on Cloudflare Workers' free plan. Next: the owner deploys it and makes it public (steps in its README) |
 | Discord: check against the real Discord app | [step 0](#discord-integration) | Built and tested against a mock (PR #48); the application "q2-modern" is registered and its id is the default (PR #82). Next: the owner checks presence, Join and Ask to Join with a second account |
@@ -183,7 +184,8 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #91](https://github.com/isnotnullable/quake2-modern/pull/91): invite links, the friend download and finding the game data
+- [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan
+- [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds (for pixel-identical software)
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 
 ## Plan
@@ -829,6 +831,23 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   bad configstring index and the like) jumps out of the emulator without
   unwinding it; bridge32 runs a guest single-threaded, so a mod that starts its
   own threads isn't supported.
+* **Real mods (PR #95), in a cloud container with the 64-bit Linux build:**
+  * **Gloom** 1.5a (`1.4tm0.15a`), built as a 32-bit `gamex86.dll` from
+    its GPLv3 source, loads bridged, spawns gloom1a and gloom2 and runs
+    1,000 `gamebench` frames on each. Positions and health are the same
+    frame for frame with bridge32's JIT and its interpreter. The checksums
+    differ from run to run because Gloom seeds its random numbers from the
+    clock. The scripted player stays a spectator (Gloom makes players pick
+    a team first), so this covers the server side, not combat. Gloom's
+    source isn't 64-bit clean: built as a native 64-bit `game.so` it
+    crashes in `InitGame`, so for now the 32-bit DLL through bridge32 is
+    the way to run it.
+  * **Action Quake 2:** the original AQ2:TNG 2.81 Windows DLL (2004, MSVC
+    7.1) stops while the game starts: it imports Winsock (`wsock32.dll`, 17
+    functions by ordinal, for its IRC feature) and calls `WSAStartup`, and
+    bridge32 has no Winsock yet. This is reported to the bridge32 project.
+  * `gamebench`'s scripted player now carries an `ip` key in its userinfo,
+    as a real connect does: Gloom refused it without one.
 
 `gamebench <frames> [file [dumpfrom]]` (any build, dedicated server) measures the game
 code: it puts a scripted player in client slot 1 (no network), gives it god
@@ -2041,6 +2060,9 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   for frame, PR #65), but it is built only with MinGW and isn't shipped as a
   release yet.
 * The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0. bridge32 has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
+  original Action Quake 2 (TNG 2.81) DLL, stop at startup until bridge32
+  adds it (see [real mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -2237,6 +2259,7 @@ nothing more landed until the owner was back.
 | PR #89 | software: crash in models' perspective-correct skins fixed (Windows) |
 | PR #91 | invite links, the friend download, and game data found on first run |
 | PR #92 | 64-bit build: bridge32 at its 1.0 candidate (PR #43), bridged game code about a third faster |
+| PR #95 | real 32-bit mods through bridge32: Gloom runs, Action Quake 2 needs Winsock; `gamebench` player gets an `ip` key |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2259,11 +2282,19 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · first release
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #95
+  Real 32-bit mods through bridge32: Gloom 1.5a, built from its source,
+  runs bridged on gloom1a and gloom2; the original AQ2:TNG 2.81 DLL stops
+  at startup for want of Winsock in bridge32. `gamebench`'s scripted player
+  carries an `ip` key, which Gloom needs. Where each mod can be downloaded
+  from automatically.
+  - `COMMIT1` isnotnullable (Opus 5.5): gamebench: an ip key for the scripted player; real mods through bridge32
+
+- **`9cef513`** · 2026-12-17 · isnotnullable (Opus 5.5) · first release
   The first release, [r490](https://github.com/isnotnullable/quake2-modern/releases/tag/r490)
   (32-bit Windows, engine only), published by `release.yml` with the owner's
   go-ahead; later zips leave out the linker's `.lib` and `.exp` files.
-  - `pending` isnotnullable (Opus 5.5): First release r490; release zip without .lib/.exp
+  - `9cef513` isnotnullable (Opus 5.5): First release r490; release zip without .lib/.exp
 
 - **`830dc53`** · 2026-12-16 23:11 · isnotnullable (Opus 5.5) · merge of PR #91
   Invite links and the friend download: `invite`, the `q2modern://` link
