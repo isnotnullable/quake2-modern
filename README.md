@@ -65,7 +65,7 @@ that feedback matters is measured in
 
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
-and macOS only builds. The first Windows release, r490, is out. A few things are built but
+and macOS only builds. The latest Windows release, r496, is 64-bit. A few things are built but
 not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
 the router port opening against a router with UPnP on. The mod installer
 works, but its download links are still to fill in. Area by area:

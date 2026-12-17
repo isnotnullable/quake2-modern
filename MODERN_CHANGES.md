@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17) was 32-bit; from the next release on, the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 (the release build), Windows 32-bit, macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r496](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17), the first 64-bit one (r490 before it was 32-bit): the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 (the release build), Windows 32-bit, macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -105,7 +105,7 @@ Ground rules for everything below:
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; the 64-bit build is the release build from the next release on |
+| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; shipped in the 64-bit release (r496) |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
@@ -2281,7 +2281,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · 64-bit release
+  [r496](https://github.com/isnotnullable/quake2-modern/releases/tag/r496),
+  the first 64-bit Windows release (with bridge32), published by
+  `release.yml`; docs name it.
+  - `pending` isnotnullable (Opus 5.5): Docs: r496, the first 64-bit release
+
+- **`fbd50e7`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
   The Windows release is the 64-bit build with bridge32, as the owner
   decided (Q2 Modern is 64-bit; bridge32 loads the old 32-bit mods):
   `release.yml` builds it with MinGW and publishes
