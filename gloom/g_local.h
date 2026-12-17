@@ -3406,5 +3406,14 @@ extern cvar_t  *sv_updater;
 #define OLD_TEST_QUEUES
 
 
+// Q2 Modern: prototypes for calls made before the function is declared
+// (an error in clang 16 and later, so in the macOS build)
+void SP_misc_infestation (edict_t *ent);
+void JoinTeam0 (edict_t *ent);
+int InitHudStrings (int n);
+void Cmd_Use_f (edict_t *ent, char *s);
+struct pqueue_s;
+int PlayerQueuePosition (struct pqueue_s *q, edict_t *player);
+
 void UpdateStructurePreview(edict_t *ent);
 void ViewStructurePreview(edict_t *ent, int selection);
