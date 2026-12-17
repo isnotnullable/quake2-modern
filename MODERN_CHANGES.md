@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17) was 32-bit; from the next release on, the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 (the release build), Windows 32-bit, macOS; the zips are under each run's Artifacts |
+| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17) was 32-bit; from the next release on, the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -173,6 +173,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 | Item | Where | Status |
 |---|---|---|
 | Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: pixel-identical renderers |
+| x64 as the Windows build: full regression of the 64-bit build (renderer suite on all 20 demos, timedemos and benchmarks, gamebench native and bridged, bridge32's tests) | this change | CI builds x64 with Visual Studio and MinGW; the regression runs on the owner's PC |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py`. Sources checked in PR #95: AQ2:TNG has plain direct downloads on SourceForge (`aq2-tng`); Gloom's original 1.3 is only behind bot checks or browser-only buttons (moddb, gamepressure, gamefront), but its GPLv3 source and the community's map and data collection are a plain git download (`QuakeMM/q2-gloom` on GitHub; the maps keep their authors' own terms, mostly "free to redistribute unmodified, not for profit") |
@@ -184,6 +185,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
+- PR #97 (draft, this one): x64 is the Windows build; full regression of the 64-bit build
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds (for pixel-identical software)
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -630,7 +632,7 @@ deployed.
     repository (`bridge32`), under
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
-  - Windows releases are 64-bit with bridge32 from 2026-12-17 (`release.yml`); the 32-bit build stays in CI.
+  - Windows releases are 64-bit with bridge32 from 2026-12-17 (`release.yml`). CI builds 64-bit with both Visual Studio and MinGW; a 32-bit MinGW build stays in CI so the code keeps compiling there, but it is not shipped.
   - First version: [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), merged; see
     [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
@@ -639,21 +641,21 @@ deployed.
 CMake builds everything. The Visual C++ 6 `.dsw`/`.dsp` files are still in the
 tree but are not maintained.
 
-    # Windows, Visual Studio 2019/2022 (32-bit). Get SDL3-devel-<ver>-VC.zip from
-    # https://github.com/libsdl-org/SDL/releases and unpack it.
-    cmake -S . -B build -A Win32 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake
+    # Windows, Visual Studio 2019/2022 (64-bit). Get SDL3-devel-<ver>-VC.zip from
+    # https://github.com/libsdl-org/SDL/releases and unpack it. 32-bit
+    # gamex86.dll mods run through bridge32, fetched at the pinned commit
+    # (or -DBRIDGE32_DIR=<checkout>)
+    cmake -S . -B build -A x64 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake
     cmake --build build --config Release
 
-    # Windows from Linux with MinGW-w64 (SDL3-devel-<ver>-mingw.tar.gz)
-    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
-          -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
+    # 64-bit Windows from Linux with MinGW-w64 (SDL3-devel-<ver>-mingw.tar.gz),
+    # the release build, with bridge32 as above
+    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
+          -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
     cmake --build build
 
-    # 64-bit Windows from Linux (the release build): runs 32-bit gamex86.dll mods
-    # through bridge32, fetched at the pinned commit (or -DBRIDGE32_DIR=<checkout>)
-    cmake -S . -B build64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
-          -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
-    cmake --build build64
+    # The old 32-bit layout (gamex86.dll loaded natively, no bridge32) still
+    # builds with -A Win32 or cmake/mingw-i686.cmake, but is not shipped
 
     # macOS (brew install sdl3) or Linux with SDL3 installed
     # (add -DQ2_BRIDGE32=ON to run 32-bit gamex86.dll mods through bridge32)
@@ -667,7 +669,7 @@ Notes:
 
 * The build defines `C_ONLY`: the portable C rasterizers are used instead of
   the 1997 MASM/inline asm. All performance work targets the C code.
-* MinGW builds use SSE2 math (`-msse2 -mfpmath=sse`); 32-bit MSVC already does.
+* x86-64 always does its float maths in SSE2. The 32-bit MinGW build is given `-msse2 -mfpmath=sse` for the same (32-bit MSVC already does it).
 * Every build pins real-world behaviour; see
   [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour) below.
 * The Ogg/Theora/Vorbis decoders for HD cinematics are built from
@@ -680,8 +682,9 @@ Notes:
   It includes only ONNX Runtime 1.24's C API headers (MIT,
   `third_party/onnxruntime`) and loads the library when it runs, so nothing
   of ONNX Runtime is linked or shipped.
-* CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
-  32-bit, and the 64-bit MinGW build with bridge32, the release build)
+* CI (`.github/workflows/build.yml`) builds Windows 64-bit with bridge32
+  (Visual Studio and MinGW; MinGW's is the release build) and the 32-bit
+  MinGW build (kept compiling, not shipped)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
   The built files are under each run's Artifacts. A newer push cancels the
@@ -777,10 +780,16 @@ tree but are no longer built.
 | `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
-* **Windows** releases are 64-bit (MinGW) from 2026-12-17: the engine loads a
-  64-bit `game.dll` natively and runs 32-bit `gamex86.dll` mods through
-  bridge32 (next section). The 32-bit build (`gamex86.dll` loaded directly)
-  is still built by CI.
+* **Windows** is 64-bit: releases are 64-bit (MinGW) from 2026-12-17, and CI
+  builds 64-bit with both Visual Studio and MinGW. The engine loads a 64-bit
+  `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32
+  (next section). Saved games are not interchangeable between the 32-bit
+  and 64-bit builds (the structures differ). id's check refuses a save made
+  by a build from another day ("Savegame from an older version"), so a save
+  from release r490 is refused cleanly rather than loaded wrongly. The 32-bit MinGW build (`gamex86.dll`
+  loaded directly) is still compiled by CI but not shipped.
+* The software renderer's `sw_profile` keeps full 64-bit addresses (it cut
+  them to 32 bits before, so the 64-bit build's profiles pointed nowhere).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
   `offsetof` instead of pointer-to-int casts in the save-game field tables and
   the server's entity links, a 32-bit MD4 word, a fixed vertex stride in the
@@ -2281,7 +2290,14 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · x64 everywhere on Windows
+  Q2 Modern is 64-bit: CI's Visual Studio build is now x64 (with bridge32)
+  next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
+  but not shipped. `sw_profile` keeps full 64-bit addresses. Full regression
+  of the x64 build on the owner's PC (renderer suite, timedemos, gamebench,
+  bridge32) under way.
+
+- **`fbd50e7`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
   The Windows release is the 64-bit build with bridge32, as the owner
   decided (Q2 Modern is 64-bit; bridge32 loads the old 32-bit mods):
   `release.yml` builds it with MinGW and publishes

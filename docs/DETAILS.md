@@ -42,15 +42,16 @@ game-texture models). It needs SDL3. The full list of build
 commands for every platform, cross-builds included, is in
 [MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building). In short:
 
-* **Windows (32-bit, Visual Studio 2019/2022):** unpack
+* **Windows (64-bit, Visual Studio 2019/2022):** unpack
   `SDL3-devel-<ver>-VC.zip` from the
   [SDL releases](https://github.com/libsdl-org/SDL/releases), then
-  `cmake -S . -B build -A Win32 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake` and
+  `cmake -S . -B build -A x64 -DSDL3_DIR=C:/path/SDL3-<ver>/cmake` and
   `cmake --build build --config Release`.
 * **macOS or Linux** with SDL3 installed (`brew install sdl3` on macOS):
   `cmake -S . -B build && cmake --build build`.
-* **Windows from Linux** with MinGW-w64, 32-bit, or 64-bit (the release build)
-  build with bridge32: use the toolchain files in `cmake/`.
+* **Windows from Linux** with MinGW-w64: `cmake/mingw-x86_64.cmake` builds the
+  64-bit release build with bridge32 (`cmake/mingw-i686.cmake` still builds
+  the old 32-bit layout, which is not shipped).
 
 Every build pins what the compiler and CPU really do where the C standard
 says "undefined" (wrapping overflow, no strict aliasing, null checks kept),

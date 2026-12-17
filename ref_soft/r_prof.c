@@ -19,9 +19,10 @@
 #define PROF_HASH		(1 << 17)
 #define PROF_THREADS	(1 + 64)
 
+// ip and module bases are full pointers: 64 bits in the x64 build
 typedef struct
 {
-	DWORD	ip;
+	ULONG_PTR	ip;
 	DWORD	count;
 	int		thread;
 } profslot_t;
@@ -39,9 +40,9 @@ static int			prof_auto_seconds;
 
 int RT_GetThreadHandles (HANDLE *out, int max);
 
-static void Prof_Add (DWORD ip, int thread)
+static void Prof_Add (ULONG_PTR ip, int thread)
 {
-	DWORD h = ((ip >> 2) * 2654435761u) & (PROF_HASH - 1);
+	DWORD h = (DWORD)((((unsigned long long)ip >> 2) ^ ((unsigned long long)ip >> 32)) * 2654435761u) & (PROF_HASH - 1);
 	int n;
 
 	for (n=0 ; n<64 ; n++, h = (h + 1) & (PROF_HASH - 1))
@@ -72,8 +73,8 @@ static void Prof_Write (void)
 		return;
 	fprintf (f, "# sw_profile %d ms, threads %d, sw_texfilter %g, sw_threads %d, %dx%d\n",
 		prof_ms, prof_numthreads, sw_texfilter->value, r_numthreads, vid.width, vid.height);
-	fprintf (f, "module quake2.exe %08lx\n", (unsigned long)(size_t)GetModuleHandleA (NULL));
-	fprintf (f, "module ref_soft.dll %08lx\n", (unsigned long)(size_t)GetModuleHandleA ("ref_soft.dll"));
+	fprintf (f, "module quake2.exe %08llx\n", (unsigned long long)(size_t)GetModuleHandleA (NULL));
+	fprintf (f, "module ref_soft.dll %08llx\n", (unsigned long long)(size_t)GetModuleHandleA ("ref_soft.dll"));
 	{
 		// every other module, so time in system DLLs (present, waits) can
 		// be told apart: "dll <name> <base> <size>"
@@ -84,8 +85,8 @@ static void Prof_Write (void)
 			me.dwSize = sizeof(me);
 			if (Module32First (snap, &me))
 				do
-					fprintf (f, "dll %s %08lx %08lx\n", me.szModule,
-						(unsigned long)(size_t)me.modBaseAddr, (unsigned long)me.modBaseSize);
+					fprintf (f, "dll %s %08llx %08lx\n", me.szModule,
+						(unsigned long long)(size_t)me.modBaseAddr, (unsigned long)me.modBaseSize);
 				while (Module32Next (snap, &me));
 			CloseHandle (snap);
 		}
@@ -95,7 +96,7 @@ static void Prof_Write (void)
 	fprintf (f, "misses %lu\n", (unsigned long)prof_misses);
 	for (i=0 ; i<PROF_HASH ; i++)
 		if (prof_table[i].count)
-			fprintf (f, "ip %08lx %d %lu\n", (unsigned long)prof_table[i].ip, prof_table[i].thread,
+			fprintf (f, "ip %08llx %d %lu\n", (unsigned long long)prof_table[i].ip, prof_table[i].thread,
 				(unsigned long)prof_table[i].count);
 	fclose (f);
 }
