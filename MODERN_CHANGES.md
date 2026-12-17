@@ -727,7 +727,7 @@ fps on one thread and 97.1 -> 96.6 fps on four, both within run-to-run noise,
 and the frames are pixel-identical (screenshots at frames 100, 300, 500 and
 650 match byte for byte). bridge32's own benchmark with the JIT moved by
 +0.9% (GCC) and -2.7% (Clang) in total, also noise. The owner's Windows
-builds (32-bit MSVC and MinGW) haven't been timed yet.
+builds haven't been timed with and without these flags.
 
 ## Base version: 3.21
 
@@ -792,6 +792,15 @@ tree but are no longer built.
   an older version" instead of being loaded wrongly; 32-bit builds still
   write the date alone, as id's did. The 32-bit MinGW build (`gamex86.dll`
   loaded directly) is still compiled by CI but not shipped.
+* `Sys_FindFirst` (Windows) kept `_findfirst`'s handle in an `int`. In a
+  64-bit build that handle is a heap address, and when it lay above 4 GB the
+  cut-down handle crashed `_findnext` / `_findclose` in ntdll: about one map
+  load or save in three crashed on the owner's PC (the save folder is
+  listed on every new game and save). Found by the 64-bit regression; a
+  check of every 64-to-32-bit narrowing in the Windows build (Clang's
+  `-Wshorten-64-to-32`) found no other one that holds a pointer or handle
+  (the rest are string lengths and pointer differences, and Winsock's
+  `SOCKET`, whose values fit in 32 bits).
 * The software renderer's `sw_profile` keeps full 64-bit addresses (it cut
   them to 32 bits before, so the 64-bit build's profiles pointed nowhere).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
@@ -2297,7 +2306,9 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · x64 everywhere on Windows
   Q2 Modern is 64-bit: CI's Visual Studio build is now x64 (with bridge32)
   next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
-  but not shipped. `sw_profile` keeps full 64-bit addresses. A 64-bit game
+  but not shipped. Fixed for 64-bit Windows: `Sys_FindFirst` cut its
+  handle to 32 bits, which crashed about one map load or save in three on
+  the owner's PC; `sw_profile` keeps full 64-bit addresses. A 64-bit game
   refuses 32-bit saves (and the other way round) even from a build made the
   same day. `tools/regression` runs the full regression of one Windows build
   against another; its run on the x64 build on the owner's PC is under way.

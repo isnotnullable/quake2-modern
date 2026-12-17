@@ -141,7 +141,10 @@ void Sys_Mkdir (char *path)
 
 char	findbase[MAX_OSPATH];
 char	findpath[MAX_OSPATH];
-int		findhandle;
+// _findfirst returns an intptr_t: in a 64-bit build an int cut the handle
+// (a heap address) to 32 bits, and _findnext / _findclose then crashed in
+// ntdll whenever it lay above 4 GB (map loads and saves list the save folder)
+intptr_t	findhandle;
 
 static qboolean CompareAttributes( unsigned found, unsigned musthave, unsigned canthave )
 {

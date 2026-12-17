@@ -128,7 +128,7 @@ plan and changelog are always current. Commits written by an AI model are
 authored `isnotnullable (<model> <version>)`, for example
 `isnotnullable (Opus 5.5)`, and carry a UTC `Timestamp:` trailer to the
 millisecond; a plain `isnotnullable` is a change made by hand. CI builds
-Windows (64-bit with bridge32, the release build; 32-bit with Visual Studio and MinGW) on
+Windows 64-bit with bridge32 (Visual Studio and MinGW; MinGW's is the release build; a 32-bit MinGW build is kept compiling but not shipped) on
 every pull request and macOS on `main`, and runs the Discord and router
 tests.
 
