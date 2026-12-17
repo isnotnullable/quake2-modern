@@ -65,6 +65,8 @@ function Q2([string]$dir, [string]$tag, [string[]]$qargs, [int]$minutes = 15) {
     $all = @('+set', 'basedir', $dir, '+set', 'cddir', $GameDir, '+set', 'logfile', '2') + $qargs
     $p = Start-Process -FilePath (Join-Path $dir 'quake2.exe') -ArgumentList $all -WorkingDirectory $dir `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+    # read the handle now, or ExitCode stays empty after the process ends
+    $null = $p.Handle
     if (-not $p.WaitForExit($minutes * 60 * 1000)) { $p.Kill(); Fail "$tag timed out after $minutes min"; return -1 }
     $code = $p.ExitCode
     $p.Dispose(); $p = $null
@@ -140,10 +142,10 @@ if ($Steps -contains 'saves') {
         $code = Q2 $New $tag @('+set', 'test_background', '2', '+set', 'vid_ref', 'soft', '+set', 'vid_fullscreen', '0',
             '+set', 's_initsound', '0', '+load', 'regold', '+wait', '200', '+quit') 5
         $log = (Get-Content (Join-Path $res "$tag.console.log") -Raw -ErrorAction SilentlyContinue) + ''
-        if ($code -ne 0 -and -not ($log -match 'older version')) { Fail "$tag: the other build's save crashed the game (exit $code)" }
+        if ($code -ne 0 -and -not ($log -match 'older version')) { Fail "${tag}: the other build's save crashed the game (exit $code)" }
         elseif ($log -match 'older version') { Note "ok   $tag (the other build's save is refused: older version)" }
-        elseif ($bits[$New] -ne $bits[$Old]) { Fail "$tag: a $($bits[$Old]) save was loaded by the $($bits[$New]) build" }
-        else { Note "note $tag: same architecture, the save loaded" }
+        elseif ($bits[$New] -ne $bits[$Old]) { Fail "${tag}: a $($bits[$Old]) save was loaded by the $($bits[$New]) build" }
+        else { Note "note ${tag}: same architecture, the save loaded" }
     } else { Fail 'saves-old: the reference build made no save' }
 }
 
@@ -158,7 +160,7 @@ if ($Steps -contains 'gamebench') {
         $x86dll = Join-Path $Old "$g\gamex86.dll"
         if (Test-Path $x86dll) { Copy-Item $x86dll (Join-Path $New "$g\gamex86.dll") -Force }
     }
-    $runs = @(
+    $gbRuns = @(
         @{ name = 'native-new'; dir = $New; bridge = '0' },
         @{ name = 'native-old'; dir = $Old; bridge = '0' },
         @{ name = 'bridged';    dir = $New; bridge = '1' }
@@ -166,7 +168,7 @@ if ($Steps -contains 'gamebench') {
     foreach ($game in @('baseq2', 'modern')) {
         foreach ($map in @('base1', 'base2', 'jail1')) {
             $files = @{}
-            foreach ($r in $runs) {
+            foreach ($r in $gbRuns) {
                 $tag = "gb-$game-$map-$($r.name)"
                 $out = "$gbFwd/$tag.txt"
                 # no empty arguments: Start-Process drops them
@@ -188,9 +190,9 @@ if ($Steps -contains 'gamebench') {
                     for ($i = 0; $i -lt [Math]::Max($a.Count, $b.Count); $i++) {
                         if ($a[$i] -ne $b[$i]) { $diff++; if ($first -lt 0) { $first = $i } }
                     }
-                    if ($k -eq 'bridged' -and $diff) { Fail "gamebench $game $map: bridged differs from native 32-bit on $diff lines, first line $first" }
-                    elseif ($diff) { Note "note gamebench $game $map: native 64-bit differs from native 32-bit on $diff lines, first line $first" }
-                    else { Note "ok   gamebench $game $map: $k matches native 32-bit on every frame" }
+                    if ($k -eq 'bridged' -and $diff) { Fail "gamebench $game ${map}: bridged differs from native 32-bit on $diff lines, first line $first" }
+                    elseif ($diff) { Note "note gamebench $game ${map}: native 64-bit differs from native 32-bit on $diff lines, first line $first" }
+                    else { Note "ok   gamebench $game ${map}: $k matches native 32-bit on every frame" }
                     $b = $null
                 }
                 $a = $null
