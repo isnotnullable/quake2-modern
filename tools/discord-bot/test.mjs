@@ -41,7 +41,7 @@ for (const bad of ['192.168.1.5:27910', '10.0.0.1:1', 'evil:1;quit', 'x:0', 'x:7
 check(validAddress('my.host.net:27910'), 'host names accepted');
 
 r = await call(cmd('get'));
-check(r.json?.data?.components?.[0]?.components?.[0]?.url.endsWith('quake2-modern-windows-x86.zip'), 'get offers the download');
+check(r.json?.data?.components?.[0]?.components?.[0]?.url.endsWith('quake2-modern-windows-x64.zip'), 'get offers the download');
 r = await call({ type: 2, data: { name: 'other' } });
 check(r.json?.data?.flags === 64, 'unknown command answered privately');
 

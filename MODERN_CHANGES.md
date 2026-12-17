@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17): the 32-bit Windows zip, engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
+| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17) was 32-bit; from the next release on, the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 (the release build), Windows 32-bit, macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -105,7 +105,7 @@ Ground rules for everything below:
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; not shipped as a release |
+| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; the 64-bit build is the release build from the next release on |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
@@ -204,7 +204,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers (the goal of the [renderer test suite](#renderer-fixes)) | Under way |
-| | [Backlog](#backlog-not-soon): generative upscale of the cinematics; shipping the 64-bit Windows build | Not soon |
+| | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
 ### Planned, in this order
 
@@ -568,7 +568,7 @@ deployed.
 - **The invite page** (`site/join/`, published to GitHub Pages by
   `pages.yml`) checks the address (`host:port` only), then offers "Open in
   Q2 Modern" (`q2modern://connect/<ip:port>`), the Windows download
-  (`releases/latest/download/quake2-modern-windows-x86.zip`, published by
+  (`releases/latest/download/quake2-modern-windows-x64.zip`, published by
   `release.yml`, run by hand) and `connect <ip:port>` as a fallback.
 - **The `q2modern://` link.** With `cl_links 1` (the default) the game
   registers the link for the current user at start: `HKCU\Software\Classes`
@@ -621,8 +621,8 @@ deployed.
   - Off in "Pure Q2", and the classic and current AI videos stay selectable.
 
 - **64-bit Windows build with a 32-bit mod compatibility layer.** (First
-  version done in PR #65 and checked on the owner's PC; what's left is
-  shipping 64-bit Windows release builds.) Run legacy
+  version done in PR #65 and checked on the owner's PC; the release build
+  from 2026-12-17 on.) Run legacy
   32-bit `gamex86.dll` mods inside an embedded x86-32 emulator in the 64-bit
   engine: the mod's memory is mapped into the low 4 GB, and the game/engine
   API calls are thunked across the 32/64-bit boundary.
@@ -630,7 +630,7 @@ deployed.
     repository (`bridge32`), under
     a permissive licence (MIT or zlib), written without any GPL-derived code,
     so it can be used in other projects and isn't tied to this GPL one.
-  - Until this lands, the Windows build stays 32-bit so every existing mod works.
+  - Windows releases are 64-bit with bridge32 from 2026-12-17 (`release.yml`); the 32-bit build stays in CI.
   - First version: [PR #65](https://github.com/isnotnullable/quake2-modern/pull/65), merged; see
     [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32).
 
@@ -649,7 +649,7 @@ tree but are not maintained.
           -DSDL3_DIR=/path/SDL3-<ver>/i686-w64-mingw32/lib/cmake/SDL3
     cmake --build build
 
-    # 64-bit Windows from Linux (experimental): runs 32-bit gamex86.dll mods
+    # 64-bit Windows from Linux (the release build): runs 32-bit gamex86.dll mods
     # through bridge32, fetched at the pinned commit (or -DBRIDGE32_DIR=<checkout>)
     cmake -S . -B build64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
           -DSDL3_DIR=/path/SDL3-<ver>/x86_64-w64-mingw32/lib/cmake/SDL3
@@ -681,7 +681,7 @@ Notes:
   `third_party/onnxruntime`) and loads the library when it runs, so nothing
   of ONNX Runtime is linked or shipped.
 * CI (`.github/workflows/build.yml`) builds Windows (Visual Studio and MinGW,
-  32-bit, and an experimental 64-bit MinGW build with bridge32)
+  32-bit, and the 64-bit MinGW build with bridge32, the release build)
   for every pull request and every push to `main`, and a universal macOS
   binary for pushes to `main` and on demand (Actions > build > Run workflow).
   The built files are under each run's Artifacts. A newer push cancels the
@@ -777,10 +777,10 @@ tree but are no longer built.
 | `sdl/vkimp_sdl.c` | Vulkan window for `ref_vk` |
 | `sdl/q_shunix.c` | memory, time and file helpers for macOS/Linux (`win32/q_shwin.c` on Windows) |
 
-* **Windows** release builds stay 32-bit and keep `gamex86.dll`, so existing mods
-  still load. A 64-bit Windows build (MinGW in CI, experimental) loads a 64-bit
-  `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32 (next
-  section).
+* **Windows** releases are 64-bit (MinGW) from 2026-12-17: the engine loads a
+  64-bit `game.dll` natively and runs 32-bit `gamex86.dll` mods through
+  bridge32 (next section). The 32-bit build (`gamex86.dll` loaded directly)
+  is still built by CI.
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
   `offsetof` instead of pointer-to-int casts in the save-game field tables and
   the server's entity links, a 32-bit MD4 word, a fixed vertex stride in the
@@ -2053,12 +2053,10 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 
 ## Known limitations
 
-* Releases are 32-bit Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`.
-* Windows release builds are still 32-bit. The 64-bit Windows build runs on
-  real hardware (the owner's 2990WX ran the software renderer's thread sweep
-  with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
-  for frame, PR #65), but it is built only with MinGW and isn't shipped as a
-  release yet.
+* Releases are Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`. The first release, r490, was the 32-bit build; later ones are the 64-bit build with bridge32.
+* The 64-bit Windows build is built only with MinGW (no Visual Studio
+  64-bit build yet). Mods run through bridge32 cost more CPU in the game code
+  than native (see below).
 * The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0. bridge32 has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
   original Action Quake 2 (TNG 2.81) DLL, stop at startup until bridge32
@@ -2081,7 +2079,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   Not yet checked against the real Discord app.
 * Invite links: the `q2modern://` link isn't registered on macOS (no app
   bundle), so there the page's `connect` line is the way in. The release
-  zip is Windows 32-bit only. The address shared is the server's public
+  zip is Windows only. The address shared is the server's public
   `ip:port`, as with Discord's Join.
 
 ## Project activity
@@ -2260,6 +2258,7 @@ nothing more landed until the owner was back.
 | PR #91 | invite links, the friend download, and game data found on first run |
 | PR #92 | 64-bit build: bridge32 at its 1.0 candidate (PR #43), bridged game code about a third faster |
 | PR #95 | real 32-bit mods through bridge32: Gloom runs, Action Quake 2 needs Winsock; `gamebench` player gets an `ip` key |
+| PR #96 | Windows release is the 64-bit build with bridge32 |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2282,13 +2281,23 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #95
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
+  The Windows release is the 64-bit build with bridge32, as the owner
+  decided (Q2 Modern is 64-bit; bridge32 loads the old 32-bit mods):
+  `release.yml` builds it with MinGW and publishes
+  `quake2-modern-windows-x64.zip`, which the invite page, the site and the
+  Discord bot now link to. The 32-bit build stays in CI. Docs no longer call
+  the 64-bit build experimental.
+  - `a8bea86` isnotnullable (Opus 5.5): Windows release: the 64-bit build with bridge32
+
+- **`1bf05b2`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #95
   Real 32-bit mods through bridge32: Gloom 1.5a, built from its source,
   runs bridged on gloom1a and gloom2; the original AQ2:TNG 2.81 DLL stops
   at startup for want of Winsock in bridge32. `gamebench`'s scripted player
   carries an `ip` key, which Gloom needs. Where each mod can be downloaded
   from automatically.
   - `80cb077` isnotnullable (Opus 5.5): gamebench: an ip key for the scripted player; real mods through bridge32
+  - `7633021` isnotnullable (Opus 5.5): Docs: changelog hash for the real-mods change
 
 - **`9cef513`** · 2026-12-17 · isnotnullable (Opus 5.5) · first release
   The first release, [r490](https://github.com/isnotnullable/quake2-modern/releases/tag/r490)

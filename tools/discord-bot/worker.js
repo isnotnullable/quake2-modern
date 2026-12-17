@@ -10,7 +10,7 @@
 // data never is.
 
 const SITE = 'https://isnotnullable.github.io/quake2-modern/';
-const DOWNLOAD = 'https://github.com/isnotnullable/quake2-modern/releases/latest/download/quake2-modern-windows-x86.zip';
+const DOWNLOAD = 'https://github.com/isnotnullable/quake2-modern/releases/latest/download/quake2-modern-windows-x64.zip';
 
 // Discord constants
 const PING = 1, COMMAND = 2;

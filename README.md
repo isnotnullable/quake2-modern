@@ -45,7 +45,7 @@ that feedback matters is measured in
   download.
 * **Fixes.** id's final 3.21 fixes, the long-missing sound effects, a sound
   device choice, WASD and mouselook defaults.
-* **Old mods in a 64-bit engine.** An experimental 64-bit Windows build still
+* **Old mods in a 64-bit engine.** The Windows release is 64-bit and still
   runs 32-bit `gamex86.dll` mods, through the
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
 * **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
@@ -82,8 +82,7 @@ works, but its download links are still to fill in. Area by area:
 * **Controller support**, with no aim assist beyond the original game's.
 * **First-run setup**, starting with the Pure Q2 / Modern question.
 * **Quality of life:** quicksave slots, a colourblind-friendly HUD.
-* **Later:** shipping the 64-bit Windows build, and a generative upscale of
-  the cinematics.
+* **Later:** a generative upscale of the cinematics.
 
 The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-glance).
 
@@ -128,7 +127,7 @@ plan and changelog are always current. Commits written by an AI model are
 authored `isnotnullable (<model> <version>)`, for example
 `isnotnullable (Opus 5.5)`, and carry a UTC `Timestamp:` trailer to the
 millisecond; a plain `isnotnullable` is a change made by hand. CI builds
-Windows (Visual Studio and MinGW, 32-bit and the experimental 64-bit) on
+Windows (64-bit with bridge32, the release build; 32-bit with Visual Studio and MinGW) on
 every pull request and macOS on `main`, and runs the Discord and router
 tests.
 
