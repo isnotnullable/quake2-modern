@@ -136,7 +136,9 @@ Work happens in pull requests, and each one updates
 plan and changelog are always current. Commits written by an AI model are
 authored `isnotnullable (<model> <version>)`, for example
 `isnotnullable (Opus 5.5)`, and carry a UTC `Timestamp:` trailer to the
-millisecond; a plain `isnotnullable` is a change made by hand. CI builds
+millisecond; a plain `isnotnullable` is a change made by hand. Every commit
+is dated in UTC: pull requests are merged with git in UTC rather than GitHub's
+merge button, and CI fails on a commit that isn't. CI builds
 Windows (64-bit with bridge32, the release build; 32-bit with Visual Studio and MinGW) on
 every pull request and macOS on `main`, and runs the Discord and router
 tests.

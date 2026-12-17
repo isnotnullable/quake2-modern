@@ -900,7 +900,7 @@ Results, 1,000 scripted frames per map:
   intermediates), as it would natively.
 * **Speed.** Game code per 100 ms server frame, median of each run (the PC
   ran each three times; they agree within a few percent). This table was
-  measured with bridge32 at its PR #17 (`6537904`); the newer bridge32 the
+  measured with bridge32 at its PR #17 (`7fdeee9`); the newer bridge32 the
   build now fetches is about a third faster (next item):
 
 | map | native 32-bit | bridged (JIT) | ratio |
@@ -914,14 +914,14 @@ Results, 1,000 scripted frames per map:
   don't notice it; a 32-player server with bots would want the native 64-bit
   `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
   64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
-* **bridge32 at its PR #43 (`d286f02`, 2026-12-16).** The build now fetches
+* **bridge32 at its PR #43 (`045b675`, 2026-12-16).** The build now fetches
   bridge32's latest `main`, the candidate for its version 1.0, with the
   translator work of its PRs #18 to #43 (integer code, x87 and SSE frames
   near native speed on its own benchmark). In a cloud container (64-bit
   Linux, `gamebench 1000`, three runs of each, median of the per-run
   medians), against the native 64-bit `game.so` on the same machine:
 
-| map | native 64-bit | bridged, `6537904` | bridged, `d286f02` | faster by |
+| map | native 64-bit | bridged, `7fdeee9` | bridged, `045b675` | faster by |
 |---|---:|---:|---:|---:|
 | base1 | 36 µs | 112 µs (3.1x) | 82 µs (2.3x) | 27% |
 | base2 | 49 µs | 164 µs (3.3x) | 115 µs (2.4x) | 30% |
@@ -2100,7 +2100,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 * The 64-bit Windows build is built only with MinGW (no Visual Studio
   64-bit build yet). Mods run through bridge32 cost more CPU in the game code
   than native (see below).
-* The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* The 64-bit build fetches bridge32 at its PR #43 (`045b675`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
   original Action Quake 2 (TNG 2.81) DLL, stop at startup: the pinned
   bridge32 has no Winsock, a bridge32-side issue (its later Winsock add-on
@@ -2323,12 +2323,24 @@ Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
 are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
-#5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
-they were re-authored in UTC with the same content.)
+#5, #7 and #9 were first made through GitHub, which stamped them in a local
+time zone; they were re-authored in UTC with the same content.) GitHub's merge
+button, and its merge API without a `Time-Zone` header, stamp the merging
+browser's time zone, so it isn't used: merge with `git merge --no-ff` under
+`TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
+job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · invite page live
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · commit dates in UTC
+  CI job `Commit dates in UTC` fails on a commit not dated `+0000`; the
+  changelog says how to merge in UTC. bridge32's history was rewritten so
+  every commit is dated in UTC, which changed its hashes: the 64-bit build
+  now fetches its PR #43 as `045b675` (same code as before), and the docs
+  name the new hashes.
+  - `pending` isnotnullable (Opus 5.5): Commit dates in UTC: CI check; bridge32 pin on its rewritten history
+
+- **`6fb0a6e`** · 2026-12-17 · isnotnullable (Opus 5.5) · invite page live
   The owner switched GitHub Pages on; the site and invite page are live.
-  - `pending` isnotnullable (Opus 5.5): Docs: the invite page is live
+  - `6fb0a6e` isnotnullable (Opus 5.5): Docs: the invite page is live
 
 - **`2da83fb`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #98
   Docs: full stale pass. Q2 Modern is 64-bit first (bridge32 only for binary-only 32-bit
@@ -2385,8 +2397,8 @@ they were re-authored in UTC with the same content.)
   - `e72e32f` isnotnullable (Opus 5.5): Discord bot for invite links (Cloudflare Workers)
 
 - **`f60b29a`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #92
-  64-bit build: bridge32 fetched at its PR #43 (`d286f02`), the candidate
-  for its 1.0, instead of PR #17 (`6537904`); bridged game code 27% to 42%
+  64-bit build: bridge32 fetched at its PR #43 (`045b675`), the candidate
+  for its 1.0, instead of PR #17 (`7fdeee9`); bridged game code 27% to 42%
   faster in a cloud container, every frame the same as native on base1,
   base2 and jail1.
   - `8341517` isnotnullable (Opus 5.5): 64-bit build: bridge32 at its 1.0 candidate
