@@ -2288,7 +2288,7 @@ they were re-authored in UTC with the same content.)
   at startup for want of Winsock in bridge32. `gamebench`'s scripted player
   carries an `ip` key, which Gloom needs. Where each mod can be downloaded
   from automatically.
-  - `COMMIT1` isnotnullable (Opus 5.5): gamebench: an ip key for the scripted player; real mods through bridge32
+  - `80cb077` isnotnullable (Opus 5.5): gamebench: an ip key for the scripted player; real mods through bridge32
 
 - **`9cef513`** · 2026-12-17 · isnotnullable (Opus 5.5) · first release
   The first release, [r490](https://github.com/isnotnullable/quake2-modern/releases/tag/r490)
