@@ -45,8 +45,10 @@ that feedback matters is measured in
   download.
 * **Fixes.** id's final 3.21 fixes, the long-missing sound effects, a sound
   device choice, WASD and mouselook defaults.
-* **Old mods in a 64-bit engine.** The Windows release is 64-bit and still
-  runs 32-bit `gamex86.dll` mods, through the
+* **64-bit, and old mods still run.** Q2 Modern is 64-bit first: the
+  Windows release is the x64 build. Mods with source under a compatible
+  licence are built as native 64-bit by CI; mods that exist only as old
+  32-bit `gamex86.dll` files run through the
   [bridge32](https://github.com/isnotnullable/bridge32) x86-32 emulator.
 * **Discord, without Discord's SDK.** Optional Rich Presence, Join and Ask
   to Join, off by default; not yet checked against the real Discord app.
@@ -65,20 +67,28 @@ that feedback matters is measured in
 
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
-and macOS only builds. The latest Windows release, r496, is 64-bit. A few things are built but
+and macOS only builds. The latest Windows release, r496, is 64-bit (r490
+before it was 32-bit), and a full regression of the x64 build against the
+32-bit one is running on the owner's PC now. A few things are built but
 not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
 the router port opening against a router with UPnP on. The mod installer
-works, but its download links are still to fill in. Area by area:
+works, but its download links are still to fill in. Gloom runs through
+bridge32; the original Action Quake 2 DLL needs Winsock, which the bridge32
+version used here doesn't have. Area by area:
 [Status at a glance](MODERN_CHANGES.md#at-a-glance).
 
 ## What's left
 
-* **Software renderer:** more speed (the profiling round continues), and
-  frames that match OpenGL pixel for pixel (demo1 is at 0.70 mean RGB
-  difference out of 255, from 7.02; see
-  [Renderer fixes](MODERN_CHANGES.md#renderer-fixes)).
-* **Multiplayer:** the mods' download links, deploying the Discord bot for
-  invite links, a server browser and optional bots.
+* **64-bit:** finish the full regression of the x64 build, then build the
+  mods that have source as native 64-bit, Gloom first (on hold until then).
+* **Renderers:** exactly zero differing pixels, Vulkan against OpenGL and
+  software against OpenGL (software on demo1 is at 0.70 mean RGB difference
+  out of 255, from 7.02; Vulkan at 0.011; next steps in open pull requests;
+  see [Renderer fixes](MODERN_CHANGES.md#renderer-fixes)), and more speed
+  for the software renderer (the profiling round continues).
+* **Multiplayer:** the mods' download links, switching on the invite page
+  (GitHub Pages) and deploying the Discord bot for invite links, a server
+  browser and optional bots.
 * **Controller support**, with no aim assist beyond the original game's.
 * **First-run setup**, starting with the Pure Q2 / Modern question.
 * **Quality of life:** quicksave slots, a colourblind-friendly HUD.
