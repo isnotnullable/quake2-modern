@@ -2303,6 +2303,7 @@ nothing more landed until the owner was back.
 | PR #92 | 64-bit build: bridge32 at its 1.0 candidate (PR #43), bridged game code about a third faster |
 | PR #95 | real 32-bit mods through bridge32: Gloom runs, Action Quake 2 needs Winsock; `gamebench` player gets an `ip` key |
 | PR #96 | Windows release is the 64-bit build with bridge32 |
+| PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2325,8 +2326,8 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · docs: full stale
-  pass. Q2 Modern is 64-bit first (bridge32 only for binary-only 32-bit
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #98
+  Docs: full stale pass. Q2 Modern is 64-bit first (bridge32 only for binary-only 32-bit
   mods); the rule that mods with source are built native 64-bit by CI;
   the full x64 regression (PR #97) and the native Gloom port (on hold)
   as in progress; the renderer goal is exactly zero differing pixels, with
@@ -2334,7 +2335,8 @@ they were re-authored in UTC with the same content.)
   bridge32-side issue, and bridge32 has moved past the pinned commit; the
   Quake 4-style railgun restyle rejected; GitHub Pages and the Discord bot
   still to switch on.
-  - `pending` isnotnullable (Opus 5.5): Docs: stale pass, x64-first, mod rule, zero-pixel goal
+  - `4433939` isnotnullable (Opus 5.5): Docs: stale pass, x64-first, mod rule, zero-pixel goal
+  - `pending` isnotnullable (Opus 5.5): Docs: PR #98 in the history and changelog
 
 - **`3c7f48d`** · 2026-12-17 · isnotnullable (Opus 5.5) · 64-bit release
   [r496](https://github.com/isnotnullable/quake2-modern/releases/tag/r496),
