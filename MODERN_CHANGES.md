@@ -784,9 +784,13 @@ tree but are no longer built.
   builds 64-bit with both Visual Studio and MinGW. The engine loads a 64-bit
   `game.dll` natively and runs 32-bit `gamex86.dll` mods through bridge32
   (next section). Saved games are not interchangeable between the 32-bit
-  and 64-bit builds (the structures differ). id's check refuses a save made
-  by a build from another day ("Savegame from an older version"), so a save
-  from release r490 is refused cleanly rather than loaded wrongly. The 32-bit MinGW build (`gamex86.dll`
+  and 64-bit builds (the structures hold pointers). id's check refused only
+  a save from a build made on another day, and release r490 (32-bit) was
+  built the same day as the first 64-bit builds, so its saves would have
+  been read as 64-bit ones. A 64-bit game now writes its build date with
+  " 64" after it, so the other build's saves are refused as "Savegame from
+  an older version" instead of being loaded wrongly; 32-bit builds still
+  write the date alone, as id's did. The 32-bit MinGW build (`gamex86.dll`
   loaded directly) is still compiled by CI but not shipped.
 * The software renderer's `sw_profile` keeps full 64-bit addresses (it cut
   them to 32 bits before, so the 64-bit build's profiles pointed nowhere).
@@ -2293,9 +2297,10 @@ they were re-authored in UTC with the same content.)
 - **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · x64 everywhere on Windows
   Q2 Modern is 64-bit: CI's Visual Studio build is now x64 (with bridge32)
   next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
-  but not shipped. `sw_profile` keeps full 64-bit addresses. Full regression
-  of the x64 build on the owner's PC (renderer suite, timedemos, gamebench,
-  bridge32) under way.
+  but not shipped. `sw_profile` keeps full 64-bit addresses. A 64-bit game
+  refuses 32-bit saves (and the other way round) even from a build made the
+  same day. `tools/regression` runs the full regression of one Windows build
+  against another; its run on the x64 build on the owner's PC is under way.
 
 - **`fbd50e7`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
   The Windows release is the 64-bit build with bridge32, as the owner

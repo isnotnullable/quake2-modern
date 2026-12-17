@@ -392,6 +392,7 @@ Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invit
 |---|---|
 | [tools/benchmark](../tools/benchmark) | One command times every renderer on the benchmark demos and writes a results file (no personal data). `-Upload` opens a pull request with it, and `charts.py` draws the charts in [MODERN_CHANGES.md](../MODERN_CHANGES.md#other-machines). |
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
+| [tools/regression](../tools/regression) | The full regression of a Windows build against another (made for the 64-bit move): the renderer suite with every frame's hash checked between the builds, timedemos, gamebench native and bridged, saves, and a smoke test of every renderer. |
 | [tools/rendertest](../tools/rendertest) | The renderer test suite: plays 20 demos frame-exactly in every renderer at 100 frames of game time a second and scores every frame's RGB difference between them (`capture`, `rtcompare`, `report.py`). |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos, with a settings window and side-by-side previews. |

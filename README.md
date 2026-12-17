@@ -109,6 +109,7 @@ The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-gla
 | [docs/DETAILS.md](docs/DETAILS.md) | The guide: building, installing, every feature and its settings, the tools, testing |
 | [MODERN_CHANGES.md](MODERN_CHANGES.md) | The living document: scope rule, status and plan, the design notes and measurements behind every change, every cvar, known limitations, project activity, the history by pull request and the per-commit changelog |
 | [tools/benchmark](tools/benchmark/README.md) | Timing every renderer on your own PC, and sharing the results |
+| [tools/regression](tools/regression/README.md) | The full regression of a Windows build against another: renderer suite with frame hashes, timedemos, gamebench native and bridged, saves, a smoke test |
 | [tools/rendertest](tools/rendertest/README.md) | The renderer test suite: 20 demos compared frame by frame across the renderers ([first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md)) |
 | [tools/scenes](tools/scenes/README.md) | Scripted test scenes for comparing the renderers screenshot to screenshot |
 | [tools/upscale-textures](tools/upscale-textures/README.md) | Making the AI-upscaled textures and menu art from your own game files |

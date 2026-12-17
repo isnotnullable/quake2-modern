@@ -35,7 +35,7 @@ their RGB difference, a review video and charts.
 ## Running it
 
 Windows (TestDir holds the build: `quake2.exe`, `ref_*.dll`, `SDL3.dll`,
-`rtcompare.exe`, `baseq2\gamex86.dll`, and the demos in `baseq2\demos`; the
+`rtcompare.exe`, `baseq2\game.dll`, and the demos in `baseq2\demos`; the
 pak files are read from GameDir):
 
     .\run-suite.ps1 -GameDir G:\Games\quake2 -Ffmpeg C:\ffmpeg\bin\ffmpeg.exe
