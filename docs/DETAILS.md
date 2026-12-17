@@ -49,7 +49,7 @@ commands for every platform, cross-builds included, is in
   `cmake --build build --config Release`.
 * **macOS or Linux** with SDL3 installed (`brew install sdl3` on macOS):
   `cmake -S . -B build && cmake --build build`.
-* **Windows from Linux** with MinGW-w64, 32-bit, or the experimental 64-bit
+* **Windows from Linux** with MinGW-w64, 32-bit, or 64-bit (the release build)
   build with bridge32: use the toolchain files in `cmake/`.
 
 Every build pins what the compiler and CPU really do where the C standard
@@ -319,8 +319,8 @@ default) turns it off. `portmap` in the console shows the result again and
 
 Full write-up: [32-bit mods in a 64-bit engine](../MODERN_CHANGES.md#32-bit-mods-in-a-64-bit-engine-bridge32).
 
-Windows release builds stay 32-bit so every existing mod loads. The
-experimental 64-bit build loads a native 64-bit `game.dll` first and falls
+Windows releases are 64-bit (from 2026-12-17; the first release, r490, was
+32-bit). The 64-bit build loads a native 64-bit `game.dll` first and falls
 back to a mod's 32-bit `gamex86.dll`, which it runs through
 [bridge32](https://github.com/isnotnullable/bridge32), a separate
 MIT-licensed x86-32 emulator. `sv_bridge32 1` uses the `gamex86.dll` even when
@@ -410,7 +410,7 @@ changed cvar and command is listed in
 ## Testing and CI
 
 * CI (`.github/workflows/build.yml`) builds Windows with Visual Studio and
-  MinGW (32-bit, plus the experimental 64-bit build with bridge32) for every
+  MinGW (32-bit, plus the 64-bit build with bridge32, the release build) for every
   pull request and push to `main`, and a universal macOS build for pushes to
   `main`. The built files are under each run's Artifacts. The Discord tests
   ([tools/discord-mock](../tools/discord-mock)) run on every pull request
@@ -438,8 +438,9 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: releases are 32-bit Windows only (other builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
-on real hardware, bridged mods included, but isn't shipped yet), there is no CD
+The main ones: releases are Windows only (other builds come from CI), the
+64-bit Windows build is MinGW only and bridged 32-bit mods cost more CPU than
+native ones, there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and
 macOS hasn't been run on a real Mac. The current list is kept in

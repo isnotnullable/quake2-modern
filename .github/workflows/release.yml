@@ -1,6 +1,7 @@
-# Builds the 32-bit Windows game with Visual Studio and publishes it as a
-# GitHub release, so the invite page's download link
-# (releases/latest/download/quake2-modern-windows-x86.zip) works for friends.
+# Builds the 64-bit Windows game (MinGW, with bridge32 so 32-bit
+# gamex86.dll mods still load) and publishes it as a GitHub release, so the
+# invite page's download link
+# (releases/latest/download/quake2-modern-windows-x64.zip) works for friends.
 # Run it by hand from the Actions tab. The zip holds the engine only: no game
 # data. Q2 Modern finds the player's own Quake 2 (Steam, GOG or a folder).
 name: release
@@ -16,37 +17,39 @@ env:
 
 jobs:
   windows:
-    name: Windows release (32-bit, Visual Studio)
-    runs-on: windows-latest
+    name: Windows release (64-bit with bridge32, MinGW)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0   # full history: the build id counts commits
 
-      - name: Get SDL3
-        shell: pwsh
-        run: |
-          $url = "https://github.com/libsdl-org/SDL/releases/download/release-$env:SDL_VERSION/SDL3-devel-$env:SDL_VERSION-VC.zip"
-          Invoke-WebRequest $url -OutFile sdl3.zip
-          Expand-Archive sdl3.zip -DestinationPath deps
+      - name: Install MinGW
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build zip
 
+      - name: Get SDL3
+        run: |
+          curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-devel-${SDL_VERSION}-mingw.tar.gz"
+          mkdir deps && tar xzf sdl3.tar.gz -C deps
+
+      # bridge32 is fetched at the commit pinned in CMakeLists.txt
       - name: Configure
-        shell: pwsh
-        run: cmake -S . -B build -A Win32 "-DSDL3_DIR=$PWD/deps/SDL3-$env:SDL_VERSION/cmake"
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake
+          -DSDL3_DIR=$PWD/deps/SDL3-${SDL_VERSION}/x86_64-w64-mingw32/lib/cmake/SDL3
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build
 
       - name: Zip and publish
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $n = git rev-list --count HEAD
-          $tag = "r$n"
-          # the linker's import libraries and export files aren't needed to play
-          Get-ChildItem build/release -Recurse -Include *.lib,*.exp | Remove-Item
-          Compress-Archive -Path build/release/* -DestinationPath quake2-modern-windows-x86.zip
-          gh release create $tag quake2-modern-windows-x86.zip `
-            --target $env:GITHUB_SHA --title "Q2 Modern $tag" `
-            --notes "Engine only, no game data. Unzip anywhere and run quake2.exe: it finds your Quake 2 from Steam or GOG, or asks for the folder."
+          tag="r$(git rev-list --count HEAD)"
+          # the linker's import libraries aren't needed to play
+          find build/release \( -name '*.a' -o -name '*.lib' -o -name '*.exp' \) -delete
+          (cd build/release && zip -qr ../../quake2-modern-windows-x64.zip .)
+          gh release create "$tag" quake2-modern-windows-x64.zip \
+            --target "$GITHUB_SHA" --title "Q2 Modern $tag" \
+            --notes "64-bit Windows, engine only, no game data. Old 32-bit gamex86.dll mods load through bridge32. Unzip anywhere and run quake2.exe: it finds your Quake 2 from Steam or GOG, or asks for the folder."
