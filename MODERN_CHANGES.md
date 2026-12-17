@@ -110,7 +110,7 @@ Ground rules for everything below:
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, then r496, the latest, which the page's download points to); the invite page goes live once the owner switches GitHub Pages on (Settings > Pages > Source: GitHub Actions); the Discord bot is not deployed yet |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, then r496, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -567,8 +567,8 @@ Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
 doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
 and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
 and tested against a mock, with a Discord bot built and waiting to be
-deployed. The release the page links to is out (r496); the page itself goes
-live once the owner switches GitHub Pages on for the repository.
+deployed. The release the page links to (r496) and the
+[page](https://isnotnullable.github.io/quake2-modern/) are live.
 
 - **Only the engine is shared.** The download is this repository's GPL
   build. id's game data is never in it, on the site or in a link; each
@@ -2326,7 +2326,11 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #98
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · invite page live
+  The owner switched GitHub Pages on; the site and invite page are live.
+  - `pending` isnotnullable (Opus 5.5): Docs: the invite page is live
+
+- **`2da83fb`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #98
   Docs: full stale pass. Q2 Modern is 64-bit first (bridge32 only for binary-only 32-bit
   mods); the rule that mods with source are built native 64-bit by CI;
   the full x64 regression (PR #97) and the native Gloom port (on hold)
@@ -2336,7 +2340,7 @@ they were re-authored in UTC with the same content.)
   Quake 4-style railgun restyle rejected; GitHub Pages and the Discord bot
   still to switch on.
   - `4433939` isnotnullable (Opus 5.5): Docs: stale pass, x64-first, mod rule, zero-pixel goal
-  - `pending` isnotnullable (Opus 5.5): Docs: PR #98 in the history and changelog
+  - `3107018` isnotnullable (Opus 5.5): Docs: PR #98 in the history and changelog
 
 - **`3c7f48d`** · 2026-12-17 · isnotnullable (Opus 5.5) · 64-bit release
   [r496](https://github.com/isnotnullable/quake2-modern/releases/tag/r496),
