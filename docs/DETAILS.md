@@ -334,8 +334,15 @@ under 0.2 ms a server frame.
 `gamebench <frames> [file]` on a dedicated server measures that on a scripted
 run and checksums the world every frame.
 
+Q2 Modern is 64-bit first, and bridge32 is only for mods that exist as old
+binary-only 32-bit DLLs. A mod whose source is under a compatible licence is
+built as a native 64-bit game library by CI instead (id's Capture the Flag
+already is; Gloom is next, on hold until the full regression of the x64 build
+finishes).
+
 Real mods: Gloom 1.5a runs bridged. The original Action Quake 2 (TNG 2.81)
-DLL stops at startup because bridge32 doesn't have Winsock yet.
+DLL stops at startup because the bridge32 this build pins has no Winsock, a
+bridge32-side issue (bridge32's newer Winsock add-on isn't used yet).
 
 ## Discord
 
@@ -434,8 +441,9 @@ changed cvar and command is listed in
   started lighting walls and models the way OpenGL does (`sw_lightcurve`);
   later changes took demo1 to 0.70 on the same PC, and the five long demos
   to 0.66 to 1.26 ([rerun](../tools/rendertest/results/2026-12-16-long-53d11b5/report.md)).
-  Software gives the same pixels on Windows and Linux. The goal is
-  pixel-identical renderers; every fix so far is listed under
+  Software gives the same pixels on Windows and Linux. The goal is exactly
+  zero differing pixels, Vulkan against OpenGL and software against OpenGL
+  (the next steps are open in PRs #93 and #94); every fix so far is listed under
   [Renderer fixes](../MODERN_CHANGES.md#renderer-fixes).
 
 ## Known limitations

@@ -97,19 +97,20 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17) was 32-bit; from the next release on, the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r496](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17), the first 64-bit one (r490 before it was 32-bit): the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). r496 has a crash fixed in PR #97: about one map load or save in three crashes it; a fixed release follows PR #97. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
-| Renderers | Software, OpenGL and Vulkan all work. Making them give pixel-identical frames is under way: software against OpenGL on demo1 is at 0.70 mean RGB difference out of 255, from 7.02 ([Renderer fixes](#renderer-fixes)) |
+| 64-bit only | Q2 Modern is 64-bit first: x64 is the Windows build, and bridge32 is there only to load old binary-only 32-bit mod DLLs. The full regression of the x64 build (renderer suite on all 20 demos, timedemos, `gamebench` native and bridged, saves, bridge32's tests) is running on the owner's PC ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), draft); its results go here when it finishes |
+| Renderers | Software, OpenGL and Vulkan all work. The goal is exactly zero differing pixels, Vulkan against OpenGL and software against OpenGL. Today software against OpenGL on demo1 is at 0.70 mean RGB difference out of 255, from 7.02, and OpenGL against Vulkan at 0.011; the next steps are open in PRs #93 and #94 ([Renderer fixes](#renderer-fixes)) |
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| 32-bit mods in the 64-bit build (bridge32) | Works on the owner's PC; the 64-bit build is the release build from the next release on |
+| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port is on hold until the x64 regression finishes. Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. The first release (r490) is out; the invite page goes live once GitHub Pages is switched on (Settings > Pages > Source: GitHub Actions) |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, then r496, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -124,7 +125,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
-- Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which bridge32 doesn't have yet; `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
+- Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which the pinned bridge32 doesn't have (a bridge32-side issue); `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
 - The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
 
 **Display, UI, sound and input**
@@ -172,8 +173,9 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 | Item | Where | Status |
 |---|---|---|
-| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: pixel-identical renderers |
-| x64 as the Windows build: full regression of the 64-bit build (renderer suite on all 20 demos, timedemos and benchmarks, gamebench native and bridged, bridge32's tests) | this change | CI builds x64 with Visual Studio and MinGW; the regression runs on the owner's PC |
+| Q2 Modern 64-bit only: full regression of the x64 build | [PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), [tools/regression](tools/regression), [Platforms and 64-bit](#platforms-and-64-bit) | Running on the owner's PC: the x64 build against the 32-bit build of the same commit, with the renderer suite on all 20 demos (software, OpenGL, Vulkan, every frame's hash compared), timedemos, `gamebench` native and bridged, saves and a smoke test; bridge32's own tests pass (10 of 10). Found so far: a 64-bit crash on map load and save (`Sys_FindFirst`'s handle cut to 32 bits), fixed in PR #97; the bridged and native 64-bit game match native 32-bit on every frame; timedemos x64 against 32-bit: Vulkan 38 to 42% faster, OpenGL about the same, software 17 to 19% slower (being looked into) |
+| Native 64-bit mods from source, Gloom first | not on `main` | On hold until the x64 regression finishes and the renderers pass every test. A first pass at Gloom's 64-bit port is saved on a branch (its startup crash, a Gloom variable named `login` clashing with a system function, is fixed); the rest is to do, then a frame-by-frame check against the 32-bit original and a mod installer entry for Gloom's maps and data |
+| Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: exactly zero differing pixels, Vulkan against OpenGL and software against OpenGL. Next steps in open PRs: #94 draws particles the same way in OpenGL and Vulkan (demo1 OpenGL-Vulkan 0.042 to 0.002 in the cloud), #93 measures how the GPU rounds (`gl_measure`) so software can match it exactly |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
 | Mod installer: each mod's download link, archive mirror and checksum | [Plan](#plan) item 5 | Engine, menus and list done (PR #49); the links are checked and added on the owner's PC with `tools/mods/hash_mod.py`. Sources checked in PR #95: AQ2:TNG has plain direct downloads on SourceForge (`aq2-tng`); Gloom's original 1.3 is only behind bot checks or browser-only buttons (moddb, gamepressure, gamefront), but its GPLv3 source and the community's map and data collection are a plain git download (`QuakeMM/q2-gloom` on GitHub; the maps keep their authors' own terms, mostly "free to redistribute unmodified, not for profit") |
@@ -185,9 +187,9 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- PR #97 (draft, this one): x64 is the Windows build; full regression of the 64-bit build
-- [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan
-- [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds (for pixel-identical software)
+- [PR #97](https://github.com/isnotnullable/quake2-modern/pull/97) (draft): x64 is the Windows build (Visual Studio x64 in CI, the map-load and save crash fixed, `sw_profile` keeps 64-bit addresses, 32-bit saves refused, `tools/regression`); stays a draft until the full regression of the x64 build has run on the owner's PC
+- [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
+- [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
 
 ## Plan
@@ -205,7 +207,9 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 7 | First-run setup, opening with the Pure Q2 / Modern question | The preset and the Modern game are done; first-run setup not started |
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
-| | Pixel-identical renderers (the goal of the [renderer test suite](#renderer-fixes)) | Under way |
+| | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
+| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Released (r496); full x64 regression running (PR #97) |
+| | Mods with source built native 64-bit by CI, Gloom first | On hold until the x64 regression finishes |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
 ### Planned, in this order
@@ -314,6 +318,10 @@ All rendering work comes first, then the other features.
      project unless a mod's licence allows it. Old self-extracting `.exe`
      installers are not run: such a mod is installed only if a plain archive
      of it exists.
+     Mods with source under a compatible licence are built as native
+     64-bit game libraries by CI; binary-only 32-bit mods run through
+     bridge32 (the owner's rule; Gloom's native port first, on hold until
+     the x64 regression finishes).
      First list (confirmed by the owner): id's Capture the Flag, Rocket
      Arena 2, Action Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom,
      Jailbreak, Dday: Normandy, Zaero (single player), Chaos Deathmatch.
@@ -360,6 +368,9 @@ All rendering work comes first, then the other features.
        it in that player's colour.
      - On stock or third-party servers, which don't relay colours, rail
        trails fall back to your own local `cl_railcolor` setting.
+     - Rejected: restyling the rail trail in Quake 4's look. The owner
+       turned it down; the trail keeps id's shape, and only its colour is
+       an option.
 6. **Controller support**, with no aim assist beyond what the original game had.
 7. **First-run setup** (find the game data, pick display and controls). Its
    first question is the **Pure Q2 / Modern** choice below.
@@ -556,7 +567,8 @@ Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
 doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
 and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
 and tested against a mock, with a Discord bot built and waiting to be
-deployed.
+deployed. The release the page links to (r496) and the
+[page](https://isnotnullable.github.io/quake2-modern/) are live.
 
 - **Only the engine is shared.** The download is this repository's GPL
   build. id's game data is never in it, on the site or in a link; each
@@ -863,11 +875,19 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
     a team first), so this covers the server side, not combat. Gloom's
     source isn't 64-bit clean: built as a native 64-bit `game.so` it
     crashes in `InitGame`, so for now the 32-bit DLL through bridge32 is
-    the way to run it.
+    the way to run it. Under the rule for mods with source (see
+    [Mod installer](#mod-installer)) Gloom is to be built native 64-bit;
+    a first pass at that port, which fixes the `InitGame` crash (a Gloom
+    variable named `login` clashed with a system function), is saved on a
+    branch and on hold until the x64 regression finishes.
   * **Action Quake 2:** the original AQ2:TNG 2.81 Windows DLL (2004, MSVC
     7.1) stops while the game starts: it imports Winsock (`wsock32.dll`, 17
     functions by ordinal, for its IRC feature) and calls `WSAStartup`, and
-    bridge32 has no Winsock yet. This is reported to the bridge32 project.
+    the bridge32 commit this build pins has no Winsock. It is a bridge32
+    issue, reported to that project. bridge32 has since added Winsock as an
+    optional add-on module (its PR #47, off unless built in and enabled by
+    the host), not yet checked against these 17 imports; this build doesn't
+    use it yet.
   * `gamebench`'s scripted player now carries an `ip` key in its userinfo,
     as a real connect does: Gloom refused it without one.
 
@@ -1018,8 +1038,8 @@ screens are unchanged. `cl_horplus 0` restores the original behaviour.
 
 Every fix to how a renderer draws, found or measured with the renderer test
 suite ([tools/rendertest](tools/rendertest)), newest first within each
-renderer. The goal is that software, OpenGL and Vulkan give pixel-identical
-frames. Numbers are the mean RGB difference out of 255 on demo1, on the
+renderer. The goal is exactly zero differing pixels: Vulkan against OpenGL,
+and software against OpenGL, with OpenGL as the reference. Numbers are the mean RGB difference out of 255 on demo1, on the
 owner's GTX 1080 Ti unless they say otherwise.
 
 | Where things stand | Software vs OpenGL | OpenGL vs Vulkan |
@@ -1059,6 +1079,16 @@ to. It only gained the frame readback for `capture` ([#66](https://github.com/is
 * Software vs OpenGL: 0.70 on demo1. The rest is lightmap detail, sky,
   water, the 2D art and particles.
 * OpenGL vs Vulkan: 0.006 to 0.027 on every demo; no frame identical yet.
+  [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94) (open)
+  draws particles, most of the difference, as the same quads in both:
+  demo1 from 0.042 to 0.002 in the cloud (Mesa), not yet run on the PC.
+* Software vs OpenGL, exactly:
+  [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93) (open)
+  adds `gl_measure`, which records how the installed GPU rounds texture
+  times lightmap, texture times vertex colour, and bilinear filtering. On
+  Mesa these are exact formulas; OpenGL filters texture and lightmap
+  separately per pixel, so exact walls need a per-pixel path in software
+  (the next step after it).
 * q2dm2_naymlis_randy: on the demo's last frame the renderers are at
   different game times.
 * q2dm7_b100d_skyline: software on the PC stopped early (frame 71,466 before
@@ -1890,6 +1920,8 @@ interface: classic, red, orange, yellow, green, cyan, violet, pink or white
   drawn in your own `cl_railcolor`.
 * A demo recorded on such a server holds `svc_railcolor` and plays back
   only in this engine.
+* The trail's shape stays id's. A Quake 4-style restyle of the trail was
+  proposed and rejected by the owner.
 
 ### Subtitles (`cl_subtitles`)
 
@@ -1941,6 +1973,15 @@ then mods; hidden in Pure Q2) or the console. **Modern only.**
   both static and extern; field offsets use `offsetof` for 64-bit, as in
   `game/`), and it is ready once id's CTF `pak0.pak` (maps, sounds, flags) is
   in `ctf/`. Tested as a dedicated server and a client on base1 (Linux).
+* **Native 64-bit or bridged (the owner's rule, 2026-12-17).** A mod whose
+  source is available under a licence compatible with this project gets its
+  game library built as native 64-bit by CI, as Capture the Flag's already
+  is. Only a mod that exists as an old binary-only 32-bit `gamex86.dll` is
+  installed as that DLL and run through bridge32 (see
+  [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+  Gloom is the first source mod to port; that work is on hold until the x64
+  regression ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97))
+  finishes.
 * Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
   `mod_cancel`.
 * [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod and its
@@ -2079,10 +2120,11 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 * The 64-bit Windows build is built only with MinGW (no Visual Studio
   64-bit build yet). Mods run through bridge32 cost more CPU in the game code
   than native (see below).
-* The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0. bridge32 has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
-  original Action Quake 2 (TNG 2.81) DLL, stop at startup until bridge32
-  adds it (see [real mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+  original Action Quake 2 (TNG 2.81) DLL, stop at startup: the pinned
+  bridge32 has no Winsock, a bridge32-side issue (its later Winsock add-on
+  isn't used yet; see [real mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -2281,6 +2323,7 @@ nothing more landed until the owner was back.
 | PR #92 | 64-bit build: bridge32 at its 1.0 candidate (PR #43), bridged game code about a third faster |
 | PR #95 | real 32-bit mods through bridge32: Gloom runs, Action Quake 2 needs Winsock; `gamebench` player gets an `ip` key |
 | PR #96 | Windows release is the 64-bit build with bridge32 |
+| PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2312,6 +2355,28 @@ they were re-authored in UTC with the same content.)
   refuses 32-bit saves (and the other way round) even from a build made the
   same day. `tools/regression` runs the full regression of one Windows build
   against another; its run on the x64 build on the owner's PC is under way.
+
+- **`6fb0a6e`** · 2026-12-17 · isnotnullable (Opus 5.5) · invite page live
+  The owner switched GitHub Pages on; the site and invite page are live.
+  - `6fb0a6e` isnotnullable (Opus 5.5): Docs: the invite page is live
+
+- **`2da83fb`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #98
+  Docs: full stale pass. Q2 Modern is 64-bit first (bridge32 only for binary-only 32-bit
+  mods); the rule that mods with source are built native 64-bit by CI;
+  the full x64 regression (PR #97) and the native Gloom port (on hold)
+  as in progress; the renderer goal is exactly zero differing pixels, with
+  PRs #93, #94 and #97 under open pull requests; AQ2's Winsock block is a
+  bridge32-side issue, and bridge32 has moved past the pinned commit; the
+  Quake 4-style railgun restyle rejected; GitHub Pages and the Discord bot
+  still to switch on.
+  - `4433939` isnotnullable (Opus 5.5): Docs: stale pass, x64-first, mod rule, zero-pixel goal
+  - `3107018` isnotnullable (Opus 5.5): Docs: PR #98 in the history and changelog
+
+- **`3c7f48d`** · 2026-12-17 · isnotnullable (Opus 5.5) · 64-bit release
+  [r496](https://github.com/isnotnullable/quake2-modern/releases/tag/r496),
+  the first 64-bit Windows release (with bridge32), published by
+  `release.yml`; docs name it.
+  - `3c7f48d` isnotnullable (Opus 5.5): Docs: r496, the first 64-bit release
 
 - **`fbd50e7`** · 2026-12-17 · isnotnullable (Opus 5.5) · merge of PR #96
   The Windows release is the 64-bit build with bridge32, as the owner
