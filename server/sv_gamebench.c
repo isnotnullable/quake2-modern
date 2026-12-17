@@ -179,7 +179,9 @@ void SV_GameBench_f (void)
 	SZ_Init (&cl->datagram, cl->datagram_buf, sizeof(cl->datagram_buf));
 	cl->datagram.allowoverflow = true;
 
-	B32_strncpyz (userinfo, "\\name\\bench\\skin\\male/grunt\\hand\\2\\fov\\90\\rate\\25000", sizeof(userinfo));
+	// A real connect gets an "ip" key from SV_DirectConnect; mods such as Gloom
+	// refuse a player without it, so the scripted one comes from loopback.
+	B32_strncpyz (userinfo, "\\name\\bench\\skin\\male/grunt\\hand\\2\\fov\\90\\rate\\25000\\ip\\127.0.0.1", sizeof(userinfo));
 	if (!ge->ClientConnect (ent, userinfo))
 	{
 		Com_Printf ("gamebench: the game refused the player: %s\n", Info_ValueForKey (userinfo, "rejmsg"));
