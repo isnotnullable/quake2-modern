@@ -65,8 +65,7 @@ that feedback matters is measured in
 
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
-and macOS only builds. No release is published yet; the release workflow that
-invite links download from is ready. A few things are built but
+and macOS only builds. The first Windows release, r490, is out. A few things are built but
 not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
 the router port opening against a router with UPnP on. The mod installer
 works, but its download links are still to fill in. Area by area:
@@ -91,8 +90,8 @@ The order and the detail are in the [Plan](MODERN_CHANGES.md#whats-left-at-a-gla
 ## Getting it and playing
 
 1. **Get a build.** Download the Windows zip from the
-   [latest release](https://github.com/isnotnullable/quake2-modern/releases/latest)
-   once one is published, or the zip for your system from the Artifacts of the latest
+   [latest release](https://github.com/isnotnullable/quake2-modern/releases/latest),
+   or the zip for your system from the Artifacts of the latest
    [build run on `main`](https://github.com/isnotnullable/quake2-modern/actions/workflows/build.yml?query=branch%3Amain),
    or [build it yourself](docs/DETAILS.md#building).
 2. **Add your game data.** This repository holds source code only; you need

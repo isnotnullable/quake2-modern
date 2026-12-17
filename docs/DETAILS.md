@@ -435,7 +435,7 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: no release is published yet (builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
+The main ones: releases are 32-bit Windows only (other builds come from CI), Windows builds for playing are still 32-bit (the 64-bit build runs
 on real hardware, bridged mods included, but isn't shipped yet), there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and

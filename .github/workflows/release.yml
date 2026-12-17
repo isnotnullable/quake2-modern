@@ -44,6 +44,8 @@ jobs:
         run: |
           $n = git rev-list --count HEAD
           $tag = "r$n"
+          # the linker's import libraries and export files aren't needed to play
+          Get-ChildItem build/release -Recurse -Include *.lib,*.exp | Remove-Item
           Compress-Archive -Path build/release/* -DestinationPath quake2-modern-windows-x86.zip
           gh release create $tag quake2-modern-windows-x86.zip `
             --target $env:GITHUB_SHA --title "Q2 Modern $tag" `

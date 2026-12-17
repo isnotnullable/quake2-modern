@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | No release published yet: a release workflow (`release.yml`, run by hand) publishes the 32-bit Windows zip that invite links point to (PR #91). CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
+| Builds | First release [r490](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17): the 32-bit Windows zip, engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 32-bit (the build to play), an experimental Windows 64-bit build, macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -109,7 +109,7 @@ Ground rules for everything below:
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. The invite page and the first release go live when PR #91 merges |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. The first release (r490) is out; the invite page goes live once GitHub Pages is switched on (Settings > Pages > Source: GitHub Actions) |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -2034,7 +2034,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 
 ## Known limitations
 
-* No release published yet: builds come from the Artifacts of CI runs on `main`. The release workflow (`release.yml`, PR #91) is ready and is run by hand.
+* Releases are 32-bit Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`.
 * Windows release builds are still 32-bit. The 64-bit Windows build runs on
   real hardware (the owner's 2990WX ran the software renderer's thread sweep
   with it, PR #63, and the bridged `gamex86.dll` matched the native game frame
@@ -2259,7 +2259,13 @@ are merged locally with `git merge --no-ff`, authored
 #5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
 they were re-authored in UTC with the same content.)
 
-- **`pending`** · 2026-12-16 23:11 · isnotnullable (Opus 5.5) · merge of PR #91
+- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · first release
+  The first release, [r490](https://github.com/isnotnullable/quake2-modern/releases/tag/r490)
+  (32-bit Windows, engine only), published by `release.yml` with the owner's
+  go-ahead; later zips leave out the linker's `.lib` and `.exp` files.
+  - `pending` isnotnullable (Opus 5.5): First release r490; release zip without .lib/.exp
+
+- **`830dc53`** · 2026-12-16 23:11 · isnotnullable (Opus 5.5) · merge of PR #91
   Invite links and the friend download: `invite`, the `q2modern://` link
   (`cl_links`), the invite page (`site/`, `pages.yml`), the Windows release
   (`release.yml`), game data found on first run (`gamedata`),
