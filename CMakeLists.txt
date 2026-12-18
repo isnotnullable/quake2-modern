@@ -219,7 +219,7 @@ if(Q2_BRIDGE32)
     include(FetchContent)
     FetchContent_Declare(bridge32
       GIT_REPOSITORY https://github.com/isnotnullable/bridge32.git
-      GIT_TAG d286f02b0517772a11807163bf6a2a8b2a713e0d)
+      GIT_TAG 045b6751d0272f5fac0fc16375130bbaf391c223)
     FetchContent_GetProperties(bridge32)
     if(NOT bridge32_POPULATED)
       FetchContent_Populate(bridge32)
