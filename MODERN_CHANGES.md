@@ -813,6 +813,17 @@ tree but are no longer built.
   `-Wshorten-64-to-32`) found no other one that holds a pointer or handle
   (the rest are string lengths and pointer differences, and Winsock's
   `SOCKET`, whose values fit in 32 bits).
+* Loading a save could fail on 64-bit Windows with "ReadLevel: function
+  pointers have moved" (one run in ten on the owner's PC), and the error
+  then killed the process. Two causes: `game.dll` can load at another
+  address after the game restarts (ASLR), and id's Windows build refused
+  any level saved at another address even though function pointers are
+  saved as offsets from `InitGame` (id's Linux build only noted the move,
+  and Windows now does the same, in id's game and in CTF); and an error in
+  game code unloads the game and then `longjmp`s back across the game's
+  stack frames, which 64-bit Windows unwinds through the game's unwind
+  tables, already freed (`STATUS_BAD_FUNCTION_TABLE`). The game library is
+  now freed only when the next one is loaded.
 * The software renderer's `sw_profile` keeps full 64-bit addresses (it cut
   them to 32 bits before, so the 64-bit build's profiles pointed nowhere).
 * **macOS and Linux** build 64-bit (`game.dylib` / `game.so`). That needed
@@ -2351,7 +2362,10 @@ they were re-authored in UTC with the same content.)
   next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
   but not shipped. Fixed for 64-bit Windows: `Sys_FindFirst` cut its
   handle to 32 bits, which crashed about one map load or save in three on
-  the owner's PC; `sw_profile` keeps full 64-bit addresses. A 64-bit game
+  the owner's PC; a save could fail to load when `game.dll` moved (ASLR),
+  and any error in game code could kill the process (the game was freed
+  before `longjmp` unwound its frames); `sw_profile` keeps full 64-bit
+  addresses. A 64-bit game
   refuses 32-bit saves (and the other way round) even from a build made the
   same day. `tools/regression` runs the full regression of one Windows build
   against another; its run on the x64 build on the owner's PC is under way.

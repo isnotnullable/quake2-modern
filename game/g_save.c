@@ -724,17 +724,15 @@ void ReadLevel (char *filename)
 		gi.error ("ReadLevel: mismatched edict size");
 	}
 
-	// check function pointer base address
+	// the function pointer base address: function and mmove pointers are
+	// saved as offsets from InitGame, so the game library may load at
+	// another address.  id's Windows build refused the save then ("function
+	// pointers have moved"); the 64-bit build's game.dll does move between
+	// a save and a load (ASLR), so Windows now does what id's Linux build
+	// did and only notes the move
 	fread (&base, sizeof(base), 1, f);
-#ifdef _WIN32
 	if (base != (void *)InitGame)
-	{
-		fclose (f);
-		gi.error ("ReadLevel: function pointers have moved");
-	}
-#else
-	gi.dprintf("Function offsets %d\n", ((byte *)base) - ((byte *)InitGame));
-#endif
+		gi.dprintf ("ReadLevel: the game library has moved since the save\n");
 
 	// load the level locals
 	ReadLevelLocals (f);

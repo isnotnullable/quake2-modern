@@ -395,11 +395,32 @@ static SDL_SharedObject	*game_library;
 Sys_UnloadGame
 =================
 */
+/*
+The library is freed only when the next one is loaded (or at exit), not
+here.  An error in game code (gi.error) shuts the server down, which
+unloads the game, and then longjmps back to the main loop across the
+game's own stack frames.  On 64-bit Windows longjmp unwinds those frames
+through their unwind tables, which are gone once the library is freed:
+the unwind then fails (STATUS_BAD_FUNCTION_TABLE) and the process dies.
+*/
+static SDL_SharedObject	*game_library_old;
+
 void Sys_UnloadGame (void)
 {
 	if (game_library)
-		SDL_UnloadObject (game_library);
+	{
+		if (game_library_old)
+			SDL_UnloadObject (game_library_old);
+		game_library_old = game_library;
+	}
 	game_library = NULL;
+}
+
+static void Sys_FreeOldGame (void)
+{
+	if (game_library_old)
+		SDL_UnloadObject (game_library_old);
+	game_library_old = NULL;
 }
 
 /*
@@ -429,6 +450,7 @@ void *Sys_GetGameAPI (void *parms)
 
 	if (game_library)
 		Com_Error (ERR_FATAL, "Sys_GetGameAPI without Sys_UnloadingGame");
+	Sys_FreeOldGame ();	// safe now: no game frames are on the stack
 
 	// run through the search paths
 	path = NULL;

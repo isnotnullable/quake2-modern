@@ -699,12 +699,12 @@ void ReadLevel (char *filename)
 	}
 
 	// check function pointer base address
+	// function and mmove pointers are saved as offsets from InitGame, so
+	// the library may have moved (the 64-bit game.dll does, with ASLR):
+	// note it instead of refusing the save, as id's Linux build did
 	fread (&base, sizeof(base), 1, f);
 	if (base != (void *)InitGame)
-	{
-		fclose (f);
-		gi.error ("ReadLevel: function pointers have moved");
-	}
+		gi.dprintf ("ReadLevel: the game library has moved since the save\n");
 
 	// load the level locals
 	ReadLevelLocals (f);
