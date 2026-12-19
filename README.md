@@ -68,8 +68,10 @@ that feedback matters is measured in
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
 and macOS only builds. The latest Windows release, r496, is 64-bit (r490
-before it was 32-bit), and a full regression of the x64 build against the
-32-bit one is running on the owner's PC now. A few things are built but
+before it was 32-bit). The full regression of the x64 build against the
+32-bit one passed on the owner's PC: the same frames in software and Vulkan
+on all 20 test demos, and the 64-bit bugs it found are fixed for the next
+release ([results](tools/regression/results/2026-12-19-2990wx.md)). A few things are built but
 not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
 the router port opening against a router with UPnP on. The mod installer
 works, but its download links are still to fill in. Gloom runs through
@@ -79,8 +81,9 @@ version used here doesn't have. Area by area:
 
 ## What's left
 
-* **64-bit:** finish the full regression of the x64 build, then build the
-  mods that have source as native 64-bit, Gloom first (on hold until then).
+* **64-bit:** the full regression of the x64 build passed; next, match the
+  32-bit build's software speed, then build the mods that have source as
+  native 64-bit, Gloom first.
 * **Renderers:** exactly zero differing pixels, Vulkan against OpenGL and
   software against OpenGL (software on demo1 is at 0.70 mean RGB difference
   out of 255, from 7.02; Vulkan at 0.011; next steps in open pull requests;
@@ -137,7 +140,9 @@ Work happens in pull requests, and each one updates
 plan and changelog are always current. Commits written by an AI model are
 authored `isnotnullable (<model> <version>)`, for example
 `isnotnullable (Opus 5.5)`, and carry a UTC `Timestamp:` trailer to the
-millisecond; a plain `isnotnullable` is a change made by hand. CI builds
+millisecond; a plain `isnotnullable` is a change made by hand. Every commit
+is dated in UTC: pull requests are merged with git in UTC rather than GitHub's
+merge button, and CI fails on a commit that isn't. CI builds
 Windows 64-bit with bridge32 (Visual Studio and MinGW; MinGW's is the release build; a 32-bit MinGW build is kept compiling but not shipped) on
 every pull request and macOS on `main`, and runs the Discord and router
 tests.

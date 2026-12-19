@@ -97,16 +97,16 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | Latest release [r496](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17), the first 64-bit one (r490 before it was 32-bit): the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). r496 has a crash fixed in PR #97: about one map load or save in three crashes it; a fixed release follows PR #97. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r496](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17), the first 64-bit one (r490 before it was 32-bit): the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). r496 has 64-bit bugs fixed in PR #97 (about one map load or save in three crashes it); the next release has the fixes. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
-| 64-bit only | Q2 Modern is 64-bit first: x64 is the Windows build, and bridge32 is there only to load old binary-only 32-bit mod DLLs. The full regression of the x64 build (renderer suite on all 20 demos, timedemos, `gamebench` native and bridged, saves, bridge32's tests) is running on the owner's PC ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), draft); its results go here when it finishes |
+| 64-bit only | Q2 Modern is 64-bit: x64 is the Windows build, and bridge32 is there only to load old binary-only 32-bit mod DLLs. The full regression of the x64 build passed on the owner's PC ([results](tools/regression/results/2026-12-19-2990wx.md), PR #97): software and Vulkan draw pixel-identical frames to the 32-bit build on all 20 demos, OpenGL within one colour level; the game code matches on every frame, native and bridged; three 64-bit bugs it found are fixed. Open: software is about 20% slower than 32-bit on the 2990WX |
 | Renderers | Software, OpenGL and Vulkan all work. The goal is exactly zero differing pixels, Vulkan against OpenGL and software against OpenGL. Today software against OpenGL on demo1 is at 0.70 mean RGB difference out of 255, from 7.02, and OpenGL against Vulkan at 0.011; the next steps are open in PRs #93 and #94 ([Renderer fixes](#renderer-fixes)) |
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port is on hold until the x64 regression finishes. Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
+| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port waits for the renderers to pass every test (the x64 regression passed, PR #97). Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
@@ -127,6 +127,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
 - Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which the pinned bridge32 doesn't have (a bridge32-side issue); `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
 - The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
+- 64-bit only: x64 is the Windows build (Visual Studio x64 in CI next to MinGW; 32-bit kept compiling, not shipped); the full regression of the x64 build against the 32-bit one on the owner's PC: software and Vulkan pixel-identical on every frame of 20 demos, OpenGL within one colour level, game code matching on every frame native and bridged; three 64-bit bugs it found fixed (a crash on map load and save, saves failing when `game.dll` moved, game errors killing the process); 32-bit saves refused; `tools/regression` ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), [results](tools/regression/results/2026-12-19-2990wx.md))
 
 **Display, UI, sound and input**
 
@@ -173,8 +174,8 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 | Item | Where | Status |
 |---|---|---|
-| Q2 Modern 64-bit only: full regression of the x64 build | [PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), [tools/regression](tools/regression), [Platforms and 64-bit](#platforms-and-64-bit) | Running on the owner's PC: the x64 build against the 32-bit build of the same commit, with the renderer suite on all 20 demos (software, OpenGL, Vulkan, every frame's hash compared), timedemos, `gamebench` native and bridged, saves and a smoke test; bridge32's own tests pass (10 of 10). Found so far: a 64-bit crash on map load and save (`Sys_FindFirst`'s handle cut to 32 bits), fixed in PR #97; the bridged and native 64-bit game match native 32-bit on every frame; timedemos x64 against 32-bit: Vulkan 38 to 42% faster, OpenGL about the same, software 17 to 19% slower (being looked into) |
-| Native 64-bit mods from source, Gloom first | not on `main` | On hold until the x64 regression finishes and the renderers pass every test. A first pass at Gloom's 64-bit port is saved on a branch (its startup crash, a Gloom variable named `login` clashing with a system function, is fixed); the rest is to do, then a frame-by-frame check against the 32-bit original and a mod installer entry for Gloom's maps and data |
+| Software renderer about 20% slower in the 64-bit build | [regression results](tools/regression/results/2026-12-19-2990wx.md) | On the 2990WX: demo1 227 against 288 fps, stress 185 against 237, whatever the SIMD level or thread count (both builds run 32 threads and see 64 CPUs). Next: profile both builds with `sw_profile` |
+| Native 64-bit mods from source, Gloom first | not on `main` | On hold until the renderers pass every test (the x64 regression passed, PR #97). A first pass at Gloom's 64-bit port is saved on a branch (its startup crash, a Gloom variable named `login` clashing with a system function, is fixed); the rest is to do, then a frame-by-frame check against the 32-bit original and a mod installer entry for Gloom's maps and data |
 | Renderer test suite: 20 demos, frame by frame, software, OpenGL and Vulkan | [tools/rendertest](tools/rendertest), [first full run](tools/rendertest/results/2026-12-16-gtx1080ti/report.md), [long-demo rerun](tools/rendertest/results/2026-12-16-long-53d11b5/report.md), [Renderer fixes](#renderer-fixes) | Suite merged (PR #66). On the owner's PC (GTX 1080 Ti): OpenGL against Vulkan 0.006 to 0.027 mean RGB difference out of 255 on all 20 demos; software against them 1.51 to 4.30 in the first run, 0.66 to 1.26 on the five long demos after PRs #77 to #79, and demo1 0.70 (from 7.02). Vulkan now draws every frame of the longest demos (PR #85). Software is pixel-identical on Windows and Linux (PRs #86 and #89). Open: q2dm7_b100d_skyline in software on the PC with PR #89; the last frame of q2dm2_naymlis_randy disagrees on game time; the soft-vs-GPU causes left are listed under [Renderer fixes](#renderer-fixes). Goal: exactly zero differing pixels, Vulkan against OpenGL and software against OpenGL. Next steps in open PRs: #94 draws particles the same way in OpenGL and Vulkan (demo1 OpenGL-Vulkan 0.042 to 0.002 in the cloud), #93 measures how the GPU rounds (`gl_measure`) so software can match it exactly |
 | AI-upscaled textures: the 16:9 console step can hit Windows' GPU driver timeout on slower GPUs | not started | Rerun the step if it happens, or raise Windows' `TdrDelay`; CPU sampling was tried and made worse sides |
 | Profiling round, software renderer against OpenGL | [Plan](#plan) item 3 | demo1 on the 2990WX done: the sky and translucent surfaces now use every thread (PRs #40, #41). Model triangle setup now runs on every thread (PR #52); SIMD pass under way (PRs #53, #54: demo1 80.5 to 89.3 fps on the 2990WX); the threads' batch hand-off reworked (PR #56: stress demo 83.8 to 94.6 fps on the 2990WX); SSE4.1 fill and model skins for Zen+ and Bulldozer (PR #57: about 11% on the 2990WX). Next: the rest of the main thread's own work (edge scan; about 4 ms a frame on 32 threads before PR #52), thread scaling on the 2990WX, and the 32-player stress demo, which now runs in the benchmark (PR #50) |
@@ -187,7 +188,6 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #97](https://github.com/isnotnullable/quake2-modern/pull/97) (draft): x64 is the Windows build (Visual Studio x64 in CI, the map-load and save crash fixed, `sw_profile` keeps 64-bit addresses, 32-bit saves refused, `tools/regression`); stays a draft until the full regression of the x64 build has run on the owner's PC
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -208,7 +208,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
-| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Released (r496); full x64 regression running (PR #97) |
+| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
 | | Mods with source built native 64-bit by CI, Gloom first | On hold until the x64 regression finishes |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
@@ -320,8 +320,8 @@ All rendering work comes first, then the other features.
      of it exists.
      Mods with source under a compatible licence are built as native
      64-bit game libraries by CI; binary-only 32-bit mods run through
-     bridge32 (the owner's rule; Gloom's native port first, on hold until
-     the x64 regression finishes).
+     bridge32 (the owner's rule; Gloom's native port first, once the
+     renderers pass every test; the x64 regression passed in PR #97).
      First list (confirmed by the owner): id's Capture the Flag, Rocket
      Arena 2, Action Quake 2 (AQ2:TNG), Lithium II, Weapons Factory, Gloom,
      Jailbreak, Dday: Normandy, Zaero (single player), Chaos Deathmatch.
@@ -832,7 +832,12 @@ tree but are no longer built.
   software renderer's transparent-surface code, and signed z-buffer offsets.
 * Small fixes for modern compilers: forward slashes in `#include` paths, and
   conflicting prototypes in `g_items.c`, `gl_local.h`, `snd_win.c` and `sys_win.c`.
-* Testing: Windows is played on real hardware. Linux was run-tested in a
+* Testing: the 64-bit Windows build passed a full regression against the
+  32-bit one on the owner's PC ([results](tools/regression/results/2026-12-19-2990wx.md)):
+  software and Vulkan pixel-identical on every frame of the renderer
+  suite's 20 demos, OpenGL within one colour level, the game code identical
+  native and bridged; software is about 20% slower on x64 (open). Windows is
+  played on real hardware. Linux was run-tested in a
   virtual display with both renderers (Mesa), including a map, transparent
   surfaces, a cinematic and sound. macOS builds in CI but has not been run on
   real hardware.
@@ -890,7 +895,7 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
     [Mod installer](#mod-installer)) Gloom is to be built native 64-bit;
     a first pass at that port, which fixes the `InitGame` crash (a Gloom
     variable named `login` clashed with a system function), is saved on a
-    branch and on hold until the x64 regression finishes.
+    branch; the x64 regression it waited for passed (PR #97).
   * **Action Quake 2:** the original AQ2:TNG 2.81 Windows DLL (2004, MSVC
     7.1) stops while the game starts: it imports Winsock (`wsock32.dll`, 17
     functions by ordinal, for its IRC feature) and calls `WSAStartup`, and
@@ -931,7 +936,7 @@ Results, 1,000 scripted frames per map:
   intermediates), as it would natively.
 * **Speed.** Game code per 100 ms server frame, median of each run (the PC
   ran each three times; they agree within a few percent). This table was
-  measured with bridge32 at its PR #17 (`6537904`); the newer bridge32 the
+  measured with bridge32 at its PR #17 (`7fdeee9`); the newer bridge32 the
   build now fetches is about a third faster (next item):
 
 | map | native 32-bit | bridged (JIT) | ratio |
@@ -945,14 +950,14 @@ Results, 1,000 scripted frames per map:
   don't notice it; a 32-player server with bots would want the native 64-bit
   `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
   64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
-* **bridge32 at its PR #43 (`d286f02`, 2026-12-16; `045b675` since bridge32 rewrote its history to UTC dates, same tree).** The build now fetches
+* **bridge32 at its PR #43 (`045b675`, 2026-12-16).** The build now fetches
   bridge32's latest `main`, the candidate for its version 1.0, with the
   translator work of its PRs #18 to #43 (integer code, x87 and SSE frames
   near native speed on its own benchmark). In a cloud container (64-bit
   Linux, `gamebench 1000`, three runs of each, median of the per-run
   medians), against the native 64-bit `game.so` on the same machine:
 
-| map | native 64-bit | bridged, `6537904` | bridged, `d286f02` | faster by |
+| map | native 64-bit | bridged, `7fdeee9` | bridged, `045b675` | faster by |
 |---|---:|---:|---:|---:|
 | base1 | 36 µs | 112 µs (3.1x) | 82 µs (2.3x) | 27% |
 | base2 | 49 µs | 164 µs (3.3x) | 115 µs (2.4x) | 30% |
@@ -1990,9 +1995,9 @@ then mods; hidden in Pure Q2) or the console. **Modern only.**
   is. Only a mod that exists as an old binary-only 32-bit `gamex86.dll` is
   installed as that DLL and run through bridge32 (see
   [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)).
-  Gloom is the first source mod to port; that work is on hold until the x64
+  Gloom is the first source mod to port; it was on hold until the x64
   regression ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97))
-  finishes.
+  finished, which it now has.
 * Console: `mods` (list), `mod_install <id>`, `mod_remove <id>`,
   `mod_cancel`.
 * [tools/mods/hash_mod.py](tools/mods/hash_mod.py) downloads a mod and its
@@ -2128,10 +2133,13 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 ## Known limitations
 
 * Releases are Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`. The first release, r490, was the 32-bit build; later ones are the 64-bit build with bridge32.
-* The 64-bit Windows build is built only with MinGW (no Visual Studio
-  64-bit build yet). Mods run through bridge32 cost more CPU in the game code
-  than native (see below).
-* The 64-bit build fetches bridge32 at its PR #43 (`045b675`, 2026-12-16, set in `CMakeLists.txt`; it was `d286f02` until bridge32 rewrote its history to UTC commit dates, which left the old hash unreachable and broke the build, so PR #97 re-pins the same tree), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* The software renderer is about 20% slower in the 64-bit Windows build
+  than in the 32-bit one on the owner's 2990WX (demo1 227 against 288 fps),
+  whatever the SIMD level or thread count; the cause isn't found yet
+  ([regression results](tools/regression/results/2026-12-19-2990wx.md)).
+  OpenGL is about the same and Vulkan 35 to 42% faster. Mods run through
+  bridge32 cost more CPU in the game code than native (see below).
+* The 64-bit build fetches bridge32 at its PR #43 (`045b675`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
   original Action Quake 2 (TNG 2.81) DLL, stop at startup: the pinned
   bridge32 has no Winsock, a bridge32-side issue (its later Winsock add-on
@@ -2335,6 +2343,8 @@ nothing more landed until the owner was back.
 | PR #95 | real 32-bit mods through bridge32: Gloom runs, Action Quake 2 needs Winsock; `gamebench` player gets an `ip` key |
 | PR #96 | Windows release is the 64-bit build with bridge32 |
 | PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
+| PR #99 | CI checks that every commit is dated in UTC; bridge32 pinned on its rewritten history |
+| PR #97 | x64 is the Windows build; full regression of the 64-bit build; 64-bit fixes: find handle, saves after `game.dll` moves, game errors; 32-bit saves refused; `tools/regression` |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2354,21 +2364,43 @@ Authors: `isnotnullable (<model> <version>)` is a change made with an AI
 model; plain `isnotnullable` is a manual change by the owner. Pull requests
 are merged locally with `git merge --no-ff`, authored
 `isnotnullable (<model> <version>)`, in UTC. (The merges of PRs #1, #2, #4,
-#5, #7 and #9 were first made through GitHub, which stamped them in UTC−5;
-they were re-authored in UTC with the same content.)
+#5, #7 and #9 were first made through GitHub, which stamped them in a local
+time zone; they were re-authored in UTC with the same content.) GitHub's merge
+button, and its merge API without a `Time-Zone` header, stamp the merging
+browser's time zone, so it isn't used: merge with `git merge --no-ff` under
+`TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
+job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-17 · isnotnullable (Opus 5.5) · x64 everywhere on Windows
-  Q2 Modern is 64-bit: CI's Visual Studio build is now x64 (with bridge32)
+- **`pending`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #97
+  Q2 Modern is 64-bit: CI's Visual Studio build is x64 (with bridge32)
   next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
-  but not shipped. Fixed for 64-bit Windows: `Sys_FindFirst` cut its
-  handle to 32 bits, which crashed about one map load or save in three on
-  the owner's PC; a save could fail to load when `game.dll` moved (ASLR),
-  and any error in game code could kill the process (the game was freed
-  before `longjmp` unwound its frames); `sw_profile` keeps full 64-bit
-  addresses. A 64-bit game
-  refuses 32-bit saves (and the other way round) even from a build made the
-  same day. `tools/regression` runs the full regression of one Windows build
-  against another; its run on the x64 build on the owner's PC is under way.
+  but not shipped. The full regression of the x64 build against the 32-bit
+  one on the owner's PC ([results](tools/regression/results/2026-12-19-2990wx.md)):
+  software and Vulkan pixel-identical on every frame of 20 demos, OpenGL
+  within one colour level, game code matching on every frame native and
+  bridged. Fixed for 64-bit Windows, all found by it: `Sys_FindFirst` cut
+  its handle to 32 bits (a crash in one map load or save in three); a save
+  failed to load when `game.dll` moved (ASLR); an error in game code could
+  kill the process (the game was freed before `longjmp` unwound its frames).
+  `sw_profile` keeps full 64-bit addresses; a 64-bit game refuses 32-bit
+  saves even from a build made the same day; `tools/regression` runs the
+  whole check. Open: software is about 20% slower on x64.
+  - `ed2758d` isnotnullable (Opus 5.5): x64 is the Windows build: Visual Studio CI builds x64
+  - `c41eabc` isnotnullable (Opus 5.5): 64-bit saves refuse 32-bit ones; tools/regression
+  - `a81175e` isnotnullable (Opus 5.5): Win64: Sys_FindFirst keeps the whole _findfirst handle
+  - `9ecf90e` isnotnullable (Opus 5.5): tools/regression: runs under Windows PowerShell 5.1
+  - `6515482` isnotnullable (Opus 5.5): tools/regression: every run silent
+  - `aab4e5a` isnotnullable (Opus 5.5): Win64: saves load when game.dll moves; game errors don't kill the process
+  - `92f32ec` isnotnullable (Opus 5.5): bridge32 pin: 045b675, the same PR #43 tree after bridge32's rewrite
+  - `pending` isnotnullable (Opus 5.5): Merge main (PR #99); docs: the x64 regression results
+
+- **`d2b1f05`** · 2026-12-18 · isnotnullable (Opus 5.5) · merge of PR #99
+  CI job `Commit dates in UTC` fails on a commit not dated `+0000`; the
+  changelog says how to merge in UTC. bridge32's history was rewritten so
+  every commit is dated in UTC, which changed its hashes: the 64-bit build
+  now fetches its PR #43 as `045b675` (same code as before), and the docs
+  name the new hashes.
+  - `0552a09` isnotnullable (Opus 5.5): Commit dates in UTC: CI check; bridge32 pin on its rewritten history
 
 - **`6fb0a6e`** · 2026-12-17 · isnotnullable (Opus 5.5) · invite page live
   The owner switched GitHub Pages on; the site and invite page are live.
@@ -2429,8 +2461,8 @@ they were re-authored in UTC with the same content.)
   - `e72e32f` isnotnullable (Opus 5.5): Discord bot for invite links (Cloudflare Workers)
 
 - **`f60b29a`** · 2026-12-16 · isnotnullable (Opus 5.5) · merge of PR #92
-  64-bit build: bridge32 fetched at its PR #43 (`d286f02`), the candidate
-  for its 1.0, instead of PR #17 (`6537904`); bridged game code 27% to 42%
+  64-bit build: bridge32 fetched at its PR #43 (`045b675`), the candidate
+  for its 1.0, instead of PR #17 (`7fdeee9`); bridged game code 27% to 42%
   faster in a cloud container, every frame the same as native on base1,
   base2 and jail1.
   - `8341517` isnotnullable (Opus 5.5): 64-bit build: bridge32 at its 1.0 candidate

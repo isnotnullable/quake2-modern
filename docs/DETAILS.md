@@ -337,8 +337,8 @@ run and checksums the world every frame.
 Q2 Modern is 64-bit first, and bridge32 is only for mods that exist as old
 binary-only 32-bit DLLs. A mod whose source is under a compatible licence is
 built as a native 64-bit game library by CI instead (id's Capture the Flag
-already is; Gloom is next, on hold until the full regression of the x64 build
-finishes).
+already is; Gloom is next: the full regression of the x64 build it waited for
+has passed).
 
 Real mods: Gloom 1.5a runs bridged. The original Action Quake 2 (TNG 2.81)
 DLL stops at startup because the bridge32 this build pins has no Winsock, a
@@ -399,7 +399,7 @@ Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invit
 |---|---|
 | [tools/benchmark](../tools/benchmark) | One command times every renderer on the benchmark demos and writes a results file (no personal data). `-Upload` opens a pull request with it, and `charts.py` draws the charts in [MODERN_CHANGES.md](../MODERN_CHANGES.md#other-machines). |
 | [tools/scenes](../tools/scenes) | Scripted, repeatable scenes (glass, water, under water, quad, damage, railgun, rocket) for comparing the renderers screenshot to screenshot. |
-| [tools/regression](../tools/regression) | The full regression of a Windows build against another (made for the 64-bit move): the renderer suite with every frame's hash checked between the builds, timedemos, gamebench native and bridged, saves, and a smoke test of every renderer. |
+| [tools/regression](../tools/regression) | The full regression of a Windows build against another (made for the 64-bit move): the renderer suite with every frame's hash checked between the builds, timedemos, gamebench native and bridged, saves, and a smoke test of every renderer. [First run](../tools/regression/results/2026-12-19-2990wx.md): x64 against 32-bit on the owner's 2990WX. |
 | [tools/rendertest](../tools/rendertest) | The renderer test suite: plays 20 demos frame-exactly in every renderer at 100 frames of game time a second and scores every frame's RGB difference between them (`capture`, `rtcompare`, `report.py`). |
 | [tools/upscale-textures](../tools/upscale-textures) | Makes the AI-upscaled textures and menu art from your own pak files. |
 | [tools/upscale-cinematics](../tools/upscale-cinematics) | Makes the AI-upscaled cinematics from your own original videos, with a settings window and side-by-side previews. |

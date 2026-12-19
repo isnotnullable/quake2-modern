@@ -30,3 +30,9 @@ run, the gamebench and timedemo files, the two suite folders, and
 `summary.txt`. The script exits with 1 if anything failed, and
 `summary.txt` names it. `tools/rendertest/report.py results\suite-new
 --hashes results\suite-old` makes the suite's report with the hash check.
+
+## Results
+
+| Run | Machine | Result |
+|---|---|---|
+| [2026-12-19](results/2026-12-19-2990wx.md) | 2990WX, GTX 1080 Ti, Windows; x64 against 32-bit | Software and Vulkan pixel-identical on every frame of 20 demos, OpenGL within one colour level, game code identical; three 64-bit bugs found and fixed; software 20% slower on x64 |
