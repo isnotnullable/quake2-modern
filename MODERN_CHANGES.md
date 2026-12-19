@@ -945,7 +945,7 @@ Results, 1,000 scripted frames per map:
   don't notice it; a 32-player server with bots would want the native 64-bit
   `game.dll` where there is one. In the cloud container (Xeon, 2.3 GHz,
   64-bit Linux), base1 is 49 µs native 64-bit against 140 µs bridged.
-* **bridge32 at its PR #43 (`d286f02`, 2026-12-16).** The build now fetches
+* **bridge32 at its PR #43 (`d286f02`, 2026-12-16; `045b675` since bridge32 rewrote its history to UTC dates, same tree).** The build now fetches
   bridge32's latest `main`, the candidate for its version 1.0, with the
   translator work of its PRs #18 to #43 (integer code, x87 and SSE frames
   near native speed on its own benchmark). In a cloud container (64-bit
@@ -2131,7 +2131,7 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 * The 64-bit Windows build is built only with MinGW (no Visual Studio
   64-bit build yet). Mods run through bridge32 cost more CPU in the game code
   than native (see below).
-* The 64-bit build fetches bridge32 at its PR #43 (`d286f02`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* The 64-bit build fetches bridge32 at its PR #43 (`045b675`, 2026-12-16, set in `CMakeLists.txt`; it was `d286f02` until bridge32 rewrote its history to UTC commit dates, which left the old hash unreachable and broke the build, so PR #97 re-pins the same tree), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
   original Action Quake 2 (TNG 2.81) DLL, stop at startup: the pinned
   bridge32 has no Winsock, a bridge32-side issue (its later Winsock add-on
