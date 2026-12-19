@@ -3,11 +3,14 @@
 # SDL3 provides the window, OpenGL context, input and audio.  Point CMake at
 # an SDL3 development package if it is not installed system-wide:
 #
-#   Windows (Visual Studio), 32-bit like the original game:
-#     cmake -S . -B build -A Win32 -DSDL3_DIR=C:/SDL3-3.x/cmake
-#   Windows, cross-compiled with MinGW-w64 from Linux:
-#     cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake \
-#           -DSDL3_DIR=/path/to/SDL3-3.x/i686-w64-mingw32/lib/cmake/SDL3
+#   Windows (Visual Studio), 64-bit; 32-bit gamex86.dll mods run through
+#   bridge32 (fetched at the commit pinned below):
+#     cmake -S . -B build -A x64 -DSDL3_DIR=C:/SDL3-3.x/cmake
+#   Windows, cross-compiled with MinGW-w64 from Linux (64-bit):
+#     cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
+#           -DSDL3_DIR=/path/to/SDL3-3.x/x86_64-w64-mingw32/lib/cmake/SDL3
+#   (-A Win32 or cmake/mingw-i686.cmake still build the old 32-bit layout,
+#   gamex86.dll loaded natively; it is not shipped any more)
 #   macOS (Homebrew: brew install sdl3) or Linux:
 #     cmake -S . -B build
 #

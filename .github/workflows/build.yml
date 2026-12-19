@@ -52,7 +52,7 @@ jobs:
           echo "All commits in $range are dated in UTC."
 
   windows-msvc:
-    name: Windows (32-bit, Visual Studio)
+    name: Windows (64-bit with bridge32, Visual Studio)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -68,18 +68,20 @@ jobs:
 
       - name: Configure
         shell: pwsh
-        run: cmake -S . -B build -A Win32 "-DSDL3_DIR=$PWD/deps/SDL3-$env:SDL_VERSION/cmake"
+        run: cmake -S . -B build -A x64 "-DSDL3_DIR=$PWD/deps/SDL3-$env:SDL_VERSION/cmake"
 
       - name: Build
         run: cmake --build build --config Release
 
       - uses: actions/upload-artifact@v7
         with:
-          name: quake2-windows-x86-msvc
+          name: quake2-windows-x64-msvc
           path: build/release/
 
+  # The 32-bit build is no longer shipped (Q2 Modern is 64-bit; bridge32
+  # runs 32-bit mods). It is still built so the code keeps compiling there.
   windows-mingw:
-    name: Windows (32-bit, MinGW cross build)
+    name: Windows (32-bit, MinGW cross build, not shipped)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -124,7 +126,7 @@ jobs:
         run: node tools/discord-bot/test.mjs
 
   windows-mingw64:
-    name: Windows (64-bit with bridge32, MinGW cross build, experimental)
+    name: Windows (64-bit with bridge32, MinGW cross build)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6

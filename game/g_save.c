@@ -461,6 +461,19 @@ A single player death will automatically restore from the
 last save position.
 ============
 */
+/*
+The save's version string: id's build date, and in a 64-bit build a "64"
+after it.  The saved structures hold pointers, so a 32-bit save must not be
+read by a 64-bit game or the other way round, even one built the same day;
+id's check below then refuses it as "from an older version".  32-bit builds
+write the date alone, as id's did.
+*/
+#if defined(_WIN64) || defined(__LP64__) || defined(__x86_64__) || defined(__aarch64__)
+#define SAVE_VERSION	__DATE__ " 64"
+#else
+#define SAVE_VERSION	__DATE__
+#endif
+
 void WriteGame (char *filename, qboolean autosave)
 {
 	FILE	*f;
@@ -475,7 +488,7 @@ void WriteGame (char *filename, qboolean autosave)
 		gi.error ("Couldn't open %s", filename);
 
 	memset (str, 0, sizeof(str));
-	strcpy (str, __DATE__);
+	strcpy (str, SAVE_VERSION);
 	fwrite (str, sizeof(str), 1, f);
 
 	game.autosaved = autosave;
@@ -501,7 +514,7 @@ void ReadGame (char *filename)
 		gi.error ("Couldn't open %s", filename);
 
 	fread (str, sizeof(str), 1, f);
-	if (strcmp (str, __DATE__))
+	if (strcmp (str, SAVE_VERSION))
 	{
 		fclose (f);
 		gi.error ("Savegame from an older version.\n");
@@ -711,17 +724,15 @@ void ReadLevel (char *filename)
 		gi.error ("ReadLevel: mismatched edict size");
 	}
 
-	// check function pointer base address
+	// the function pointer base address: function and mmove pointers are
+	// saved as offsets from InitGame, so the game library may load at
+	// another address.  id's Windows build refused the save then ("function
+	// pointers have moved"); the 64-bit build's game.dll does move between
+	// a save and a load (ASLR), so Windows now does what id's Linux build
+	// did and only notes the move
 	fread (&base, sizeof(base), 1, f);
-#ifdef _WIN32
 	if (base != (void *)InitGame)
-	{
-		fclose (f);
-		gi.error ("ReadLevel: function pointers have moved");
-	}
-#else
-	gi.dprintf("Function offsets %d\n", ((byte *)base) - ((byte *)InitGame));
-#endif
+		gi.dprintf ("ReadLevel: the game library has moved since the save\n");
 
 	// load the level locals
 	ReadLevelLocals (f);

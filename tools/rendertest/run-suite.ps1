@@ -10,7 +10,8 @@
 # every core: don't benchmark at the same time.
 #
 # TestDir (this script's folder unless given) holds the build: quake2.exe,
-# ref_*.dll, SDL3.dll, rtcompare.exe, baseq2\gamex86.dll, and the demos in
+# ref_*.dll, SDL3.dll, rtcompare.exe, baseq2\game.dll (gamex86.dll in the
+# old 32-bit build), and the demos in
 # baseq2\demos\<name>.dm2 (demos.txt lists them).  The pak files are read from
 # GameDir through "cddir"; nothing there is written.  An empty
 # baseq2\config.cfg in TestDir keeps the player's settings out of the test.
