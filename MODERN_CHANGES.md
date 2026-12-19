@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | Latest release [r496](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-17), the first 64-bit one (r490 before it was 32-bit): the release is the 64-bit Windows build with bridge32 (the owner's call, 2026-12-17: Q2 Modern is 64-bit, and bridge32 loads the old 32-bit mods). r496 has 64-bit bugs fixed in PR #97 (about one map load or save in three crashes it); the next release has the fixes. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r513](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-19), the 64-bit Windows build with bridge32 with the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -106,11 +106,11 @@ Ground rules for everything below:
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port waits for the renderers to pass every test (the x64 regression passed, PR #97). Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
+| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in every release since r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port waits for the renderers to pass every test (the x64 regression passed, PR #97). Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, then r496, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, r496, then r513, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -208,7 +208,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
-| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
+| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
 | | Mods with source built native 64-bit by CI, Gloom first | On hold until the x64 regression finishes |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
@@ -567,7 +567,7 @@ Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
 doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
 and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
 and tested against a mock, with a Discord bot built and waiting to be
-deployed. The release the page links to (r496) and the
+deployed. The release the page links to (r513) and the
 [page](https://isnotnullable.github.io/quake2-modern/) are live.
 
 - **Only the engine is shared.** The download is this repository's GPL
@@ -2371,7 +2371,13 @@ browser's time zone, so it isn't used: merge with `git merge --no-ff` under
 `TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
 job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #97
+- **`pending`** · 2026-12-19 · isnotnullable (Opus 5.5) · release r513
+  [r513](https://github.com/isnotnullable/quake2-modern/releases/tag/r513),
+  the 64-bit release with the x64 regression's fixes (r496 crashed on about
+  one map load or save in three), published by `release.yml`; docs name it.
+  - `pending` isnotnullable (Opus 5.5): Docs: r513, the fixed 64-bit release
+
+- **`e775c22`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #97
   Q2 Modern is 64-bit: CI's Visual Studio build is x64 (with bridge32)
   next to the 64-bit MinGW build; the 32-bit MinGW build is kept compiling
   but not shipped. The full regression of the x64 build against the 32-bit
@@ -2392,7 +2398,7 @@ job fails on any commit whose author or committer date isn't `+0000`.
   - `6515482` isnotnullable (Opus 5.5): tools/regression: every run silent
   - `aab4e5a` isnotnullable (Opus 5.5): Win64: saves load when game.dll moves; game errors don't kill the process
   - `92f32ec` isnotnullable (Opus 5.5): bridge32 pin: 045b675, the same PR #43 tree after bridge32's rewrite
-  - `pending` isnotnullable (Opus 5.5): Merge main (PR #99); docs: the x64 regression results
+  - `1559175` isnotnullable (Opus 5.5): Merge main (PR #99); docs: the x64 regression results
 
 - **`d2b1f05`** · 2026-12-18 · isnotnullable (Opus 5.5) · merge of PR #99
   CI job `Commit dates in UTC` fails on a commit not dated `+0000`; the
