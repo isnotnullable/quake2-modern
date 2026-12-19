@@ -18,7 +18,7 @@ renderer suite's test folder: the build, `rtcompare.exe`, and the demos in
 
 | Step | What it checks |
 |---|---|
-| `smoke` | Each renderer (software, OpenGL, Vulkan) starts, loads base1 with sound on, takes a screenshot, plays the intro cinematic and quits with no error in its console log |
+| `smoke` | Each renderer (software, OpenGL, Vulkan) starts, loads base1 with sound on at volume 0 (every other run has sound off), takes a screenshot, plays the intro cinematic and quits with no error in its console log |
 | `saves` | Save, load, and load again from another map; a save made by the other build is refused ("Savegame from an older version"), not loaded |
 | `gamebench` | The game code on base1, base2 and jail1 for 1,000 frames, for id's game and the Modern game: New's native game, Old's `gamex86.dll` natively, and the same `gamex86.dll` through bridge32 in New. Bridged must match native 32-bit on every frame's world checksum; native 64-bit against 32-bit is reported |
 | `bench` | `timedemo` of demo1 (and `stress` when `baseq2\demos\stress.dm2` is there) in every renderer, 3 runs, both builds |

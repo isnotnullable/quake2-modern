@@ -62,7 +62,9 @@ function Q2([string]$dir, [string]$tag, [string[]]$qargs, [int]$minutes = 15) {
     # logfile 2: the console goes to <gamedir>\qconsole.log, flushed after
     # every line, so a crash still leaves it; it is kept as <tag>.console.log
     foreach ($g in @('baseq2', 'modern')) { Remove-Item (Join-Path $dir "$g\qconsole.log") -ErrorAction SilentlyContinue }
-    $all = @('+set', 'basedir', $dir, '+set', 'cddir', $GameDir, '+set', 'logfile', '2') + $qargs
+    # every run is silent: no sound unless a step turns it on (smoke does,
+    # at volume 0, to check that sound starts)
+    $all = @('+set', 'basedir', $dir, '+set', 'cddir', $GameDir, '+set', 'logfile', '2', '+set', 's_initsound', '0') + $qargs
     $p = Start-Process -FilePath (Join-Path $dir 'quake2.exe') -ArgumentList $all -WorkingDirectory $dir `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
     # read the handle now, or ExitCode stays empty after the process ends
@@ -112,7 +114,7 @@ if ($Steps -contains 'smoke') {
     foreach ($ref in @('soft', 'gl', 'vk')) {
         $tag = "smoke-$ref"
         $code = Q2 $New $tag @('+set', 'test_background', '2', '+set', 'vid_ref', $ref, '+set', 'vid_fullscreen', '0',
-            '+map', 'base1', '+wait', '300', '+screenshot', '+wait', '20',
+            '+set', 's_initsound', '1', '+set', 's_volume', '0', '+map', 'base1', '+wait', '300', '+screenshot', '+wait', '20',
             '+map', 'ntro.cin', '+wait', '300', '+quit') 5
         $p = LogProblems $tag
         if ($code -ne 0 -or $p) { Fail "$tag exit $code $p" } else { Note "ok   $tag" }
