@@ -234,7 +234,8 @@ Full write-up: [Sound](../MODERN_CHANGES.md#sound) and
 * Options > sound device picks the output device (`s_devices` lists them,
   `s_device` sets one). "default" follows the system's default.
 * Keys are read by position, so the console key is the one under Esc on any
-  layout. The mouse uses raw input, and mouse buttons 4 and 5 can be bound.
+  layout. The mouse uses raw input, turns the same at every frame rate, and
+  mouse buttons 4 and 5 can be bound.
 * Modern defaults: WASD, Space jumps, Ctrl or C crouches, Shift walks, mouse
   1 fires, wheel switches weapons, mouselook and always run on, crosshair on,
   `fov 90` with Hor+. `moderndefaults` in the console applies them again.
