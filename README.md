@@ -78,6 +78,11 @@ bridge32; the original Action Quake 2 DLL needs Winsock, which the bridge32
 version used here doesn't have. Area by area:
 [Status at a glance](MODERN_CHANGES.md#at-a-glance).
 
+**Join only servers you trust with r490, r496 or r513.** They have the
+engine's test tools built in, and a server can use them to run a program on
+your PC or write files anywhere you can. The release build leaves them out
+from the next release on ([PR #102](https://github.com/isnotnullable/quake2-modern/pull/102)).
+
 ## What's left
 
 * **64-bit:** the full regression of the x64 build passed; next, match the

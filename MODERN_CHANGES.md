@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | Latest release [r513](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-19), the 64-bit Windows build with bridge32 with the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r513](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-19), the 64-bit Windows build with bridge32 with the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. r490, r496 and r513 have the engine's test tools in them, and a server a player joins can reach them: `capture_cmd` runs a program on the player's PC, and `capture` and `bench_out` write files at any path. The release build leaves them out from the next release on (PR #102); local and CI builds keep them. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -188,6 +188,8 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
+- [PR #102](https://github.com/isnotnullable/quake2-modern/pull/102): the release build leaves out the test tools (`capture` with its `capture_*` cvars, and `bench_out`), so a server can no longer run a program or write files on a player's PC through them; local and CI builds keep them (`-DQ2_TEST_TOOLS`)
+- [PR #101](https://github.com/isnotnullable/quake2-modern/pull/101): mouse turning no longer depends on the frame rate
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -673,6 +675,9 @@ tree but are not maintained.
     # (add -DQ2_BRIDGE32=ON to run 32-bit gamex86.dll mods through bridge32)
     cmake -S . -B build && cmake --build build
 
+    # Any of the above as a release, without the test tools: add
+    -DQ2_TEST_TOOLS=OFF
+
 Everything lands in `build/release/`, laid out like an install. Copy the files
 next to the `baseq2` folder of your own copy of the game (the game library goes
 into `baseq2/`, the Modern game's into `modern/`). On Windows, `SDL3.dll` is copied next to `quake2.exe`.
@@ -681,6 +686,16 @@ Notes:
 
 * The build defines `C_ONLY`: the portable C rasterizers are used instead of
   the 1997 MASM/inline asm. All performance work targets the C code.
+* `Q2_TEST_TOOLS` (on by default) builds the engine's test tools: the
+  `capture` command with its `capture_*` cvars (`tools/rendertest`,
+  `tools/regression`) and the timedemo results file `bench_out` with
+  `bench_demo`, `bench_quit` and `bench_shots` (`tools/benchmark`). A server
+  can put any console text into a player's command buffer (id's
+  `stufftext`, kept because mods rely on it), and `capture_cmd` goes to the
+  system shell while `capture`'s out prefix and `bench_out` name any file,
+  so the release build (`release.yml`) turns them off with
+  `-DQ2_TEST_TOOLS=OFF` and checks that `quake2.exe` has none of their
+  names in it. Local and CI builds keep them, so the tools run on those.
 * x86-64 always does its float maths in SSE2. The 32-bit MinGW build is given `-msse2 -mfpmath=sse` for the same (32-bit MSVC already does it).
 * Every build pins real-world behaviour; see
   [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour) below.
@@ -2104,7 +2119,7 @@ All are saved to `config.cfg` unless noted.
 | `s_device` | "" | sound output device name; "" = system default |
 | `test_label` | "" | for automated test runs: draws the text and the renderer in the top-right corner on every frame (not saved) |
 | `test_background` | 0 | for automated test runs, command line only (not saved): 1 = borderless window at `vid_xpos`,`vid_ypos` that never takes focus, is never raised and never grabs the mouse; 2 = the same but hidden (timedemos). Test runs don't write `config.cfg` |
-| `bench_out` | "" | with a timedemo: the JSON results file to add the run to (see `tools/benchmark`) |
+| `bench_out` | "" | test builds only (`Q2_TEST_TOOLS`; not in releases, nor are `bench_demo`, `bench_quit`, `bench_shots` and the `capture_*` cvars): with a timedemo, the JSON results file to add the run to (see `tools/benchmark`) |
 | `bench_demo` | "" | the demo's name, recorded in the results |
 | `bench_quit` | 0 | 1 = quit when the timedemo ends or fails |
 | `bench_shots` | "" | timedemo frame numbers to save a screenshot at, such as `100,500` (image checks between builds; not saved) |
@@ -2124,7 +2139,7 @@ All are saved to `config.cfg` unless noted.
 | `net_upnp_ssdp`, `net_natpmp_gw` | "" | testing: send UPnP discovery to this `ip:port`, or use this NAT-PMP gateway, instead of the real router (not saved) |
 | `r_jobs_ms` | 0 | set by the software renderer each frame: time its threads worked in the last view (read by the benchmark; not saved) |
 
-Commands: `capture <demo> [<out prefix>]` (plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state), `invite` (copy a join link for the current game), `gamedata [find]` (the Quake 2 folder in use; `find` searches again at the next start).
+Commands: `capture <demo> [<out prefix>]` (test builds only, not in releases; plays a demo frame-exactly at `capture_fps` frames of game time a second and reads every frame back; see [tools/rendertest](tools/rendertest)), `setviewpos x y z [pitch yaw [roll]]` and `hurt [damage]` (cheats for scripted test scenes; `viewpos` prints the current spot as a `setviewpos` line), `wait N` (wait N frames), `waitready` (wait until the map is loaded and the player is in it), `moderndefaults` (apply the modern defaults again), `subtitles_reload` (read the subtitle files again), `mods`, `mod_install <id>`, `mod_remove <id>`, `mod_cancel` (the [Mod installer](#mod-installer)), `preset pure|modern` (apply the [Pure Q2 / Modern preset](#settings-menus); `preset` alone says which one the current settings match), `s_devices` (list sound output devices), `portmap` (where others can join a game you host; `portmap retry` asks the router again), `sw_profile [seconds]` (software renderer profile to `swprof.txt`), `gamebench <frames> [file [dumpfrom]]` (time the game code on a scripted run and checksum the world each frame; see [32-bit mods](#32-bit-mods-in-a-64-bit-engine-bridge32)), `discord_accept` / `discord_decline` / `discord_status` (Discord Ask to Join requests and state), `invite` (copy a join link for the current game), `gamedata [find]` (the Quake 2 folder in use; `find` searches again at the next start).
 Command line: a command starts at an argument that begins with `+` and runs
 to the next argument that begins with `+`, or with `-` and a letter. id's
 parser also cut it at any `+` or `-` inside an argument, so a path such as
@@ -2133,6 +2148,12 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 ## Known limitations
 
 * Releases are Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`. The first release, r490, was the 32-bit build; later ones are the 64-bit build with bridge32.
+* Releases r490, r496 and r513 let a server a player joins run a program on
+  the player's PC (`capture_cmd`) and write files at any path (`capture`,
+  `bench_out`). Release builds leave these test tools out from the next
+  release on (PR #102); until then, join only servers you trust. Local and
+  CI builds keep the tools, so the same holds for them. Servers can still
+  send other console commands, as in id's game.
 * The software renderer is about 20% slower in the 64-bit Windows build
   than in the 32-bit one on the owner's 2990WX (demo1 227 against 288 fps),
   whatever the SIMD level or thread count; the cause isn't found yet
@@ -2345,6 +2366,7 @@ nothing more landed until the owner was back.
 | PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
 | PR #99 | CI checks that every commit is dated in UTC; bridge32 pinned on its rewritten history |
 | PR #97 | x64 is the Windows build; full regression of the 64-bit build; 64-bit fixes: find handle, saves after `game.dll` moves, game errors; 32-bit saves refused; `tools/regression` |
+| PR #102 | release builds leave out the test tools (`capture`, `capture_*`, `bench_out`) that a server could reach; `-DQ2_TEST_TOOLS` |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2371,11 +2393,21 @@ browser's time zone, so it isn't used: merge with `git merge --no-ff` under
 `TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
 job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-19 · isnotnullable (Opus 5.5) · release r513
+- **`pending`** · 2026-12-22 · isnotnullable (Opus 5.5) · PR #102
+  Release builds leave out the engine's test tools: `capture` and its
+  `capture_*` cvars and the timedemo results file `bench_out` (with
+  `bench_demo`, `bench_quit`, `bench_shots`). A server can stuff console
+  text, so in r490, r496 and r513 it could run a program on a player's PC
+  through `capture_cmd` and write files at any path through `capture` and
+  `bench_out`. CMake's `Q2_TEST_TOOLS` (on by default) builds them;
+  `release.yml` turns it off and checks `quake2.exe` has none of their names.
+  - `pending` isnotnullable (Opus 5.5): Release builds leave out the test tools a server could reach
+
+- **`576b313`** · 2026-12-19 · isnotnullable (Opus 5.5) · release r513
   [r513](https://github.com/isnotnullable/quake2-modern/releases/tag/r513),
   the 64-bit release with the x64 regression's fixes (r496 crashed on about
   one map load or save in three), published by `release.yml`; docs name it.
-  - `pending` isnotnullable (Opus 5.5): Docs: r513, the fixed 64-bit release
+  - `89da5b7` isnotnullable (Opus 5.5): Docs: r513, the fixed 64-bit release
 
 - **`e775c22`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #97
   Q2 Modern is 64-bit: CI's Visual Studio build is x64 (with bridge32)

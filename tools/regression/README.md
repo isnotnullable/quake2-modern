@@ -15,6 +15,9 @@ written. `x64\` and `x86\` (or `-New` and `-Old`) are laid out like the
 renderer suite's test folder: the build, `rtcompare.exe`, and the demos in
 `baseq2\demos` (see [tools/rendertest](../rendertest/README.md)). Put
 `run-suite.ps1` and `demos.txt` from `tools/rendertest` next to this script.
+Both builds need the test tools (`capture`, `bench_out`): your own builds or
+the zips from CI runs' Artifacts, not the release zip, which leaves them out
+(see [Building](../../MODERN_CHANGES.md#building)).
 
 | Step | What it checks |
 |---|---|
