@@ -106,7 +106,7 @@ Ground rules for everything below:
 | Software renderer speed | Multithreaded and SIMD; profiling continues ([plan item 3](#planned-in-this-order)) |
 | AI art and cinematics | Done; made on the player's own PC with the tools |
 | Settings menus, Pure Q2 / Modern preset, Modern game | Done; the first-run question is still to come |
-| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in every release since r496 (pinned at its 1.0 candidate, PR #92). Gloom runs bridged (PR #95); its native 64-bit port waits for the renderers to pass every test (the x64 regression passed, PR #97). Action Quake 2's original DLL is blocked on Winsock, a bridge32-side issue |
+| Mods in the 64-bit build | The rule: a mod whose source is under a compatible licence is built as native 64-bit by CI (id's Capture the Flag already is); a mod that exists only as an old 32-bit `gamex86.dll` runs through bridge32. bridge32 works on the owner's PC and ships in every release since r496 (pinned at its 1.0 candidate, PR #92, then at its PR #53, PR #103). Since PR #103 a mod that ships only `gamex86.dll` runs it by default (before, baseq2's native `game.dll` was found first and the mod silently ran as plain Quake 2), and a bridged mod can write only in its own folder and never a program file. Gloom runs bridged (PR #95); its native 64-bit port waits for the renderers to pass every test (the x64 regression passed, PR #97). Action Quake 2's original DLL is blocked on Winsock: the pinned bridge32 has it only as an optional add-on, which this build doesn't enable yet |
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
@@ -125,9 +125,10 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - CI: macOS upload retried when GitHub's artifact service times out; one run per branch, macOS on `main` only ([PR #17](https://github.com/isnotnullable/quake2-modern/pull/17))
 - Builds pin real-world behaviour instead of the C standard's "undefined behaviour": signed and pointer overflow wrap, no type-based alias analysis (pointer casts and union punning read the bytes), null checks kept, side-effect-free loops not assumed to end; GCC/Clang flags (MSVC has no working switch for signed overflow), bridge32 included; no fps change and pixel-identical frames ([PR #81](https://github.com/isnotnullable/quake2-modern/pull/81)); see [Real-world behaviour](#real-world-behaviour-not-undefined-behaviour)
 - 32-bit `gamex86.dll` mods in a 64-bit engine through the bridge32 x86-32 emulator; experimental 64-bit Windows build (MinGW) in CI; `gamebench` command; on the owner's 2990WX the bridged game matches native frame for frame on base1, base2 and jail1 at 2.6x to 3.1x the game-code cost (about 0.2 ms a server frame) ([PR #65](https://github.com/isnotnullable/quake2-modern/pull/65)); see [32-bit mods in a 64-bit engine](#32-bit-mods-in-a-64-bit-engine-bridge32)
-- Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which the pinned bridge32 doesn't have (a bridge32-side issue); `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
+- Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which the bridge32 pinned then didn't have (a bridge32-side issue); `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
 - The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
 - 64-bit only: x64 is the Windows build (Visual Studio x64 in CI next to MinGW; 32-bit kept compiling, not shipped); the full regression of the x64 build against the 32-bit one on the owner's PC: software and Vulkan pixel-identical on every frame of 20 demos, OpenGL within one colour level, game code matching on every frame native and bridged; three 64-bit bugs it found fixed (a crash on map load and save, saves failing when `game.dll` moved, game errors killing the process); 32-bit saves refused; `tools/regression` ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), [results](tools/regression/results/2026-12-19-2990wx.md))
+- 32-bit mods load safely, from the code review of 2026-12-22 (issues 2 to 4): a mod folder with only `gamex86.dll` runs it through bridge32 by default instead of falling through to baseq2's native `game.dll`; a bridged mod writes only in its own game folder and never a program file, so it can't replace the engine or plant a library for it; a bridged mod's bad `num_edicts` or client pointer is a game error instead of a write past the engine's memory; bridge32 at its PR #53; the same world on every frame of base1, base2 and jail1, native and bridged, in a cloud container ([PR #103](https://github.com/isnotnullable/quake2-modern/pull/103))
 
 **Display, UI, sound and input**
 
@@ -188,6 +189,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
+- [PR #102](https://github.com/isnotnullable/quake2-modern/pull/102): release builds leave out the test tools a server could reach (code review issue 1)
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -209,7 +211,8 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
 | | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
-| | Mods with source built native 64-bit by CI, Gloom first | On hold until the x64 regression finishes |
+| | Mods with source built native 64-bit by CI, Gloom first | On hold until the renderers pass every test (the x64 regression passed, PR #97) |
+| | Fixes from the 2026-12-22 code review | Issues 2 to 4 (32-bit mods load by default, bridged mods kept to their own folder, bad edict counts) done in PR #103; issue 1 (test tools a server could reach) open in PR #102 |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
 ### Planned, in this order
@@ -852,9 +855,17 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
 `game_export_t`.
 
 * **When it's used:** 64-bit builds with bridge32 compiled in (on by default
-  for 64-bit Windows, `-DQ2_BRIDGE32=ON` on 64-bit Linux and macOS) load the
-  native `game.dll`/`game.so` first and fall back to `gamex86.dll`;
-  `sv_bridge32 1` uses `gamex86.dll` even when a native game is there.
+  for 64-bit Windows, `-DQ2_BRIDGE32=ON` on 64-bit Linux and macOS) take the
+  game from the first game folder that has one, the mod's and then baseq2's.
+  In that folder the native `game.dll`/`game.so` comes first and
+  `gamex86.dll` second; `sv_bridge32 1` puts `gamex86.dll` first. So a mod
+  that ships only `gamex86.dll` runs it, and a mod with its own native
+  library runs that. A folder whose library won't load stops with an error
+  instead of running baseq2's game. (Before PR #103 the native library was
+  searched for in every folder first, so baseq2's `game.dll` won over a
+  mod's `gamex86.dll` and the mod silently ran as plain Quake 2 unless
+  `sv_bridge32 1` was set. The regression script always set it, which is
+  why that wasn't caught; it now also runs a mod folder with the default.)
 * **Edicts:** the game's edicts stay in guest memory in the 32-bit layout. The
   server works on a host-layout mirror of the part it knows about (entity state,
   the client's player state, bounds, solidity, links), written to the guest
@@ -867,7 +878,23 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   surfaces point at a guest copy of the map's surfaces; `Pmove` runs in the
   engine and calls back into the game's own trace; `gi.error` ends the game
   call and then drops the server as usual; save games go to the same files,
-  through the guest's C runtime, confined to `basedir`.
+  through the guest's C runtime.
+* **What a bridged mod can touch (PR #103):** the guest sees the install
+  folder (`basedir`) as its current directory, as a 32-bit mod did under id's
+  `quake2.exe`, and can read anything in it. It can write, create, rename and
+  delete only in its own game folder (the mod's, or baseq2 for a bridged
+  baseq2 game), and never a program file there (`.dll`, `.exe`, `.so`,
+  `.dylib`, scripts, shortcuts), so it can't overwrite `quake2.exe`, a
+  renderer or a game library, or plant a native library for the engine to
+  load next time. bridge32 enforces it (its `write_dir` and
+  `protect_programs`, added for this in its PR #53); paths with `..`, drive
+  letters, UNC names and `:` were already refused, and `system()` is a stub.
+  The game's `num_edicts` lives in guest memory, so a mod can write anything
+  there: a count outside 0 to `max_edicts`, or an edict's client pointer
+  outside the guest's memory, is now a game error (the server drops, as for
+  `gi.error`) instead of a read or write past the engine's edict mirror. (A
+  32-bit mod under id's own engine had the whole PC; this keeps bridge32 the
+  sandbox it is built to be.)
 * **rand():** a native `gamex86.dll` shares the C runtime's `rand()` state with
   the engine, which stirs it every server frame, so the bridged game's `rand`
   and `srand` call the engine's own C runtime too. Without that the two drew
@@ -899,11 +926,11 @@ the guest DLL a 32-bit `game_import_t` and gives the server a normal
   * **Action Quake 2:** the original AQ2:TNG 2.81 Windows DLL (2004, MSVC
     7.1) stops while the game starts: it imports Winsock (`wsock32.dll`, 17
     functions by ordinal, for its IRC feature) and calls `WSAStartup`, and
-    the bridge32 commit this build pins has no Winsock. It is a bridge32
+    the bridge32 commit pinned then had no Winsock. It is a bridge32
     issue, reported to that project. bridge32 has since added Winsock as an
     optional add-on module (its PR #47, off unless built in and enabled by
-    the host), not yet checked against these 17 imports; this build doesn't
-    use it yet.
+    the host), which the pinned commit includes since PR #103; it isn't yet
+    checked against these 17 imports, and this build doesn't enable it.
   * `gamebench`'s scripted player now carries an `ip` key in its userinfo,
     as a real connect does: Gloom refused it without one.
 
@@ -973,6 +1000,18 @@ Results, 1,000 scripted frames per map:
   include the engine's side of a bridged game (the edict mirror and the
   calls between host and guest); where that time goes hasn't been profiled.
   Not yet timed on the owner's PC.
+* **bridge32 at its PR #53 (`06d07a6`, 2026-12-22, PR #103).** The pin moves
+  from PR #43 to bridge32's current `main` for the write limits above, which
+  also brings its PRs #44 to #52 (the public module API and its renames, the
+  Winsock add-on, which this build doesn't enable, MMX in the translator,
+  and UTC commit dates). In a cloud container (64-bit Linux, the owner's
+  installed `gamex86.dll` and the native `game.so`, `gamebench 1000`), every
+  frame's checksum, edict count, position and health is the same on base1,
+  base2 and jail1 natively, bridged at PR #43, bridged at PR #53, and bridged
+  from a mod folder with no `sv_bridge32` set. Speed is unchanged within
+  this container's run-to-run noise (medians of three runs, bridged: base1
+  114 against 99 µs at PR #43, base2 183 against 160, jail1 170 against
+  194). Not yet run on the owner's PC.
 
 ## Display
 
@@ -2115,7 +2154,7 @@ All are saved to `config.cfg` unless noted.
 | `capture_quit` | 0 | 1 = quit when the capture ends, also when an error ends it (a missing demo or map) |
 | `capture_seed` | 1 | `capture`: seed of the client effects' random numbers |
 | `r_capture` | 0 | set by `capture`: the renderer keeps each finished frame for reading back (not saved) |
-| `sv_bridge32` | 0 | 64-bit builds with bridge32: 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = only when there isn't one. Takes effect on the next map (not saved) |
+| `sv_bridge32` | 0 | 64-bit builds with bridge32: in the game folder that has a game library (the mod's, else baseq2), 1 = run `gamex86.dll` (32-bit) through bridge32 even when a native game library is there; 0 = the native one first, `gamex86.dll` when there isn't one. Takes effect on the next map (not saved) |
 | `cl_discord` | 0 | Discord: 0 off, 1 Rich Presence, 2 also Join and Ask to Join, 3 "Join game" and "Get Q2 Modern" buttons instead (see [Discord integration](#discord-integration)) |
 | `cl_links` | 1 | registers the `q2modern://` link that invite pages open (see [Invite links](#invite-links-and-the-friend-download)); 0 removes it |
 | `cl_discord_appid` | `1582584593607819356` | Discord application id (the project's "q2-modern" application; not saved); empty turns the Discord code off |
@@ -2139,11 +2178,11 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
   ([regression results](tools/regression/results/2026-12-19-2990wx.md)).
   OpenGL is about the same and Vulkan 35 to 42% faster. Mods run through
   bridge32 cost more CPU in the game code than native (see below).
-* The 64-bit build fetches bridge32 at its PR #43 (`045b675`, 2026-12-16, set in `CMakeLists.txt`), the candidate for its 1.0 (pinned in PR #92). bridge32 has moved on since (1.0 beta from its PR #44, the Winsock add-on in #47, MMX in the translator in #48) but has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
+* The 64-bit build fetches bridge32 at its PR #53 (`06d07a6`, 2026-12-22, set in `CMakeLists.txt`; PR #103 moved it from its PR #43, pinned in PR #92): its 1.0 candidate with the write limits bridged mods now run under. bridge32 has no 1.0 tag yet and still reports itself as 0.1.0; the pin moves to the tag once there is one. The 2.6x to 3.1x game-code cost measured on the owner's PC was with the older PR #17 commit; on the new one a cloud container measures 2.1x to 2.4x.
 * Bridged 32-bit mods that use Winsock (`wsock32.dll`), such as the
   original Action Quake 2 (TNG 2.81) DLL, stop at startup: the pinned
-  bridge32 has no Winsock, a bridge32-side issue (its later Winsock add-on
-  isn't used yet; see [real mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
+  bridge32 has Winsock only as an optional add-on, which this build doesn't
+  enable yet (see [real mods](#32-bit-mods-in-a-64-bit-engine-bridge32)).
 * Bridged 32-bit mods: an engine error raised in the middle of a game call
   (a bad configstring index and the like; `gi.error` itself is handled) leaves
   the emulator without unwinding it. Mods that start their own threads aren't
@@ -2345,6 +2384,8 @@ nothing more landed until the owner was back.
 | PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
 | PR #99 | CI checks that every commit is dated in UTC; bridge32 pinned on its rewritten history |
 | PR #97 | x64 is the Windows build; full regression of the 64-bit build; 64-bit fixes: find handle, saves after `game.dll` moves, game errors; 32-bit saves refused; `tools/regression` |
+| PR #100 | docs: r513, the fixed 64-bit release |
+| PR #103 | 32-bit mods load safely: a mod's own `gamex86.dll` runs by default, bridged mods write only in their own folder and never a program file, bad edict counts are game errors; bridge32 at its PR #53 |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2371,11 +2412,23 @@ browser's time zone, so it isn't used: merge with `git merge --no-ff` under
 `TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
 job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-19 · isnotnullable (Opus 5.5) · release r513
+- **`pending`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #103
+  32-bit mods load safely (code review issues 2 to 4). A mod folder with only
+  `gamex86.dll` runs it through bridge32 by default: the game comes from the
+  first folder that has one, native first there (`gamex86.dll` first with
+  `sv_bridge32 1`), instead of baseq2's native `game.dll` winning. A bridged
+  mod can write only in its own game folder and never a program file. A bad
+  `num_edicts` or client pointer from a bridged mod is a game error instead
+  of a write past the edict mirror. bridge32 pinned at its PR #53. The
+  regression script also runs a mod folder with the default setting.
+  - `pending` isnotnullable (Opus 5.5): Docs: 32-bit mods load safely; bridge32 at its PR #53
+  - `6b13524` isnotnullable (Opus 5.5): 32-bit mods: the mod's own gamex86.dll loads; bridged mods held in check
+
+- **`576b313`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #100
   [r513](https://github.com/isnotnullable/quake2-modern/releases/tag/r513),
   the 64-bit release with the x64 regression's fixes (r496 crashed on about
   one map load or save in three), published by `release.yml`; docs name it.
-  - `pending` isnotnullable (Opus 5.5): Docs: r513, the fixed 64-bit release
+  - `89da5b7` isnotnullable (Opus 5.5): Docs: r513, the fixed 64-bit release
 
 - **`e775c22`** · 2026-12-19 · isnotnullable (Opus 5.5) · merge of PR #97
   Q2 Modern is 64-bit: CI's Visual Studio build is x64 (with bridge32)

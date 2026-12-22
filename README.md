@@ -75,7 +75,9 @@ not yet checked in the real world: Discord and invite links against the real Dis
 the router port opening against a router with UPnP on. The mod installer
 works, but its download links are still to fill in. Gloom runs through
 bridge32; the original Action Quake 2 DLL needs Winsock, which the bridge32
-version used here doesn't have. Area by area:
+version used here has only as an add-on that isn't switched on yet. Since PR
+#103 a mod that ships only a 32-bit `gamex86.dll` runs it without any
+setting, and it can write only in its own folder. Area by area:
 [Status at a glance](MODERN_CHANGES.md#at-a-glance).
 
 ## What's left
