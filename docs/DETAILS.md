@@ -329,16 +329,25 @@ default) turns it off. `portmap` in the console shows the result again and
 Full write-up: [32-bit mods in a 64-bit engine](../MODERN_CHANGES.md#32-bit-mods-in-a-64-bit-engine-bridge32).
 
 Windows releases are 64-bit (from 2026-12-17; the first release, r490, was
-32-bit). The 64-bit build loads a native 64-bit `game.dll` first and falls
-back to a mod's 32-bit `gamex86.dll`, which it runs through
+32-bit). The 64-bit build takes the game from the first game folder that has
+one, the mod's and then baseq2's. There a native 64-bit `game.dll` comes
+first, and a 32-bit `gamex86.dll` second, which it runs through
 [bridge32](https://github.com/isnotnullable/bridge32), a separate
-MIT-licensed x86-32 emulator. `sv_bridge32 1` uses the `gamex86.dll` even when
-a native game is there (from the next map).
+MIT-licensed x86-32 emulator. So a mod that ships only `gamex86.dll` runs
+it. `sv_bridge32 1` uses the `gamex86.dll` even when a native game is in the
+same folder (from the next map).
+
+A bridged mod sees the game folder as its own, as under id's `quake2.exe`,
+and reads anything in it, but it can write only in its own mod folder and
+never a program file (`.dll`, `.exe`, `.so` and the like), so it can't
+replace the engine or plant a library for it. A mod that hands the engine a
+bad entity count or pointer stops with a game error instead of crashing.
 
 The bridged game matches the native one frame for frame on base1, base2 and
-jail1. The game code costs about 2.1x to 2.4x native with the bridge32 the
-build now fetches (its 1.0 candidate; 2.6x to 3.1x with the older one), well
-under 0.2 ms a server frame.
+jail1. The game code costs about 2.1x to 2.4x native with bridge32's 1.0
+candidate (its PR #43; 2.6x to 3.1x with the older PR #17), well under 0.2 ms
+a server frame; the PR #53 the build now fetches is the same speed within a
+cloud container's noise.
 `gamebench <frames> [file]` on a dedicated server measures that on a scripted
 run and checksums the world every frame.
 
@@ -349,8 +358,8 @@ already is; Gloom is next: the full regression of the x64 build it waited for
 has passed).
 
 Real mods: Gloom 1.5a runs bridged. The original Action Quake 2 (TNG 2.81)
-DLL stops at startup because the bridge32 this build pins has no Winsock, a
-bridge32-side issue (bridge32's newer Winsock add-on isn't used yet).
+DLL stops at startup because it needs Winsock, which the pinned bridge32
+has only as an optional add-on that this build doesn't enable yet.
 
 ## Discord
 

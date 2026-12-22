@@ -215,7 +215,8 @@ endif()
 # emulator library (github.com/isnotnullable/bridge32, MIT).  On by default
 # for 64-bit Windows, opt-in (-DQ2_BRIDGE32=ON) on 64-bit Linux and macOS.
 # Point BRIDGE32_DIR at a checkout, or leave it empty to fetch the pinned
-# commit (bridge32 PR #43, the candidate for its 1.0).
+# commit (bridge32 PR #53: its 1.0 candidate, plus writes held to the
+# game's folder and off program files, which sv_bridge32.c uses).
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
   if(WIN32)
     option(Q2_BRIDGE32 "Load 32-bit gamex86.dll mods through bridge32" ON)
@@ -234,7 +235,7 @@ if(Q2_BRIDGE32)
     include(FetchContent)
     FetchContent_Declare(bridge32
       GIT_REPOSITORY https://github.com/isnotnullable/bridge32.git
-      GIT_TAG 045b6751d0272f5fac0fc16375130bbaf391c223)
+      GIT_TAG 06d07a6378949f01c100c0789d2095ec56d8f197)
     FetchContent_GetProperties(bridge32)
     if(NOT bridge32_POPULATED)
       FetchContent_Populate(bridge32)

@@ -811,6 +811,7 @@ void	Sys_AppActivate (void);
 
 void	Sys_UnloadGame (void);
 void	*Sys_GetGameAPI (void *parms);
+void	*Sys_GetGameAPIFrom (void *parms, const char *dir);	// one directory only
 const char *Sys_GameLibraryName (void);	// gamex86.dll, game.so, ...
 
 // sdl/http_sdl.c: downloads and worker threads, for the mod installer

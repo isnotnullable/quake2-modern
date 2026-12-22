@@ -316,6 +316,66 @@ void SV_ShutdownGameProgs (void)
 	ge = NULL;
 }
 
+#ifdef USE_BRIDGE32
+static qboolean SV_GameFileExists (const char *dir, const char *name)
+{
+	char	path[MAX_OSPATH];
+	FILE	*f;
+
+	Com_sprintf (path, sizeof(path), "%s/%s", dir, name);
+	f = fopen (path, "rb");
+	if (!f)
+		return false;
+	fclose (f);
+	return true;
+}
+
+/*
+===============
+SV_LoadGame
+
+The game comes from the first game directory that has one: the mod's
+folder, then baseq2. In that folder a native game library (game.dll,
+game.so, ...) is tried first and gamex86.dll through bridge32 second, or
+the other way round with sv_bridge32 1. So a mod that ships only
+gamex86.dll runs its own code rather than falling through to baseq2's
+native library, and one that can't be loaded stops with an error rather
+than silently running another game.
+===============
+*/
+static game_export_t *SV_LoadGame (game_import_t *import)
+{
+	char			*dir;
+	qboolean		native, x86;
+	game_export_t	*g;
+	int				pass;
+
+	for (dir = FS_NextPath (NULL); dir; dir = FS_NextPath (dir))
+	{
+		native = SV_GameFileExists (dir, Sys_GameLibraryName ());
+		x86 = SV_GameFileExists (dir, "gamex86.dll");
+		if (!native && !x86)
+			continue;
+
+		for (pass = 0; pass < 2; pass++)
+		{
+			if ((pass == 0) == (sv_bridge32->value == 0))
+			{
+				if (native && (g = (game_export_t *)Sys_GetGameAPIFrom (import, dir)) != NULL)
+					return g;
+			}
+			else
+			{
+				if (x86 && (g = SV_Bridge32_GetGameAPI (dir)) != NULL)
+					return g;
+			}
+		}
+		Com_Error (ERR_DROP, "couldn't load the game library in %s", dir);
+	}
+	return NULL;
+}
+#endif
+
 /*
 ===============
 SV_InitGameProgs
@@ -390,13 +450,10 @@ void SV_InitGameProgs (void)
 
 #ifdef USE_BRIDGE32
 	// sv_bridge32 1 runs gamex86.dll (a 32-bit game) through bridge32 even
-	// when a native game library is there; 0 uses it only when none is
+	// when a native game library is in the same folder; 0 prefers the
+	// native one there
 	sv_bridge32 = Cvar_Get ("sv_bridge32", "0", CVAR_LATCH);
-	ge = NULL;
-	if (!sv_bridge32->value)
-		ge = (game_export_t *)Sys_GetGameAPI (&import);
-	if (!ge)
-		ge = SV_Bridge32_GetGameAPI (&import);
+	ge = SV_LoadGame (&import);
 #else
 	ge = (game_export_t *)Sys_GetGameAPI (&import);
 #endif
