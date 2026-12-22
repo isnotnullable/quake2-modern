@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | Latest release [r513](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-19), the 64-bit Windows build with bridge32 with the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. r490, r496 and r513 have the engine's test tools in them, and a server a player joins can reach them: `capture_cmd` runs a program on the player's PC, and `capture` and `bench_out` write files at any path. The release build leaves them out from the next release on (PR #102); local and CI builds keep them. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r521](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-22), the 64-bit Windows build with bridge32, without the test tools a server could reach (PR #102); r513 (2026-12-19) had the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. r490, r496 and r513 have the engine's test tools in them, and a server a player joins can reach them: `capture_cmd` runs a program on the player's PC, and `capture` and `bench_out` write files at any path. The release build leaves them out from r521 on (PR #102); local and CI builds keep them. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -110,7 +110,7 @@ Ground rules for everything below:
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, r496, then r513, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, r496, r513, then r521, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -128,6 +128,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - Real mods through bridge32: Gloom 1.5a runs bridged; the original Action Quake 2 (TNG 2.81) DLL needs Winsock, which the pinned bridge32 doesn't have (a bridge32-side issue); `gamebench`'s player gets an `ip` key ([PR #95](https://github.com/isnotnullable/quake2-modern/pull/95))
 - The 64-bit build fetches bridge32 at its latest `main` (PR #43, the 1.0 candidate) instead of its PR #17: bridged game code 27% to 42% faster in a cloud container (2.1x to 2.4x native, from 3.1x to 3.6x), same world every frame ([PR #92](https://github.com/isnotnullable/quake2-modern/pull/92))
 - 64-bit only: x64 is the Windows build (Visual Studio x64 in CI next to MinGW; 32-bit kept compiling, not shipped); the full regression of the x64 build against the 32-bit one on the owner's PC: software and Vulkan pixel-identical on every frame of 20 demos, OpenGL within one colour level, game code matching on every frame native and bridged; three 64-bit bugs it found fixed (a crash on map load and save, saves failing when `game.dll` moved, game errors killing the process); 32-bit saves refused; `tools/regression` ([PR #97](https://github.com/isnotnullable/quake2-modern/pull/97), [results](tools/regression/results/2026-12-19-2990wx.md))
+- Release builds leave out the engine's test tools (`capture` with its `capture_*` cvars, and the timedemo results file `bench_out`), which a server a player joined could use to run a program on the player's PC or write files at any path (r490, r496 and r513 had them); local and CI builds keep them (`-DQ2_TEST_TOOLS`), and `release.yml` checks they're gone; first release without them: r521 ([PR #102](https://github.com/isnotnullable/quake2-modern/pull/102))
 
 **Display, UI, sound and input**
 
@@ -189,7 +190,6 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 
 These are not on `main` yet. Each one updates this file when it merges.
 
-- [PR #102](https://github.com/isnotnullable/quake2-modern/pull/102): the release build leaves out the test tools (`capture` with its `capture_*` cvars, and `bench_out`), so a server can no longer run a program or write files on a player's PC through them; local and CI builds keep them (`-DQ2_TEST_TOOLS`)
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -210,7 +210,7 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
-| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
+| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes, now r521), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
 | | Mods with source built native 64-bit by CI, Gloom first | On hold until the x64 regression finishes |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
@@ -569,7 +569,7 @@ Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
 doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
 and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
 and tested against a mock, with a Discord bot built and waiting to be
-deployed. The release the page links to (r513) and the
+deployed. The release the page links to (r521) and the
 [page](https://isnotnullable.github.io/quake2-modern/) are live.
 
 - **Only the engine is shared.** The download is this repository's GPL
@@ -2156,9 +2156,10 @@ parser also cut it at any `+` or `-` inside an argument, so a path such as
 * Releases are Windows only ([latest](https://github.com/isnotnullable/quake2-modern/releases/latest)); other builds come from the Artifacts of CI runs on `main`. The first release, r490, was the 32-bit build; later ones are the 64-bit build with bridge32.
 * Releases r490, r496 and r513 let a server a player joins run a program on
   the player's PC (`capture_cmd`) and write files at any path (`capture`,
-  `bench_out`). Release builds leave these test tools out from the next
-  release on (PR #102); until then, join only servers you trust. Local and
-  CI builds keep the tools, so the same holds for them. Servers can still
+  `bench_out`). Release builds leave these test tools out from r521 on
+  (PR #102); players on an older release should update. Local and CI builds
+  keep the tools, so the same holds for them: join only servers you trust
+  with one. Servers can still
   send other console commands, as in id's game.
 * The software renderer is about 20% slower in the 64-bit Windows build
   than in the 32-bit one on the owner's 2990WX (demo1 227 against 288 fps),
@@ -2375,6 +2376,7 @@ nothing more landed until the owner was back.
 | PR #100 | docs: r513, the fixed 64-bit release |
 | PR #101 | mouse turning the same at every frame rate (the fraction after `sensitivity` kept) |
 | PR #102 | release builds leave out the test tools (`capture`, `capture_*`, `bench_out`) that a server could reach; `-DQ2_TEST_TOOLS` |
+| r521 | release r521, the first without the test tools; docs name it |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2401,7 +2403,15 @@ browser's time zone, so it isn't used: merge with `git merge --no-ff` under
 `TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
 job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-22 · isnotnullable (Opus 5.5) · PR #102
+- **`pending`** · 2026-12-22 · isnotnullable (Opus 5.5) · release r521
+  [r521](https://github.com/isnotnullable/quake2-modern/releases/tag/r521),
+  published by `release.yml` from `4d1b9e4`: the first release without the
+  test tools a server could reach (its `quake2.exe` has none of
+  `capture_cmd`, `capture_send`, `bench_out`); docs name it and tell players
+  on r490, r496 and r513 to update.
+  - `pending` isnotnullable (Opus 5.5): Docs: r521, the release without the test tools
+
+- **`4d1b9e4`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #102
   Release builds leave out the engine's test tools: `capture` and its
   `capture_*` cvars and the timedemo results file `bench_out` (with
   `bench_demo`, `bench_quit`, `bench_shots`). A server can stuff console
@@ -2409,7 +2419,8 @@ job fails on any commit whose author or committer date isn't `+0000`.
   through `capture_cmd` and write files at any path through `capture` and
   `bench_out`. CMake's `Q2_TEST_TOOLS` (on by default) builds them;
   `release.yml` turns it off and checks `quake2.exe` has none of their names.
-  - `pending` isnotnullable (Opus 5.5): Release builds leave out the test tools a server could reach
+  - `7ba0504` isnotnullable (Opus 5.5): Release builds leave out the test tools a server could reach
+  - `e681ab1` isnotnullable (Opus 5.5): Merge main (PR #101) into the test tools branch; docs: PR #101's hashes
 
 - **`8915bd0`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #101
   Mouse turning no longer depends on frame rate: the movement scaled by
