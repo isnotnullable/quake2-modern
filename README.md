@@ -67,8 +67,8 @@ that feedback matters is measured in
 
 Everything in the highlights is on `main` and builds in CI. Windows is played
 and tested on the owner's PC; Linux has only been run in a virtual display,
-and macOS only builds. The latest Windows release, r513, is 64-bit (r490
-was 32-bit; r496, the first 64-bit one, had the crash below). The full regression of the x64 build against the
+and macOS only builds. The latest Windows release, r521, is 64-bit and leaves out the test tools a
+server could reach (r490 was 32-bit; r496, the first 64-bit one, had the crash below). The full regression of the x64 build against the
 32-bit one passed on the owner's PC: the same frames in software and Vulkan
 on all 20 test demos, and the 64-bit bugs it found are fixed in r513 ([results](tools/regression/results/2026-12-19-2990wx.md)). A few things are built but
 not yet checked in the real world: Discord and invite links against the real Discord app and other PCs, and
@@ -79,6 +79,11 @@ version used here has only as an add-on that isn't switched on yet. Since PR
 #103 a mod that ships only a 32-bit `gamex86.dll` runs it without any
 setting, and it can write only in its own folder. Area by area:
 [Status at a glance](MODERN_CHANGES.md#at-a-glance).
+
+**Update to r521 if you have r490, r496 or r513.** Those have the engine's
+test tools built in, and a server you join can use them to run a program on
+your PC or write files anywhere you can. r521 leaves them out
+([PR #102](https://github.com/isnotnullable/quake2-modern/pull/102)).
 
 ## What's left
 

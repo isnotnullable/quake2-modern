@@ -34,6 +34,10 @@ their RGB difference, a review video and charts.
 
 ## Running it
 
+The build must have the test tools (`capture`): your own build or the zip
+from a CI run's Artifacts. Release zips leave them out, because a server
+could reach them (see [Building](../../MODERN_CHANGES.md#building)).
+
 Windows (TestDir holds the build: `quake2.exe`, `ref_*.dll`, `SDL3.dll`,
 `rtcompare.exe`, `baseq2\game.dll`, and the demos in `baseq2\demos`; the
 pak files are read from GameDir):

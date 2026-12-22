@@ -10,8 +10,23 @@
 ** so the files can go straight into the repository (benchmarks/).
 ** bench_quit 1 quits afterwards.  Test runs (test_background) don't write
 ** config.cfg, so the player's settings are untouched.
+**
+** These are test tools, built only when Q2_TEST_TOOLS is defined (CMake
+** -DQ2_TEST_TOOLS=ON, the default for local and CI builds; the release
+** build turns it off).  A server can put any console text into the
+** client's command buffer (id's stufftext), and bench_out names any file
+** to read and rewrite, so a released game must not have it.  Without
+** Q2_TEST_TOOLS a timedemo prints its fps as in id's game and nothing more.
 */
 #include "client.h"
+
+#ifndef Q2_TEST_TOOLS
+void CL_Bench_Init (void) {}
+void CL_Bench_Frame (void) {}
+void CL_Bench_Stage (int which, unsigned long long us) {}
+void CL_Bench_Done (int frames, int msec) {}
+void CL_Bench_Drop (void) {}
+#else	// Q2_TEST_TOOLS
 #include <time.h>
 #include <SDL3/SDL.h>
 
@@ -431,3 +446,4 @@ void CL_Bench_Done (int frames, int msec)
 	if (bench_quit->value)
 		Cbuf_AddText ("quit\n");
 }
+#endif	// Q2_TEST_TOOLS

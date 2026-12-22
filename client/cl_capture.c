@@ -26,7 +26,16 @@
 **   capture_quit    1: quit when the demo ends
 **   capture_frames  0: the whole demo; N: stop after N frames
 **   capture_seed    the effects' random seed, 1
+**
+** capture is a test tool, built only when Q2_TEST_TOOLS is defined (CMake
+** -DQ2_TEST_TOOLS=ON, the default for local and CI builds; the release
+** build turns it off).  A server can put any console text into the
+** client's command buffer (id's stufftext), and capture_cmd goes to the
+** system shell while the out prefix and capture_send name any file or
+** host, so a released game must not have them.  Without Q2_TEST_TOOLS
+** only the effects' random numbers below are built, and the rest are stubs.
 */
+#ifdef Q2_TEST_TOOLS
 #ifdef _WIN32
 #include <winsock2.h>
 #else
@@ -36,8 +45,11 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #endif
+#endif	// Q2_TEST_TOOLS
 #define CL_CAPTURE_C
 #include "client.h"
+
+#ifdef Q2_TEST_TOOLS
 
 #ifdef _WIN32
 #define popen	_popen
@@ -63,6 +75,7 @@ static int		frame_size, frame_w, frame_h, frames_done;
 static int		virtual_realtime;
 static qboolean	view_drawn;
 static float	saved_fixedtime;
+#endif	// Q2_TEST_TOOLS
 
 /*
 =============================================================================
@@ -99,6 +112,24 @@ float CL_FxCrand (void)
 	return (CL_FxRand () & 32767) * (2.0 / 32767) - 1;	// as crand ()
 }
 
+#ifndef Q2_TEST_TOOLS
+/*
+=============================================================================
+
+A release build: no capture command, no capture_* cvars
+
+=============================================================================
+*/
+qboolean CL_Capturing (void) { return false; }
+int CL_CaptureMsec (void) { return 10; }
+int CL_CaptureRealtime (int msec) { return msec; }
+void CL_CaptureViewDrawn (void) {}
+void CL_CaptureFrame (void) {}
+void CL_CaptureError (void) {}
+void CL_CaptureDisconnect (void) {}
+void CL_Capture_Init (void) {}
+
+#else	// Q2_TEST_TOOLS
 /*
 =============================================================================
 */
@@ -454,3 +485,4 @@ void CL_Capture_Init (void)
 	r_capture = Cvar_Get ("r_capture", "0", 0);
 	Cmd_AddCommand ("capture", CL_Capture_f);
 }
+#endif	// Q2_TEST_TOOLS
