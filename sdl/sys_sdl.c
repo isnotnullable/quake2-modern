@@ -441,32 +441,22 @@ const char *Sys_GameLibraryName (void)
 #endif
 }
 
-void *Sys_GetGameAPI (void *parms)
+// loads the game library from one directory; NULL when it isn't there or
+// isn't a game library
+void *Sys_GetGameAPIFrom (void *parms, const char *dir)
 {
 	void	*(*GetGameAPI) (void *);
 	char	name[MAX_OSPATH];
-	char	*path;
-	const char *gamename = Sys_GameLibraryName ();
 
 	if (game_library)
 		Com_Error (ERR_FATAL, "Sys_GetGameAPI without Sys_UnloadingGame");
 	Sys_FreeOldGame ();	// safe now: no game frames are on the stack
 
-	// run through the search paths
-	path = NULL;
-	while (1)
-	{
-		path = FS_NextPath (path);
-		if (!path)
-			return NULL;		// couldn't find one anywhere
-		Com_sprintf (name, sizeof(name), "%s/%s", path, gamename);
-		game_library = SDL_LoadObject (name);
-		if (game_library)
-		{
-			Com_DPrintf ("LoadLibrary (%s)\n", name);
-			break;
-		}
-	}
+	Com_sprintf (name, sizeof(name), "%s/%s", dir, Sys_GameLibraryName ());
+	game_library = SDL_LoadObject (name);
+	if (!game_library)
+		return NULL;
+	Com_DPrintf ("LoadLibrary (%s)\n", name);
 
 	GetGameAPI = (void *(*)(void *))SDL_LoadFunction (game_library, "GetGameAPI");
 	if (!GetGameAPI)
@@ -476,6 +466,21 @@ void *Sys_GetGameAPI (void *parms)
 	}
 
 	return GetGameAPI (parms);
+}
+
+void *Sys_GetGameAPI (void *parms)
+{
+	char	*path;
+	void	*ge;
+
+	// run through the search paths
+	for (path = FS_NextPath (NULL); path; path = FS_NextPath (path))
+	{
+		ge = Sys_GetGameAPIFrom (parms, path);
+		if (ge)
+			return ge;
+	}
+	return NULL;		// couldn't find one anywhere
 }
 
 //=======================================================================

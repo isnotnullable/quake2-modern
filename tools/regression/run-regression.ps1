@@ -23,7 +23,9 @@
 #   gamebench  game code on base1, base2 and jail1: New's own game.dll,
 #              Old's gamex86.dll natively and the same gamex86.dll through
 #              bridge32 in New; the Modern game too.  Every frame's world
-#              checksum is compared
+#              checksum is compared.  Then a mod folder holding only that
+#              gamex86.dll must run it through bridge32 with sv_bridge32
+#              left at its default
 #   saves      save and load on New (and a save from Old must be refused)
 #   smoke      every renderer starts, loads a map with sound on, plays a
 #              cinematic, and quits cleanly
@@ -200,6 +202,24 @@ if ($Steps -contains 'gamebench') {
                 $a = $null
             }
         }
+    }
+    # a mod that ships only gamex86.dll runs it through bridge32 with no
+    # sv_bridge32 set (the way a player starts it), not baseq2's game.dll
+    $x86dll = Join-Path $Old 'baseq2\gamex86.dll'
+    if (Test-Path $x86dll) {
+        $modDir = Join-Path $New 'b32mod'
+        New-Item -ItemType Directory -Force $modDir | Out-Null
+        Copy-Item $x86dll (Join-Path $modDir 'gamex86.dll') -Force
+        Remove-Item (Join-Path $modDir 'qconsole.log') -ErrorAction SilentlyContinue
+        $tag = 'gb-b32mod-default'
+        $ga = @('+set', 'dedicated', '1', '+set', 'coop', '1', '+set', 'game', 'b32mod',
+            '+map', 'base1', '+gamebench', '100', "$gbFwd/$tag.txt", '+quit')
+        $code = Q2 $New $tag $ga 10
+        $logs = @((Join-Path $res "$tag.log"), (Join-Path $res "$tag.log.err"), (Join-Path $modDir 'qconsole.log'))
+        if (Select-String -Path $logs -Pattern '\(32-bit game\)' -Quiet -ErrorAction SilentlyContinue) {
+            Note 'ok   gamebench: a mod with only gamex86.dll runs it through bridge32 by default'
+        } else { Fail "gamebench: a mod with only gamex86.dll didn't run it through bridge32 (exit $code) $(LogProblems $tag)" }
+        Remove-Item $modDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 

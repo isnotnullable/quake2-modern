@@ -273,9 +273,34 @@ edict mirror
 ==============================================================================
 */
 
+// A game error raised from host code: from inside a guest call it stops the
+// guest, and the outermost call's B32_Leave raises it as a Com_Error
+static void B32_GameError (const char *msg)
+{
+	if (b32g.error_pending)
+		return;		// keep the first one
+	B32_strncpyz (b32g.error_msg, msg, sizeof(b32g.error_msg));
+	b32g.error_pending = true;
+	if (b32g.depth)
+		b32_cpu_stop (b32_process_cpu (b32g.proc));
+}
+
+// The game's num_edicts is guest memory, so the game can write anything
+// there; the mirror and the server's loops over it only hold max_edicts.
+// A count outside 0..max_edicts is a game error, and until it is raised
+// the count is clamped so nothing reads or writes past the mirror.
 static void B32_SyncNumEdicts (void)
 {
-	b32g.hexport.num_edicts = (int)G_U32 (b32g.gexport + GX_NUM_EDICTS);
+	int n = (int)G_U32 (b32g.gexport + GX_NUM_EDICTS);
+
+	if (n < 0 || n > b32g.max_edicts)
+	{
+		char msg[96];
+		Com_sprintf (msg, sizeof(msg), "num_edicts %i is outside 0..%i", n, b32g.max_edicts);
+		B32_GameError (msg);
+		n = n < 0 ? 0 : b32g.max_edicts;
+	}
+	b32g.hexport.num_edicts = n;
 }
 
 static inline int B32_GuestIndex (uint32_t g)
@@ -329,6 +354,13 @@ static void B32_Pull (int n)
 	h->owner = B32_HostEdict (owner);
 
 	memcpy (&client, g + GE_CLIENT, 4);
+	// the client's player_state_t and ping, which B32_Push writes back:
+	// they must be guest memory, or the game has a bad pointer
+	if (client && !b32_mem_host_ptr (b32_process_mem (b32g.proc), client, sizeof(player_state_t) + sizeof(int)))
+	{
+		B32_GameError ("an edict's client pointer is outside the game's memory");
+		client = 0;
+	}
 	b32g.gclient_addr[n] = client;
 	if (client)
 	{
@@ -1214,14 +1246,19 @@ qboolean SV_Bridge32_Active (void)
 =================
 SV_Bridge32_GetGameAPI
 
-Finds gamex86.dll in the game directories and loads it through bridge32.
-Returns the host game_export_t, or NULL when there is no such DLL.
+Loads dir/gamex86.dll through bridge32. Returns the host game_export_t, or
+NULL when there is no such DLL or it doesn't load.
+
+The guest sees the install folder (basedir) as its current directory, as a
+32-bit mod did under id's quake2.exe, and can read anything in it. It can
+write only in the game's own folder (the mod's, or baseq2), and never a
+program file there, so it can't replace the engine, a renderer or a game
+library, or plant one for the engine to load natively.
 =================
 */
-game_export_t *SV_Bridge32_GetGameAPI (game_import_t *unused)
+game_export_t *SV_Bridge32_GetGameAPI (const char *dir)
 {
 	char				name[MAX_OSPATH];
-	char				*path;
 	FILE				*f;
 	byte				*data;
 	long				len;
@@ -1232,19 +1269,12 @@ game_export_t *SV_Bridge32_GetGameAPI (game_import_t *unused)
 	b32_val				a[1], r;
 	b32_exit			e;
 	int					i;
-	static char			root[MAX_OSPATH];
+	static char			root[MAX_OSPATH], write_dir[MAX_OSPATH];
 
 	SV_Bridge32_Unload ();
 
-	path = NULL;
-	f = NULL;
-	while ((path = FS_NextPath (path)) != NULL)
-	{
-		Com_sprintf (name, sizeof(name), "%s/gamex86.dll", path);
-		f = fopen (name, "rb");
-		if (f)
-			break;
-	}
+	Com_sprintf (name, sizeof(name), "%s/gamex86.dll", dir);
+	f = fopen (name, "rb");
 	if (!f)
 		return NULL;
 
@@ -1274,6 +1304,10 @@ game_export_t *SV_Bridge32_GetGameAPI (game_import_t *unused)
 	B32_strncpyz (root, Cvar_Get ("basedir", ".", CVAR_NOSET)->string, sizeof(root));
 	memset (&wcfg, 0, sizeof(wcfg));
 	wcfg.root = root;
+	// the game's folder as the guest names it: FS_Gamedir is basedir/<game>
+	B32_strncpyz (write_dir, B32_GuestPath (FS_Gamedir ()), sizeof(write_dir));
+	wcfg.write_dir = write_dir;
+	wcfg.protect_programs = 1;
 	wcfg.command_line = "quake2.exe";
 	wcfg.output = B32_Output;
 	b32_process_add_win32 (b32g.proc, &wcfg);
@@ -1397,6 +1431,11 @@ void SV_Bridge32_InitGame (void)
 	b32g.hexport.max_edicts = b32g.max_edicts;
 	B32_PullAll ();
 	sv_edict_touch = B32_Touch;
+	if (b32g.error_pending)
+	{
+		b32g.error_pending = false;
+		Com_Error (ERR_DROP, "Game Error: %s", b32g.error_msg);
+	}
 }
 
 #endif // USE_BRIDGE32

@@ -295,7 +295,7 @@ void SV_ShutdownGameProgs (void);
 extern	void (*sv_edict_touch) (edict_t *ent);	// area searches call it, when set
 #ifdef USE_BRIDGE32
 extern	cvar_t	*sv_bridge32;
-game_export_t *SV_Bridge32_GetGameAPI (game_import_t *import);
+game_export_t *SV_Bridge32_GetGameAPI (const char *dir);	// dir/gamex86.dll
 void SV_Bridge32_InitGame (void);
 void SV_Bridge32_Unload (void);
 qboolean SV_Bridge32_Active (void);
