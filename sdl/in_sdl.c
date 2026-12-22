@@ -360,7 +360,7 @@ void IN_NewWindow( void )
 static void IN_MouseMove( usercmd_t *cmd )
 {
 	int		mx, my;
-	int		mouse_x, mouse_y;
+	float	mouse_x, mouse_y;	// float: an int here dropped the scaled fraction each frame
 
 	if ( !mouseactive )
 		return;
@@ -373,8 +373,8 @@ static void IN_MouseMove( usercmd_t *cmd )
 
 	if ( m_filter->value )
 	{
-		mouse_x = ( mx + old_mouse_x ) * 0.5;
-		mouse_y = ( my + old_mouse_y ) * 0.5;
+		mouse_x = ( mx + old_mouse_x ) * 0.5f;
+		mouse_y = ( my + old_mouse_y ) * 0.5f;
 	}
 	else
 	{
