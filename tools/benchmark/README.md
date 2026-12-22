@@ -5,6 +5,10 @@ demos and writes one results file for the machine, ready to commit.
 
 ## Running
 
+It needs a build with the test tools (`bench_out`): your own build or the
+zip from a CI run's Artifacts. Release zips leave them out, because a server
+could reach them (see [Building](../../MODERN_CHANGES.md#building)).
+
 Copy `benchmark.bat` and `benchmark.ps1` next to `quake2.exe` and run
 `benchmark.bat` (double-click it, or `.\benchmark.bat` in PowerShell). To pick demos or renderers, run the script directly:
 

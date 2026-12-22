@@ -32,15 +32,27 @@ jobs:
           curl -sSfL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-devel-${SDL_VERSION}-mingw.tar.gz"
           mkdir deps && tar xzf sdl3.tar.gz -C deps
 
-      # bridge32 is fetched at the commit pinned in CMakeLists.txt
+      # bridge32 is fetched at the commit pinned in CMakeLists.txt.
+      # Q2_TEST_TOOLS=OFF: no capture command or bench_out in a released
+      # game, as a server could reach them (see CMakeLists.txt)
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake
           -DSDL3_DIR=$PWD/deps/SDL3-${SDL_VERSION}/x86_64-w64-mingw32/lib/cmake/SDL3
+          -DQ2_TEST_TOOLS=OFF
 
       - name: Build
         run: cmake --build build
+
+      - name: Check the test tools are left out
+        run: |
+          for s in capture_cmd capture_send bench_out; do
+            if grep -q -a "$s" build/release/quake2.exe; then
+              echo "::error::quake2.exe still has $s: the release must be built with -DQ2_TEST_TOOLS=OFF"
+              exit 1
+            fi
+          done
 
       - name: Zip and publish
         env:

@@ -53,6 +53,13 @@ commands for every platform, cross-builds included, is in
   64-bit release build with bridge32 (`cmake/mingw-i686.cmake` still builds
   the old 32-bit layout, which is not shipped).
 
+Every build has the engine's test tools (the `capture` command and the
+timedemo results file `bench_out`) unless it is configured with
+`-DQ2_TEST_TOOLS=OFF`, as the release build is: a server can send a player
+console commands, and these tools can run a program or write files at any
+path, so a released game leaves them out
+([MODERN_CHANGES.md: Building](../MODERN_CHANGES.md#building)).
+
 Every build pins what the compiler and CPU really do where the C standard
 says "undefined" (wrapping overflow, no strict aliasing, null checks kept),
 so the optimizer can't delete code on that account; the flags and why are in
@@ -413,7 +420,10 @@ Full write-up: [Invite links and the friend download](../MODERN_CHANGES.md#invit
 Test and benchmark helpers in the engine: `timedemo` with `bench_out`,
 `bench_demo`, `bench_shots` and `bench_quit`; `test_background` keeps
 automated runs from taking focus; the `setviewpos`, `viewpos`, `hurt`,
-`wait N` and `waitready` commands drive the scripted scenes; `capture` (with the `capture_*` cvars) drives the renderer test suite. Every new and
+`wait N` and `waitready` commands drive the scripted scenes; `capture` (with the `capture_*` cvars) drives the renderer test suite. `capture`, its
+cvars and the `bench_*` cvars are in local and CI builds only, not in
+releases (see [Building](#building)), so the benchmark, the renderer suite
+and the regression need one of those builds. Every new and
 changed cvar and command is listed in
 [MODERN_CHANGES.md: New and changed cvars](../MODERN_CHANGES.md#new-and-changed-cvars).
 
@@ -449,9 +459,11 @@ changed cvar and command is listed in
 
 ## Known limitations
 
-The main ones: releases are Windows only (other builds come from CI), the
-64-bit Windows build is MinGW only and bridged 32-bit mods cost more CPU than
-native ones, there is no CD
+The main ones: releases are Windows only (other builds come from CI),
+releases r490, r496 and r513 let a server you join reach the test tools
+(join only servers you trust until the next release), the software renderer
+is about 20% slower in the 64-bit build, bridged 32-bit mods cost more CPU
+than native ones, there is no CD
 audio or controller support yet, hosting for players outside your network
 needs a router with UPnP or NAT-PMP on (or a hand-made port forward), and
 macOS hasn't been run on a real Mac. The current list is kept in

@@ -199,6 +199,18 @@ endif()
 target_link_libraries(quake2 xiph SDL3::SDL3-shared)
 add_dependencies(quake2 buildinfo)
 
+# The engine's test tools: the capture command and capture_* cvars
+# (tools/rendertest, tools/regression) and the timedemo results file,
+# bench_out (tools/benchmark).  A server can put any console text into a
+# client's command buffer (id's stufftext), and these reach the system shell
+# (capture_cmd) or write files at any path, so the release build
+# (.github/workflows/release.yml) turns them off.  On by default, so local
+# and CI builds keep them.
+option(Q2_TEST_TOOLS "Build the capture and benchmark test tools into the engine (not for release builds)" ON)
+if(Q2_TEST_TOOLS)
+  target_compile_definitions(quake2 PRIVATE Q2_TEST_TOOLS)
+endif()
+
 # 64-bit builds can run 32-bit gamex86.dll mods through bridge32, an x86-32
 # emulator library (github.com/isnotnullable/bridge32, MIT).  On by default
 # for 64-bit Windows, opt-in (-DQ2_BRIDGE32=ON) on 64-bit Linux and macOS.
