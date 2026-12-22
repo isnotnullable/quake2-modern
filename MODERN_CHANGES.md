@@ -136,6 +136,7 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 - Menu sound fix
 - Sound output device selection in Options; Enter confirms the quit screen ([PR #4](https://github.com/isnotnullable/quake2-modern/pull/4))
 - Modern defaults: WASD movement and mouselook
+- Mouse turning the same at every frame rate: the fraction left after `sensitivity` is no longer dropped each frame ([PR #101](https://github.com/isnotnullable/quake2-modern/pull/101))
 
 **Renderers**
 
@@ -189,7 +190,6 @@ Everything on `main` today, grouped by area. Within each group, roughly in the o
 These are not on `main` yet. Each one updates this file when it merges.
 
 - [PR #102](https://github.com/isnotnullable/quake2-modern/pull/102): the release build leaves out the test tools (`capture` with its `capture_*` cvars, and `bench_out`), so a server can no longer run a program or write files on a player's PC through them; local and CI builds keep them (`-DQ2_TEST_TOOLS`)
-- [PR #101](https://github.com/isnotnullable/quake2-modern/pull/101): mouse turning no longer depends on the frame rate
 - [PR #94](https://github.com/isnotnullable/quake2-modern/pull/94): particles drawn the same way in OpenGL and Vulkan, the first step to zero differing pixels between them
 - [PR #93](https://github.com/isnotnullable/quake2-modern/pull/93): OpenGL `gl_measure`, how the GPU rounds, the first step to software frames with zero differing pixels against OpenGL
 - [PR #42](https://github.com/isnotnullable/quake2-modern/pull/42) (draft): render tests, deterministic demo screenshots and stress-test demos. Most of it has since landed another way: the renderer test suite ([PR #66](https://github.com/isnotnullable/quake2-modern/pull/66)) and the stress demo in the benchmark ([PR #50](https://github.com/isnotnullable/quake2-modern/pull/50))
@@ -1797,6 +1797,12 @@ show pixel steps.)
   under Esc on any keyboard layout.
 * The mouse uses raw relative motion (no OS pointer acceleration). Mouse
   buttons 4 and 5 can be bound (`MOUSE4`, `MOUSE5`).
+* Mouse turning is the same at every frame rate. id's code rounded each
+  frame's movement, after `sensitivity`, down to a whole number; with input
+  read every frame that made slow turns at a fractional sensitivity (0.5,
+  1.5) shrink as fps rose, to nothing at 1000 fps. The fraction is kept now
+  (PR #101). Mouse strafe and forward movement still go to the server as
+  whole numbers, as in id's code.
 * Enter confirms the quit screen, like Y.
 * CD audio is not supported (the commands are accepted and ignored).
   Joysticks and controllers are not read yet (see the roadmap).
@@ -2366,6 +2372,8 @@ nothing more landed until the owner was back.
 | PR #98 | docs: stale pass; Q2 Modern x64-first, mods with source built native 64-bit, renderer goal of zero differing pixels, x64 regression and native Gloom in progress |
 | PR #99 | CI checks that every commit is dated in UTC; bridge32 pinned on its rewritten history |
 | PR #97 | x64 is the Windows build; full regression of the 64-bit build; 64-bit fixes: find handle, saves after `game.dll` moves, game errors; 32-bit saves refused; `tools/regression` |
+| PR #100 | docs: r513, the fixed 64-bit release |
+| PR #101 | mouse turning the same at every frame rate (the fraction after `sensitivity` kept) |
 | PR #102 | release builds leave out the test tools (`capture`, `capture_*`, `bench_out`) that a server could reach; `-DQ2_TEST_TOOLS` |
 
 Commits made with an AI model are authored as
@@ -2402,6 +2410,15 @@ job fails on any commit whose author or committer date isn't `+0000`.
   `bench_out`. CMake's `Q2_TEST_TOOLS` (on by default) builds them;
   `release.yml` turns it off and checks `quake2.exe` has none of their names.
   - `pending` isnotnullable (Opus 5.5): Release builds leave out the test tools a server could reach
+
+- **`8915bd0`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #101
+  Mouse turning no longer depends on frame rate: the movement scaled by
+  `sensitivity` was rounded down to a whole number every frame, so slow
+  movement at a fractional sensitivity turned less at high frame rates
+  (none at all at 1000 fps for one count a frame at 0.5). It is kept as a
+  fraction now. Issue 5 of the 2026-12-22 code review.
+  - `47755b8` isnotnullable (Opus 5.5): Mouse: keep the scaled fraction, so turning doesn't depend on frame rate
+  - `eac9c5b` isnotnullable (Opus 5.5): Docs: mouse fix (PR #101)
 
 - **`576b313`** · 2026-12-19 · isnotnullable (Opus 5.5) · release r513
   [r513](https://github.com/isnotnullable/quake2-modern/releases/tag/r513),
