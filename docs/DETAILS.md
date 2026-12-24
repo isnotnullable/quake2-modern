@@ -470,7 +470,7 @@ changed cvar and command is listed in
 
 The main ones: releases are Windows only (other builds come from CI),
 releases r490, r496 and r513 let a server you join reach the test tools
-(update to r521, which leaves them out), the software renderer
+(update to r527, the latest; r521 and later leave them out), the software renderer
 is about 20% slower in the 64-bit build, bridged 32-bit mods cost more CPU
 than native ones, there is no CD
 audio or controller support yet, hosting for players outside your network
