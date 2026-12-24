@@ -97,7 +97,7 @@ Ground rules for everything below:
 
 | Area | Where it stands |
 |---|---|
-| Builds | Latest release [r521](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-22), the 64-bit Windows build with bridge32, without the test tools a server could reach (PR #102); r513 (2026-12-19) had the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. r490, r496 and r513 have the engine's test tools in them, and a server a player joins can reach them: `capture_cmd` runs a program on the player's PC, and `capture` and `bench_out` write files at any path. The release build leaves them out from r521 on (PR #102); local and CI builds keep them. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
+| Builds | Latest release [r527](https://github.com/isnotnullable/quake2-modern/releases/latest) (2026-12-24), the 64-bit Windows build with bridge32: 32-bit mods load by default and are kept to their own folder (PR #103), and mouse turning no longer depends on frame rate (PR #101); r521 (2026-12-22) was the first without the test tools a server could reach (PR #102); r513 (2026-12-19) had the fixes from the x64 regression (PR #97); r496 (2026-12-17) was the first 64-bit release and crashed on about one map load or save in three, and r490 before it was 32-bit. Q2 Modern is 64-bit (the owner's call, 2026-12-17), and bridge32 loads the old 32-bit mods. Engine only, published by `release.yml` (run by hand), which invite links point to. r490, r496 and r513 have the engine's test tools in them, and a server a player joins can reach them: `capture_cmd` runs a program on the player's PC, and `capture` and `bench_out` write files at any path. The release build leaves them out from r521 on (PR #102); local and CI builds keep them. CI builds every push to `main`: Windows 64-bit with bridge32 with both Visual Studio and MinGW (the release build is MinGW's), Windows 32-bit (MinGW, kept compiling, not shipped), macOS; the zips are under each run's Artifacts |
 | Windows | Played and tested on the owner's PC (Threadripper 2990WX, GTX 1080 Ti) |
 | Linux | Built and run in a virtual display (Mesa) only |
 | macOS | Built in CI; never run on a real Mac |
@@ -110,7 +110,7 @@ Ground rules for everything below:
 | Mod installer | Works; the mods' download links are still to fill in |
 | Hosting without port forwarding | Tested against a mock router and a router with UPnP off; a router with UPnP on is still to test |
 | Discord | Built and tested against a mock; not yet against the real Discord app |
-| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, r496, r513, then r521, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
+| Invite links and the friend download | Built and tested against a mock (PR #91): `invite`, `q2modern://` links, the invite page, game data found on first run. Releases are out (r490, r496, r513, r521, then r527, the latest, which the page's download points to); the [invite page](https://isnotnullable.github.io/quake2-modern/) is live (GitHub Pages on since 2026-12-17); the Discord bot is not deployed yet |
 | Controller support, server browser, bots | Not started |
 
 ### Done
@@ -211,9 +211,9 @@ These are not on `main` yet. Each one updates this file when it merges.
 | 8 | Quality of life | Done: uncapped frame rate, subtitles, objective compass. Not started: quicksave slots, colourblind-friendly HUD |
 | 9 | macOS build, tested in CI only | Builds in CI |
 | | Pixel-identical renderers, exactly zero differing pixels (the goal of the [renderer test suite](#renderer-fixes)) | Under way: PRs #93 and #94 open |
-| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes, now r521), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
+| | 64-bit only: x64 is the Windows build, bridge32 only for binary-only 32-bit mods | Done: released (r496, then r513 with the regression's fixes, now r527), full regression passed and its bugs fixed (PR #97); software speed on x64 still to match 32-bit |
 | | Mods with source built native 64-bit by CI, Gloom first | On hold until the renderers pass every test (the x64 regression passed, PR #97) |
-| | Fixes from the 2026-12-22 code review | Issue 1 (test tools a server could reach) in PR #102, released in r521; issues 2 to 4 (32-bit mods load by default, bridged mods kept to their own folder, bad edict counts) in PR #103; issue 5 (mouse turning and frame rate) in PR #101 |
+| | Fixes from the 2026-12-22 code review | Issue 1 (test tools a server could reach) in PR #102, released in r521; issues 2 to 4 (32-bit mods load by default, bridged mods kept to their own folder, bad edict counts) in PR #103, released in r527; issue 5 (mouse turning and frame rate) in PR #101, released in r527 |
 | | [Backlog](#backlog-not-soon): generative upscale of the cinematics | Not soon |
 
 ### Planned, in this order
@@ -571,7 +571,7 @@ Part of plan item 5, asked for by the owner on 2026-12-16: a friend who
 doesn't have Q2 Modern gets it from a link, Q2 Modern finds their own Quake 2,
 and they join the game. **Built** ([PR #91](https://github.com/isnotnullable/quake2-modern/pull/91))
 and tested against a mock, with a Discord bot built and waiting to be
-deployed. The release the page links to (r521) and the
+deployed. The release the page links to (r527) and the
 [page](https://isnotnullable.github.io/quake2-modern/) are live.
 
 - **Only the engine is shared.** The download is this repository's GPL
@@ -2416,6 +2416,7 @@ nothing more landed until the owner was back.
 | PR #102 | release builds leave out the test tools (`capture`, `capture_*`, `bench_out`) that a server could reach; `-DQ2_TEST_TOOLS` |
 | PR #104 | release r521, the first without the test tools; docs name it |
 | PR #103 | 32-bit mods load safely: a mod's own `gamex86.dll` runs by default, bridged mods write only in their own folder and never a program file, bad edict counts are game errors; bridge32 at its PR #53 |
+| PR #105 | release r527, with PRs #101 and #103; docs name it |
 
 Commits made with an AI model are authored as
 `isnotnullable (<model> <version>)` and carry a `Timestamp:` trailer in UTC to
@@ -2442,7 +2443,15 @@ browser's time zone, so it isn't used: merge with `git merge --no-ff` under
 `TZ=UTC` (PowerShell: `$env:TZ = 'UTC'`) and push. CI's `Commit dates in UTC`
 job fails on any commit whose author or committer date isn't `+0000`.
 
-- **`pending`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #103
+- **`pending`** · 2026-12-24 · isnotnullable (Opus 5.5) · PR #105, release r527
+  [r527](https://github.com/isnotnullable/quake2-modern/releases/tag/r527),
+  published by `release.yml` from `d778d84`: 32-bit mods load by default and
+  are kept to their own folder (PR #103), mouse turning the same at every
+  frame rate (PR #101); still without the test tools (its `quake2.exe` has
+  none of `capture_cmd`, `capture_send`, `bench_out`); docs name it.
+  - `pending` isnotnullable (Opus 5.5): Docs: r527, with the 32-bit mod and mouse fixes
+
+- **`d778d84`** · 2026-12-22 · isnotnullable (Opus 5.5) · merge of PR #103
   32-bit mods load safely (code review issues 2 to 4). A mod folder with only
   `gamex86.dll` runs it through bridge32 by default: the game comes from the
   first folder that has one, native first there (`gamex86.dll` first with
@@ -2451,7 +2460,7 @@ job fails on any commit whose author or committer date isn't `+0000`.
   `num_edicts` or client pointer from a bridged mod is a game error instead
   of a write past the edict mirror. bridge32 pinned at its PR #53. The
   regression script also runs a mod folder with the default setting.
-  - `pending` isnotnullable (Opus 5.5): Merge main (PRs #101, #102, #104) into the branch; docs: their hashes
+  - `43c8076` isnotnullable (Opus 5.5): Merge main (PRs #101, #102, #104) into the branch; docs: their hashes
   - `9b5dd31` isnotnullable (Opus 5.5): Docs: 32-bit mods load safely; bridge32 at its PR #53
   - `6b13524` isnotnullable (Opus 5.5): 32-bit mods: the mod's own gamex86.dll loads; bridged mods held in check
 
